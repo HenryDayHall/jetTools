@@ -8,6 +8,7 @@ import uproot
 import numpy as np
 #from jet_tools import Constants, InputTools
 from jet_tools import Constants, InputTools
+import jet_tools
 import pygit2
 
 def flatten(nested):
