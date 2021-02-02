@@ -378,7 +378,8 @@ class PseudoJet:
         deltaR = self.DeltaR
         # same for everything but Luclus
         if exponent_now or varaibleR:
-            variable_deltaR = self.VariableDeltaR
+            if varaibleR:
+                variable_deltaR = self.VariableDeltaR
             def beam_distance2(rows):
                 """
                 Calculate the distance of this particle to the beam squared
