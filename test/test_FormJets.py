@@ -452,8 +452,9 @@ def apply_internal(jet_class, *internal_tests, additional_jet_params=None):
     if additional_jet_params is None:
         additional_jet_params = {}
     # for efficiency group physical distance, exp of pt pos and exp of pt format
-    grouped_checks = [("angular", "input", "min"), ("invarient", "input", "Luclus"),
-                      ("normed", "eigenspace", "min"), ("taxicab", "eigenspace", "Luclus")]
+    grouped_checks = [("angular", "input", "min", "standard"), ("invarient", "input", "Luclus", "standard"),
+                      ("angular", "input", "min", "variabler"), ("invarient", "input", "Luclus", "variabler"),
+                      ("normed", "eigenspace", "min", "standard"), ("taxicab", "eigenspace", "Luclus", "standard")]
     exponents = [-1, 0, 0.5, 1]
     deltaR = [0, 0.5, 1.]
     #          pt  rap phi e  linear.... join_dist
@@ -467,12 +468,14 @@ def apply_internal(jet_class, *internal_tests, additional_jet_params=None):
     # some tests should still work with one or zero float lines
     one_tests = [test for test in internal_tests if test.valid_one]
     zero_tests = [test for test in internal_tests if test.valid_zero]
-    for measure, pos, form in grouped_checks:
+    for measure, pos, form, stopping in grouped_checks:
         for exp in exponents:
             for dr in deltaR:
                 jet_params = {"PhyDistance": measure, "ExpofPTPosition": pos,
                               "ExpofPTMultiplier": exp, "DeltaR": dr,
                               "ExpofPTFormat": form,
+                              "StoppingCondition": stopping,
+                              "VariableDeltaR": 3.,
                               **additional_jet_params}
                 # run tests with no inputs
                 try:
@@ -534,7 +537,12 @@ def internal_physical_distance(jets, param_dict):
         pt_factor = 1.
     else:
         pt_factor = pts**exponent * invarient_mass2**(-0.5*exponent)
-    beam_distance2 = param_dict['DeltaR']**2 * pt_factor
+    # if the algorithm is variable R, do that
+    if param_dict["StoppingCondition"] == 'variabler':
+        beam_distance2 = np.minimum(param_dict["VariableDeltaR"]/pts, param_dict['DeltaR'])**2
+    else:
+        beam_distance2 = param_dict['DeltaR']**2
+    beam_distance2 *= pt_factor
     found_distance2 = jets.physical_distance2(*jets._floats).squeeze()
     tst.assert_allclose(distance2, found_distance2, err_msg=f"distance between particles with floats \n{float_array}\nwhen joined with parameters\n{param_dict}\n does not match expected")
     found_beam2 = jets.beam_distance2(jets._floats).squeeze()

@@ -297,6 +297,15 @@ class PseudoJet:
 
     def _step_assign_parents(self):
         """ Take a single step to join pseudojets """
+        if self.StoppingCondition == 'meandistance':
+            mean_distance = self._distances2[np.tril_indices_from(self._distances2, -1)]
+            if len(mean_distance):
+                mean_distance = np.nanmean(np.sqrt(mean_distance))
+                if mean_distance > self.DeltaR:  # remove everything
+                    while self.currently_avalible:
+                        self._remove_pseudojet(0)
+                    return 0
+            np.fill_diagonal(self._distances2, np.inf)
         # now find the smallest distance
         row, column = np.unravel_index(np.argmin(self._distances2), self._distances2.shape)
         if row == column:
@@ -364,9 +373,12 @@ class PseudoJet:
         # set up a few more variables
         exponent = self.ExpofPTMultiplier * 2
         exponent_now = self.ExpofPTPosition == 'input'
+        varaibleR = self.StoppingCondition == 'variabler'
         deltaR2 = self.DeltaR**2
+        deltaR = self.DeltaR
         # same for everything but Luclus
-        if exponent_now:
+        if exponent_now or varaibleR:
+            variable_deltaR = self.VariableDeltaR
             def beam_distance2(rows):
                 """
                 Calculate the distance of this particle to the beam squared
@@ -386,7 +398,13 @@ class PseudoJet:
                 if len(rows) == 0:
                     return np.empty(0)
                 row_pt = np.array(rows)[..., [pt_col]]
-                return deltaR2 * self.beam_PT_factor(row_pt)
+                if varaibleR:
+                    distance = np.minimum(variable_deltaR/row_pt, deltaR)**2
+                else:
+                    distance = deltaR2
+                if exponent_now:
+                    distance *= self.beam_PT_factor(row_pt)
+                return distance
         else:
             def beam_distance2(rows):
                 """
@@ -1226,10 +1244,14 @@ class PseudoJet:
 class Traditional(PseudoJet):
     """ Jet clustering in the style of kt/anti-kt/cambridge-acchen """
     default_params = {'DeltaR': .8, 'ExpofPTFormat': 'min', 
+                      'StoppingCondition': 'standard',
+                      'VariableDeltaR': 20.,
                       'ExpofPTMultiplier': 0, 'PhyDistance': 'angular'}
     permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
                        'ExpofPTMultiplier': Constants.numeric_classes['rn'],
+                       'StoppingCondition': ['standard', 'variabler', 'meandistance'],
+                       'VariableDeltaR': Constants.numeric_classes['pdn'],
                        'PhyDistance': ['angular', 'normed', 'invarient', 'taxicab']}
     def __init__(self, eventWise=None, dict_jet_params=None, **kwargs):
         """
@@ -1612,6 +1634,7 @@ class Spectral(PseudoJet):
                       'EigNormFactor': 0.,
                       'CombineSize': 'recalculate',
                       'PhyDistance': 'angular', 'EigDistance': 'euclidien',
+                      'VariableDeltaR': 20.,
                       'StoppingCondition': 'standard'}
     permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
                        'NumEigenvectors': [Constants.numeric_classes['nn'], np.inf],
@@ -1629,7 +1652,8 @@ class Spectral(PseudoJet):
                        'EigNormFactor': Constants.numeric_classes['rn'],
                        'EigDistance': ['euclidien', 'spherical', 'abscos'],
                        'PhyDistance': ['angular', 'normed', 'invarient', 'taxicab'],
-                       'StoppingCondition': ['standard', 'beamparticle', 'conductance', 'meandistance']}
+                       'VariableDeltaR': Constants.numeric_classes['pdn'],
+                       'StoppingCondition': ['standard', 'variabler', 'beamparticle', 'conductance', 'meandistance']}
     def __init__(self, eventWise=None, dict_jet_params=None, **kwargs):
         """
         Class constructor
