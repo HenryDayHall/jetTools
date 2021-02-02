@@ -1525,6 +1525,7 @@ class IterativeCone(PseudoJet):
                        'SeedThreshold': Constants.numeric_classes['pdn']}
     def __init__(self, eventWise=None, dict_jet_params=None, **kwargs):
         self._set_hyperparams(self.default_params, dict_jet_params, kwargs)
+        self.StoppingCondition = 'standard'  # this is a property used by Jets
         # check for nonsense in the kwargs or dict_jet_params
         pos = kwargs.get('ExpofPTPosition', 'input')
         if dict_jet_params is not None:
