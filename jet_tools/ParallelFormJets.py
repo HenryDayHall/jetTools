@@ -426,7 +426,6 @@ scan_include = dict(
                  EigenvalueLimit=[0.2, 0.4, 0.5, 0.6, 1., np.inf],
                  )
 fix_include = {'CombineSize': 'sum',
-               'DeltaR': 1.28,
                'EigDistance': 'abscos',
                'EigNormFactor': 1.5000000000000004,
                'ExpofPTFormat': 'Luclus',
@@ -594,9 +593,12 @@ def list_scan_parameters(scan_parameters, fix_parameters=None):
     print(f"This scan contains {num_combinations} combinations to test.")
     if fix_parameters is None:
         fix_parameters = {}
+    else:
+        for name in fix_parameters:
+            assert name not in scan_parameters
     scan_list = []
     for values in itertools.product(*ordered_values):
-        scan = dict(*zip(key_order, values))
+        scan = dict(zip(key_order, values))
         scan.update(fix_parameters)
         scan_list.append(scan)
     return scan_list
