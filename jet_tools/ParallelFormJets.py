@@ -419,6 +419,30 @@ def recombine_eventWise(eventWise_path):
     return new_eventWise
 
 
+# include optimisedjet5 (v7) ---
+scan_include5v7 = dict(
+                      AffinityExp=[1., 1.4, 1.8, 2.2, 2.6],
+                      CutoffKNN=[3, 4, 5, 6, 7],
+                      Sigma=[0.1, 0.2, 0.25, 0.3, 0.4])
+fix_include5v7 ={#'AffinityExp': 1.2,  # would scan values between 2.6 and 0.6 
+                 'AffinityType': 'exponent',  # noscan
+                 'CombineSize': 'sum',  # noscan
+                 'CutoffDistance': 7.5,  # no cutoff 5.9 is the largest meaningfull value
+                 #'CutoffKNN': 3,  # would scan between 7 and 3
+                 'DeltaR': 1.26,  # would scan, v tight range, 1.28-1.26 ideal
+                 'EigDistance': 'abscos', # noscan
+                 'EigNormFactor': 1.8,  # would scan, v tight range 1.8-2.2
+                 'EigenvalueLimit': 0.28,  # would scan 0-0.6, could go higher
+                 'ExpofPTFormat': 'Luclus',  # noscan
+                 'ExpofPTMultiplier': 0,  # noscan
+                 'ExpofPTPosition': 'input',  # noscan
+                 'Laplacien': 'symmetric', # noscan
+                 'NumEigenvectors': 8,  # this si large, noscan
+                 'PhyDistance': 'angular',  # noscan
+                 #'Sigma': 0.25, # would scan - unclear
+                 'StoppingCondition': 'meandistance'}  # noscan
+ 
+
 # include MeanStopSigp6ENorp8DR1p28Jet ----
 
 scan_include = dict(
