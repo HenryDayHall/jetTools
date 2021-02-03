@@ -446,10 +446,12 @@ fix_include5v7 ={#'AffinityExp': 1.2,  # would scan values between 2.6 and 0.6
 # include MeanStopSigp6ENorp8DR1p28Jet ----
 
 scan_include = dict(
-                 DeltaR=[1.20, 1.22, 1.24, 1.26, 1.28, 1.3],
-                 EigenvalueLimit=[0.2, 0.4, 0.5, 0.6, 1., np.inf],
+                 EigNormFactor=[1.5, 1.8, 2.],
+                 AffinityExp=[0.6, 1., 1.4, 1.8, 2., 2.4],
+                 Sigma=[0.1, 0.2, 0.3, 0.4, 0.5],
                  )
 fix_include = {'CombineSize': 'sum',
+               'DeltaR': 1.26,
                'EigDistance': 'abscos',
                'EigNormFactor': 1.5,
                'ExpofPTFormat': 'Luclus',
@@ -457,10 +459,11 @@ fix_include = {'CombineSize': 'sum',
                'ExpofPTPosition': 'input',
                'Laplacien': 'symmetric',
                'NumEigenvectors': np.inf,
+               'EigenvalueLimit':0.4,
                'PhyDistance': 'angular',
-               'Sigma': 0.2,
+               #'Sigma': 0.2,
                'StoppingCondition': 'meandistance',
-               'AffinityExp': 2.0,
+               #'AffinityExp': 2.0,
                'AffinityType': 'exponent'}
 
 
