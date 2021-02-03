@@ -453,7 +453,7 @@ scan_include = dict(
 fix_include = {'CombineSize': 'sum',
                'DeltaR': 1.26,
                'EigDistance': 'abscos',
-               'EigNormFactor': 1.5,
+               #'EigNormFactor': 1.5,
                'ExpofPTFormat': 'Luclus',
                'ExpofPTMultiplier': 0,
                'ExpofPTPosition': 'input',
