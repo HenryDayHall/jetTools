@@ -637,6 +637,8 @@ def multiprocess_append_scores(eventWise_paths, dijet_mass, end_time, overwrite=
 # plotting code
 
 def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
+    if not isinstance(eventWise_paths, list):
+        eventWise_paths = [eventWise_paths]
     if score_cols is None:
         score_cols = SCORE_COLS
     if variable_cols is None:
@@ -649,7 +651,10 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
     all_cols = ["jet_name", "jet_class", "eventWise_name"] + variable_cols + score_cols
     table = []
     for path in eventWise_paths:
-        eventWise = Components.EventWise.from_file(path)
+        if isinstance(path, str):
+            eventWise = Components.EventWise.from_file(path)
+        else:
+            eventWise = path
         eventWise_name = eventWise.save_name
         jet_names = FormJets.get_jet_names(eventWise)
         for name in jet_names:
@@ -738,7 +743,6 @@ def filter_matching(all_cols, table, exact=None, approx=None):
             column = [np.isclose(row[all_cols.index(name)], approx[name]) for row in table]
             mask *= column
     return mask
-
 
 
 def plot_mass_gaps(eventWise_paths, jet_name=None, highlight_fn=filter_traditional, zoom=False, labels=True):
@@ -1139,100 +1143,84 @@ def make_ordinal_scale(col_content, max_entries=14):
     return positions, scale_positions, scale_labels
 
 
-def show_2d(eventWise, jet_name_base, show_params=None, take_best_slice=True, ax_arr=None):
-    if isinstance(eventWise, str):
-        eventWise = Components.EventWise.from_file("../megaIgnore/iridis_ScanAffinity_SpectralFull.awkd")
-    jet_names = [name for name in FormJets.get_jet_names(eventWise)
-                 if name.startswith(jet_name_base)]
-    if len(jet_names) == 0:
-        raise ValueError(f"{jet_name_base} isn't in {FormJets.get_jet_names(eventWise)}")
-    score_sg = np.array([getattr(eventWise, jet_name + "_SeperateAveDistanceSignal") for jet_name in jet_names])
-    score_bg = np.array([getattr(eventWise, jet_name + "_SeperateAveDistanceBG") for jet_name in jet_names])
-    possible_parameters = set()
-    for cluster_class in FormJets.cluster_classes:
-        here = getattr(FormJets, cluster_class).default_params.keys()
-        possible_parameters.update(list(here))
-    varying_names = []
-    varying_params = []
-    mappings = []
-    fixed_params = {}
-    for name in possible_parameters:
-        try:
-            values = [getattr(eventWise, f"{jet_name}_{name}")
-                      for jet_name in jet_names]
-        except AttributeError:
-            continue  # not all jets have all parameters
-        set_values = set(values)
-        if len(set_values) == 1:
-            fixed_params[name] = values[0]
-        else:
-            varying_names.append(name)
-            varying_params.append(values)
-            mappings.append({val: i for i, val in
-                             enumerate(sorted(set_values))})
-    varying_params = np.array(varying_params)
-    num_configurations = varying_params.shape[1]
-    num_params = varying_params.shape[0]
-    image_dimensions = tuple(len(m) for m in mappings)
-    image_sg = np.empty(image_dimensions)
-    image_bg = np.empty(image_dimensions)
-    for i in range(num_configurations):
-        coordinates = tuple(mapping[values[i]] for mapping, values in
-                            zip(mappings, varying_params))
-        image_bg[coordinates] = score_bg[i]
-        image_sg[coordinates] = score_sg[i]
-    combined = np.sqrt(image_bg**2 + image_sg**2)
-    # now turn this 2d
+def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table):
+    variable_idxs = [all_cols.index(name) for name in variable_cols]
+    num_configurations = len(table)
     if show_params is None:
-        if len(varying_params) == 2:
-            show_params = varying_params
-        else:
-            first = InputTools.list_complete("Chose first parameter; ", varying_params)
-            second = InputTools.list_complete("Chose second parameter; ", varying_params)
-            show_params = [first.strip(), second.strip()]
-    show_params = [varying_names.index(s) for s in show_params]
+        first = InputTools.list_complete("Chose first parameter; ", variable_cols)
+        second = InputTools.list_complete("Chose second parameter; ", variable_cols)
+        show_params = [first.strip(), second.strip()]
     assert len(show_params) == 2
-    if len(show_params) == len(varying_params):
-        pass
-    elif take_best_slice:
-        indices = [slice(None) for _ in varying_params]
-        for i in range(num_params):
-            if i not in show_params:
-                other_axis = tuple(j for j in range(num_params) if i!=j)
-                best = np.argmin(np.sum(combined, axis=other_axis))
-                indices[i] = best
-        indices = tuple(indices)
-        image_sg = image_sg[indices]
-        image_bg = image_bg[indices]
-        combined = combined[indices]
-    else:
-        other_axis = tuple(i for i in range(num_params)
-                           if i not in show_params)
-        image_sg = np.mean(image_sg, axis=other_axis)
-        image_bg = np.mean(image_bg, axis=other_axis)
-        combined = np.mean(combined, axis=other_axis)
+    show_indices = [all_cols.index(s) for s in show_params]
+    distinct_values = [np.array(sorted(set(table[:, i]))) for i in show_indices]
+    bg_index = all_cols.index("SeperateAveDistanceBG")
+    sg_index = all_cols.index("SeperateAveDistanceSignal")
+    # if we are taking the best slice remove all other table rows
+    if best_slice:
+        combined2 = table[:, bg_index]**2 + table[:, sg_index]**2
+        best_idx = np.nanargmin(combined2.tolist())
+        print("best row")
+        print(list(zip(all_cols, table[best_idx])))
+        close_filter = np.ones(num_configurations, dtype=bool)
+        for i in variable_idxs:
+            if i not in show_indices:
+                try:
+                    close_filter *= np.isclose(table[:, i], table[best_idx, i])
+                except TypeError:
+                    str_form = str(table[best_idx, i])
+                    here = np.fromiter((str(x) == str_form for x in table[:, i]),
+                                       dtype=bool)
+                    close_filter *= here
+        table = table[close_filter]
+    # make the images
+    image_sg = np.full(tuple(len(val) for val in distinct_values), np.nan)
+    image_bg = np.full(tuple(len(val) for val in distinct_values), np.nan)
+    x_values = np.array(table[:, show_indices[0]].tolist())
+    y_values = np.array(table[:, show_indices[1]].tolist())
+    for x, x_val in enumerate(distinct_values[0]):
+        matches_x = np.isclose(x_values, x_val)
+        for y, y_val in enumerate(distinct_values[1]):
+            matches_y = np.isclose(y_values, y_val)
+            matches = matches_x*matches_y
+            image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
+            image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
+    combined = np.sqrt(image_bg**2 + image_sg**2)
+    show_mappings = [{v:i for i, v in enumerate(dis)}
+                     for dis in distinct_values]
+    return image_sg, image_bg, combined, show_params, show_mappings
+
+
+def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=None):
+    
+    all_cols, variable_cols, score_cols, table = tabulate_scores(eventWise)
+    name_col = all_cols.index("jet_name")
+    matches = np.fromiter((n.startswith(jet_name_base) for n in table[:, name_col]),
+                          dtype=bool)
+    table = table[matches]
+    image_sg, image_bg, combined, show_names, show_mappings = project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table)
 
     if ax_arr is None:    
         fig, ax_arr = plt.subplots(1, 3)
     ax1, ax2, ax3 = ax_arr
 
-    vmin = np.min([np.min(img) for img in [image_sg, image_bg, combined]])
-    vmax = np.max([np.max(img) for img in [image_sg, image_bg, combined]])
+    vmin = np.min([np.min(img) for img in [image_sg, image_bg, combined]]) - 0.1
+    vmax = np.max([np.max(img) for img in [image_sg, image_bg, combined]]) + 0.1
+    vmin=vmax=None
     image_kwargs = dict(origin='lower', vmin=vmin, vmax=vmax)
     ax1.imshow(image_sg.T, **image_kwargs)
     ax3.imshow(image_bg.T, **image_kwargs)
     img = ax2.imshow(combined.T, **image_kwargs)
     plt.colorbar(img, ax=ax2)
 
-    x_mapping = mappings[show_params[0]]
-    y_mapping = mappings[show_params[1]]
+    x_mapping, y_mapping = show_mappings
+    x_name, y_name = show_names
     for ax in ax_arr:
         ax.set_xticks(sorted(x_mapping.values()))
         ax.set_xticklabels(sorted(x_mapping.keys()))
         ax.set_yticks(sorted(y_mapping.values()))
         ax.set_yticklabels(sorted(y_mapping.keys()))
-        ax.set_xlabel(varying_names[show_params[0]])
-        ax.set_ylabel(varying_names[show_params[1]])
+        ax.set_xlabel(x_name)
+        ax.set_ylabel(y_name)
     ax1.set_title("Signal lost")
     ax3.set_title("Background contamination")
     ax2.set_title("Euclidien combination")

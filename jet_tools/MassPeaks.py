@@ -405,6 +405,8 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
     """
     eventWise.selected_index = None
     tag_name = jet_name + "_Tags"
+    if track_cut is None:
+        track_cut = 2
     if tag_name not in eventWise.columns:
         TrueTag.add_tags(eventWise, jet_name, max_tag_angle, np.inf)
         TrueTag.add_mass_share(eventWise, jet_name, np.inf)
@@ -422,6 +424,14 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
         tags = getattr(eventWise, tag_name)
         tagged_jets = np.fromiter((i for i, t in enumerate(tags) if len(t)),
                                   dtype=int)
+        child1 = getattr(eventWise, jet_name + "_Child1")
+        jet_size = np.fromiter((np.sum(child1[i] == -1) for i in tagged_jets), dtype=int)
+        tagged_jets = tagged_jets[jet_size >= track_cut]
+        parent = getattr(eventWise, jet_name + "_Parent")
+        pt = getattr(eventWise, jet_name + "_PT")
+        jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten() for i in tagged_jets),
+                               dtype=float)
+        tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
         n_jets = len(tagged_jets)
         # check if all 4 tags are present
         if n_jets == 4:
@@ -840,7 +850,7 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
     # get lobal inputs
     eventWise.selected_index = None
     n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
-    cmap = matplotlib.cm.get_cmap('gist_rainbow')
+    cmap = matplotlib.cm.get_cmap('brg')
     colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
     all_masses = []
     all_pair_masses = [[], []]
@@ -852,14 +862,22 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
         all_masses.append(masses.tolist())
         all_pair_masses[0].append(pairs0.tolist())
         all_pair_masses[1].append(pairs1.tolist())
-    ax_array[0].hist(all_masses, bins=100, density=True, histtype='step', label=jet_names, color=colours)
+    hist_params = dict(density=True, histtype='step', color=colours, bins=50,
+                       lw=3., alpha=0.4)
+
+    labels = [f"{name}, found {len(val)}" for name, val in zip(jet_names, all_masses)]
+    ax_array[0].hist(all_masses, label=labels, **hist_params)
     ax_array[0].set_title(f"All tagged mass")
 
-    ax_array[1].hist(all_pair_masses[0], bins=100, density=True, histtype='step', label=jet_names, color=colours)
+    labels = [f"{name}, found {len(val)}" for name, val in zip(jet_names, all_pair_masses[0])]
+    ax_array[1].hist(all_pair_masses[0], label=labels, **hist_params)
     ax_array[1].set_title(f"Best matched pair")
 
-    ax_array[2].hist(all_pair_masses[1], bins=100, density=True, histtype='step', label=jet_names, color=colours)
+    labels = [f"{name}, found {len(val)}" for name, val in zip(jet_names, all_pair_masses[1])]
+    ax_array[2].hist(all_pair_masses[1], label=labels, **hist_params)
     ax_array[2].set_title(f"Remaining pair")
+    ax_array[0].legend()
+    ax_array[1].legend()
     ax_array[2].legend()
 
     for ax in ax_array:
@@ -868,6 +886,7 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
     if show:
         plt.show()
     return all_masses, all_pair_masses
+
 
 def all_doubleTagged_jets(eventWise, jet_name, jet_pt_cut=None):
     """
