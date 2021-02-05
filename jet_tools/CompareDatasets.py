@@ -11,14 +11,24 @@ import awkward
 import scipy.spatial, scipy.stats
 
 
-def subsample_dissdiff(data1, data2, diff_function, n_subsamples=3):
+def subsample_dissdiff(data1, data2, diff_function, n_subsamples=10):
     # start be making subsamples
     n_subsamples = int(np.min([len(data1)/5, len(data2)/5, n_subsamples]))
+    sample_size = int(min(len(data1)/n_subsamples, 5))
     sub_sum = 0
-    for split_point in np.linspace(0, len(data1), n_subsamples, dtype=int)[1:-1]:
-        sub_sum += diff_function(data1[:split_point], data1[split_point:])
-    for split_point in np.linspace(0, len(data2), n_subsamples, dtype=int)[1:-1]:
-        sub_sum += diff_function(data2[:split_point], data2[split_point:])
+    all_indices1 = list(range(len(data1)))
+    all_indices2 = list(range(len(data2)))
+    for _ in range(n_subsamples):
+        idx1a = np.random.choice(all_indices1, sample_size)
+        idx1b = np.random.choice(all_indices1, sample_size)
+        sub_sum += diff_function(data1[idx1a], data1[idx1b])
+        idx2a = np.random.choice(all_indices2, sample_size)
+        idx2b = np.random.choice(all_indices2, sample_size)
+        sub_sum += diff_function(data2[idx2a], data2[idx2b])
+    #for split_point in np.linspace(0, len(data1), n_subsamples, dtype=int)[1:-1]:
+    #    sub_sum += diff_function(data1[:split_point], data1[split_point:])
+    #for split_point in np.linspace(0, len(data2), n_subsamples, dtype=int)[1:-1]:
+    #    sub_sum += diff_function(data2[:split_point], data2[split_point:])
     dissdiff = 2*n_subsamples*diff_function(data1, data2)/sub_sum
     return dissdiff
 
