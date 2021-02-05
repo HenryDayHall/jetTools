@@ -446,9 +446,9 @@ fix_include5v7 ={#'AffinityExp': 1.2,  # would scan values between 2.6 and 0.6
 # include MeanStopSigp6ENorp8DR1p28Jet ----
 
 scan_include = dict(
-                 EigNormFactor=[2., 2.2, 2.4],
+                 EigNormFactor=[1.5, 1.6, 1.7, 1.8],
                  AffinityExp=[0.6, 1., 1.4, 1.8, 2., 2.4],
-                 Sigma=[0.01, 0.05, 0.1, 0.15, 0.2],
+                 Sigma=[0.05, 0.1, 0.15, 0.2],
                  )
 fix_include = {'CombineSize': 'sum',
                'DeltaR': 1.26,

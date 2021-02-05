@@ -1168,7 +1168,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
                     close_filter *= np.isclose(table[:, i], table[best_idx, i])
                 except TypeError:
                     str_form = str(table[best_idx, i])
-                    here = np.fromiter((str(x) == str_form for x in table[:, i]),
+                    here = np.fromiter((str(x) == str_form for x in
+                                        table[:, i]),
                                        dtype=bool)
                     close_filter *= here
         table = table[close_filter]
