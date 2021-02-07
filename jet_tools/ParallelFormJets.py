@@ -447,24 +447,26 @@ fix_include5v7 ={#'AffinityExp': 1.2,  # would scan values between 2.6 and 0.6
 
 scan_include = dict(
                  EigNormFactor=[1.5, 1.6, 1.7, 1.8],
-                 AffinityExp=[0.6, 1., 1.4, 1.8, 2., 2.4],
-                 Sigma=[0.05, 0.1, 0.15, 0.2],
+                 AffinityExp=[1., 1.4, 1.8, 2.2],
+                 CutoffKNN = [2, 3, 4, 5, 6],
                  )
-fix_include = {'CombineSize': 'sum',
-               'DeltaR': 1.26,
-               'EigDistance': 'abscos',
+fix_include = {'CombineSize': 'sum', # noscan
+               'DeltaR': 1.26, # noscan?
+               'EigDistance': 'abscos', # noscan
                #'EigNormFactor': 1.5,
-               'ExpofPTFormat': 'Luclus',
-               'ExpofPTMultiplier': 0,
-               'ExpofPTPosition': 'input',
-               'Laplacien': 'symmetric',
+               'CutoffDistance': None, # noscan
+               #'CutoffKNN': None,
+               'ExpofPTFormat': 'Luclus', # noscan
+               'ExpofPTMultiplier': 0, # noscan
+               'ExpofPTPosition': 'input', # noscan
+               'Laplacien': 'symmetric', # noscan
                'NumEigenvectors': np.inf,
-               'EigenvalueLimit':0.4,
-               'PhyDistance': 'angular',
-               #'Sigma': 0.2,
-               'StoppingCondition': 'meandistance',
+               'EigenvalueLimit': 0.4,
+               'PhyDistance': 'angular', # noscan
+               'Sigma': 1.5,  # settled
+               'StoppingCondition': 'meandistance', # noscan?
                #'AffinityExp': 2.0,
-               'AffinityType': 'exponent'}
+               'AffinityType': 'exponent'} # noscan
 
 
 # spectral ------------------------
