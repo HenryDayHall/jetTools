@@ -1152,7 +1152,11 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         show_params = [first.strip(), second.strip()]
     assert len(show_params) == 2
     show_indices = [all_cols.index(s) for s in show_params]
-    distinct_values = [np.array(sorted(set(table[:, i]))) for i in show_indices]
+    try:
+        distinct_values = [np.array(sorted(set(table[:, i]))) for i in show_indices]
+    except TypeError:
+        distinct_values = [np.array(sorted(set(table[:, i]), key=str)) for i in show_indices]
+        
     bg_index = all_cols.index("SeperateAveDistanceBG")
     sg_index = all_cols.index("SeperateAveDistanceSignal")
     # if we are taking the best slice remove all other table rows
@@ -1181,7 +1185,16 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     for x, x_val in enumerate(distinct_values[0]):
         matches_x = np.isclose(x_values, x_val)
         for y, y_val in enumerate(distinct_values[1]):
-            matches_y = np.isclose(y_values, y_val)
+            try:
+                matches_y = np.isclose(y_values, y_val)
+            except TypeError:
+                matches_y = []
+                for val in y_values:
+                    try:
+                        matches_y.append(np.isclose(val, y_val))
+                    except TypeError:
+                        matches_y.append(val == y_val)
+                matches_y = np.array(matches_y)
             matches = matches_x*matches_y
             image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
@@ -1217,9 +1230,17 @@ def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=
     x_name, y_name = show_names
     for ax in ax_arr:
         ax.set_xticks(sorted(x_mapping.values()))
-        ax.set_xticklabels(sorted(x_mapping.keys()))
+        try:
+            ax.set_xticklabels(sorted(x_mapping.keys()))
+        except TypeError:
+            labels = sorted(str(k) for k in y_mapping.keys())
+            ax.set_xticklabels(labels)
         ax.set_yticks(sorted(y_mapping.values()))
-        ax.set_yticklabels(sorted(y_mapping.keys()))
+        try:
+            ax.set_yticklabels(sorted(y_mapping.keys()))
+        except TypeError:
+            labels = sorted(str(k) for k in y_mapping.keys())
+            ax.set_yticklabels(labels)
         ax.set_xlabel(x_name)
         ax.set_ylabel(y_name)
     ax1.set_title("Signal lost")
