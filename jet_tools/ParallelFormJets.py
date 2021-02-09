@@ -446,14 +446,13 @@ fix_include5v7 ={#'AffinityExp': 1.2,  # would scan values between 2.6 and 0.6
 # include MeanStopSigp6ENorp8DR1p28Jet ----
 
 scan_include = dict(
-                 EigNormFactor=[1.3, 1.4, 1.5, 1.6],
-                 AffinityExp=[1.6, 1.8, 2.0, 2.2, 2.4],
-                 CutoffKNN = [2, 3, 4, 5, 6, None],
+                 DeltaR=np.arange(0.2, 0.7, 0.1),
+                 EigenvalueLimit=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
                  )
 fix_include = {'CombineSize': 'sum', # noscan
-               'DeltaR': 1.26, # noscan?
+               #'DeltaR': 1.26, # noscan?
                'EigDistance': 'abscos', # noscan
-               #'EigNormFactor': 1.5,
+               'EigNormFactor': 1.5,
                'CutoffDistance': None, # noscan
                'CutoffKNN': None,
                'ExpofPTFormat': 'Luclus', # noscan
@@ -461,11 +460,11 @@ fix_include = {'CombineSize': 'sum', # noscan
                'ExpofPTPosition': 'input', # noscan
                'Laplacien': 'symmetric', # noscan
                'NumEigenvectors': np.inf,
-               'EigenvalueLimit': 0.4,
+               #'EigenvalueLimit': 0.4,
                'PhyDistance': 'angular', # noscan
                'Sigma': 1.5,  # settled
-               'StoppingCondition': 'meandistance', # noscan?
-               #'AffinityExp': 2.0,
+               'StoppingCondition': 'standard', # noscan?
+               'AffinityExp': 2.0,
                'AffinityType': 'exponent'} # noscan
 
 
@@ -595,7 +594,7 @@ def run_list(eventWise_path, end_time, class_list, param_list, name_list):
         # check if it's been done
         parameters = param_list[i]
         if jet_name in existing_names:
-            print(f"Already done {jet_class}, {parameters}\n")
+            print(f"Already done {jet_name}, {parameters}\n")
             continue
         # getting here means it hasn't been done
         print(f"{i/num_combinations:.1%} {jet_name}", flush=True)
