@@ -446,8 +446,8 @@ fix_include5v7 ={#'AffinityExp': 1.2,  # would scan values between 2.6 and 0.6
 # include MeanStopSigp6ENorp8DR1p28Jet ----
 
 scan_include = dict(
-                 EigNormFactor=[1., 1.1, 1.2, 1.3, 1.4],
-                 AffinityExp=[1., 1.4, 1.8, 2.2],
+                 EigNormFactor=[1.3, 1.4, 1.5, 1.6],
+                 AffinityExp=[1.6, 1.8, 2.0, 2.2, 2.4],
                  CutoffKNN = [2, 3, 4, 5, 6, None],
                  )
 fix_include = {'CombineSize': 'sum', # noscan
@@ -455,7 +455,7 @@ fix_include = {'CombineSize': 'sum', # noscan
                'EigDistance': 'abscos', # noscan
                #'EigNormFactor': 1.5,
                'CutoffDistance': None, # noscan
-               #'CutoffKNN': None,
+               'CutoffKNN': None,
                'ExpofPTFormat': 'Luclus', # noscan
                'ExpofPTMultiplier': 0, # noscan
                'ExpofPTPosition': 'input', # noscan

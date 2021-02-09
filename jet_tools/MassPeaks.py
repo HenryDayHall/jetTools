@@ -367,7 +367,7 @@ def all_PT_pairs(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track_
     return all_masses, pairs, pair_masses
 
 
-def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track_cut=None, dijet_mass=40.):
+def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track_cut=None, dijet_mass=40., require_all=True):
     """
     Select pairings that have mass closest to the dijet_mass.
     REquires seperated jets.
@@ -436,17 +436,18 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
         # check if all 4 tags are present
         if n_jets == 4:
             all_masses[event_n] = combined_jet_mass(eventWise, jet_name, tagged_jets)
-        pair_masses[:] = 0
-        for i, pair in enumerate(pairs):
-            if max(pair) < n_jets:
-                pair_masses[i] = combined_jet_mass(eventWise, jet_name, tagged_jets[pair])
-        best_pair = np.argmin(np.abs(pair_masses - dijet_mass))
-        chosen_pairs[event_n][0] = pair_masses[best_pair]
-        if n_jets > 3:
-            jet_a, jet_b = pairs[best_pair]
-            other_pair = next(i for i, p in enumerate(pairs)
-                              if jet_a not in p and jet_b not in p)
-            chosen_pairs[event_n][1] = pair_masses[other_pair]
+        if not require_all or n_jets == 4:
+            pair_masses[:] = 0
+            for i, pair in enumerate(pairs):
+                if max(pair) < n_jets:
+                    pair_masses[i] = combined_jet_mass(eventWise, jet_name, tagged_jets[pair])
+            best_pair = np.argmin(np.abs(pair_masses - dijet_mass))
+            chosen_pairs[event_n][0] = pair_masses[best_pair]
+            if n_jets > 3:
+                jet_a, jet_b = pairs[best_pair]
+                other_pair = next(i for i, p in enumerate(pairs)
+                                  if jet_a not in p and jet_b not in p)
+                chosen_pairs[event_n][1] = pair_masses[other_pair]
     return all_masses, chosen_pairs
 
 
@@ -862,8 +863,7 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
         all_masses.append(masses.tolist())
         all_pair_masses[0].append(pairs0.tolist())
         all_pair_masses[1].append(pairs1.tolist())
-    hist_params = dict(density=True, histtype='step', color=colours, bins=50,
-                       lw=3., alpha=0.4)
+    hist_params = dict(density=True, histtype='step', color=colours, bins=50, ls='--')
 
     labels = [f"{name}, found {len(val)}" for name, val in zip(jet_names, all_masses)]
     ax_array[0].hist(all_masses, label=labels, **hist_params)
@@ -876,8 +876,7 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
     labels = [f"{name}, found {len(val)}" for name, val in zip(jet_names, all_pair_masses[1])]
     ax_array[2].hist(all_pair_masses[1], label=labels, **hist_params)
     ax_array[2].set_title(f"Remaining pair")
-    ax_array[0].legend()
-    ax_array[1].legend()
+    
     ax_array[2].legend()
 
     for ax in ax_array:
