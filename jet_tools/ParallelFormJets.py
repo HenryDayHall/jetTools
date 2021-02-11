@@ -446,26 +446,30 @@ fix_include5v7 ={#'AffinityExp': 1.2,  # would scan values between 2.6 and 0.6
 # include MeanStopSigp6ENorp8DR1p28Jet ----
 
 scan_include = dict(
-                 DeltaR=np.arange(0.2, 0.7, 0.1),
-                 EigenvalueLimit=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+                 #EigenvalueLimit=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+                 CutoffKNN=[2, 3, 4, 5, 6, None],
+                 EigNormFactor=[1.5, 1.6, 1.7, 1.8],
+                 AffinityExp=[1.8, 2.0, 2.2, 2.4],
                  )
-fix_include = {'CombineSize': 'sum', # noscan
-               #'DeltaR': 1.26, # noscan?
-               'EigDistance': 'abscos', # noscan
-               'EigNormFactor': 1.5,
+fix_include = {
+               #'AffinityExp': 2.0,
+               'AffinityType': 'exponent', # noscan
+               'CombineSize': 'sum', # noscan
                'CutoffDistance': None, # noscan
-               'CutoffKNN': None,
+               #'CutoffKNN': None,
+               'DeltaR': 1.26, # noscan?
+               'EigDistance': 'abscos', # noscan
+               #'EigNormFactor': 1.5,
+               'EigenvalueLimit': 0.4,
                'ExpofPTFormat': 'Luclus', # noscan
                'ExpofPTMultiplier': 0, # noscan
                'ExpofPTPosition': 'input', # noscan
                'Laplacien': 'symmetric', # noscan
                'NumEigenvectors': np.inf,
-               #'EigenvalueLimit': 0.4,
                'PhyDistance': 'angular', # noscan
-               'Sigma': 1.5,  # settled
-               'StoppingCondition': 'standard', # noscan?
-               'AffinityExp': 2.0,
-               'AffinityType': 'exponent'} # noscan
+               'Sigma': 0.2,  # settled
+               'StoppingCondition': 'meandistance', # noscan?
+               }
 
 
 # spectral ------------------------

@@ -873,8 +873,13 @@ class PseudoJet:
                 int_values.append(np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
             ints = np.hstack(int_values)
             float_values = []
+            unfound = np.full((len(getattr(eventWise, float_columns[0])[i]), 1), np.nan)
             for name in float_columns:
-                float_values.append(np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
+                try:
+                    float_values.append(np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
+                except AttributeError:
+                    print(f"{eventWise.save_name} lacks {name}")
+                    float_values.append(unfound)
             floats = np.hstack(float_values)
             # it is needed to copy the eventWise to prevent it from being altered
             new_jet = cls(eventWise=eventWise,

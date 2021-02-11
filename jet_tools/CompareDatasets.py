@@ -58,11 +58,13 @@ def probablility_vectors(data1, data2, bins=20):
     
 
 def jensen_shannon(data1, data2):
+    data1, data2 = data1.flatten(), data2.flatten()
     probs1, probs2 = probablility_vectors(data1, data2)
     return scipy.spatial.distance.jensenshannon(probs1, probs2), None
 
 
 def kullback_Leibler(data1, data2):
+    data1, data2 = data1.flatten(), data2.flatten()
     probs1, probs2 = probablility_vectors(data1, data2)
     return scipy.stats.entropy(probs1, probs2), None
 
