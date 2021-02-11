@@ -27,6 +27,34 @@ SCORE_COLS = ["QualityWidth", "QualityFraction", "AveSignalMassRatio", "AveBGMas
               "SeperateAveDistancePT", "SeperateAveDistancePhi", "SeperateAveDistanceRapidity",
               "SeperateAveDistanceBG", "SeperateAveDistanceSignal"]
 
+def is_non_str_iterable(x):
+    return hasattr(x, '__iter__') and not isinstance(x, str)
+
+def soft_equality(a, b):
+    a_iterable = is_non_str_iterable(a)
+    b_iterable = is_non_str_iterable(b)
+    try:
+        aa = np.array(list(a)) if a_iterable else a
+        bb = np.array(list(b)) if b_iterable else b
+        return np.isclose(aa, bb, equal_nan=True)
+    except TypeError:
+        if a_iterable and b_iterable:
+            if len(a) == len(b):
+                return np.fromiter((aa == bb for aa, bb in zip(a, b)),
+                                   dtype=bool)
+            else:
+                problem = f"Could not compare length {len(a)} to {len(b)}"
+                raise ValueError(problem)
+        elif a_iterable:
+            return np.fromiter((aa == b for aa in a),
+                               dtype=bool)
+        elif b_iterable:
+            return np.fromiter((bb == a for bb in b),
+                               dtype=bool)
+        else:
+            return a == b
+
+
 def get_best(eventWise, jet_class):
     """ return the name of the jet with the highest SignalMassRatio/BGMassRatio """
     scored_names = [name.split('_', 1)[0] for name in eventWise.hyperparameter_columns
@@ -740,7 +768,7 @@ def filter_matching(all_cols, table, exact=None, approx=None):
             mask *= column
     if approx is not None:
         for name in approx:
-            column = [np.isclose(row[all_cols.index(name)], approx[name]) for row in table]
+            column = [soft_equality(row[all_cols.index(name)], approx[name]) for row in table]
             mask *= column
     return mask
 
@@ -1123,9 +1151,7 @@ def make_ordinal_scale(col_content, max_entries=14):
                 scale_catigories.append(example[0])
             else:
                 scale_catigories.append(type(example))
-        # set a maximum numbr of entries per data type
-        max_per_catigory = max_entries/len(set(scale_catigories))
-        # we will never remove the first of the last entry
+        # we will never remove the first or the last entry
         keep = np.zeros_like(scale_positions, dtype=bool)
         for catigory in set(scale_catigories):
             mask = np.fromiter((x == catigory for x in scale_catigories), dtype=bool)
@@ -1143,7 +1169,7 @@ def make_ordinal_scale(col_content, max_entries=14):
     return positions, scale_positions, scale_labels
 
 
-def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table):
+def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table, print_best=True):
     variable_idxs = [all_cols.index(name) for name in variable_cols]
     num_configurations = len(table)
     if show_params is None:
@@ -1163,19 +1189,18 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     if best_slice:
         combined2 = 0.73*table[:, bg_index]**2 + table[:, sg_index]**2
         best_idx = np.nanargmin(combined2.tolist())
-        print("best row")
-        print(list(zip(all_cols, table[best_idx])))
+        if print_best:
+            print("best row;", end=' ')
+            for name in variable_cols:
+                print(f"{name}={table[best_idx, all_cols.index(name)]}", end='; ')
+            print()
+            print_best = False
         close_filter = np.ones(num_configurations, dtype=bool)
         for i in variable_idxs:
             if i not in show_indices:
-                try:
-                    close_filter *= np.isclose(table[:, i], table[best_idx, i])
-                except TypeError:
-                    str_form = str(table[best_idx, i])
-                    here = np.fromiter((str(x) == str_form for x in
-                                        table[:, i]),
-                                       dtype=bool)
-                    close_filter *= here
+                close_filter *= soft_equality(table[:, i], table[best_idx, i])
+            if not close_filter[best_idx]:  # the best must be close to the best...
+                raise ValueError(f"Failed to find the {all_cols[i]} that match {table[best_idx, i]}")
         table = table[close_filter]
     # make the images
     image_sg = np.full(tuple(len(val) for val in distinct_values), np.nan)
@@ -1183,18 +1208,9 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     x_values = np.array(table[:, show_indices[0]].tolist())
     y_values = np.array(table[:, show_indices[1]].tolist())
     for x, x_val in enumerate(distinct_values[0]):
-        matches_x = np.isclose(x_values, x_val)
+        matches_x = soft_equality(x_values, x_val)
         for y, y_val in enumerate(distinct_values[1]):
-            try:
-                matches_y = np.isclose(y_values, y_val)
-            except TypeError:
-                matches_y = []
-                for val in y_values:
-                    try:
-                        matches_y.append(np.isclose(val, y_val))
-                    except TypeError:
-                        matches_y.append(val == y_val)
-                matches_y = np.array(matches_y)
+            matches_y = soft_equality(y_values, y_val)
             matches = matches_x*matches_y
             image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
@@ -1204,48 +1220,131 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     return image_sg, image_bg, combined, show_params, show_mappings
 
 
-def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=None):
-    
+def plot_heatmap(ax, image, vmin, vmax, x_name, y_name, x_mapping, y_mapping):
+    img = ax.imshow(image.T, origin='lower', vmin=vmin, vmax=vmax)
+    ax.set_xticks(sorted(x_mapping.values()))
+    try:
+        ax.set_xticklabels(sorted(x_mapping.keys()))
+    except TypeError:
+        labels = sorted(str(k) for k in x_mapping.keys())
+        ax.set_xticklabels(labels)
+    ax.set_yticks(sorted(y_mapping.values()))
+    try:
+        ax.set_yticklabels(sorted(y_mapping.keys()))
+    except TypeError:
+        labels = sorted(str(k) for k in y_mapping.keys())
+        ax.set_yticklabels(labels)
+    ax.set_xlabel(x_name)
+    ax.set_ylabel(y_name)
+    return img
+
+
+def tabulate_matching_scores(eventWise, jet_name_base):
     all_cols, variable_cols, score_cols, table = tabulate_scores(eventWise)
     name_col = all_cols.index("jet_name")
     matches = np.fromiter((n.startswith(jet_name_base) for n in table[:, name_col]),
                           dtype=bool)
     table = table[matches]
+    return all_cols, variable_cols, score_cols, table
+
+
+def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=None):
+    all_cols, variable_cols, score_cols, table =\
+            tabulate_matching_scores(eventWise, jet_name_base)
     image_sg, image_bg, combined, show_names, show_mappings = project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table)
+    images = [image_sg, combined, image_bg]
+    titles = ["Signal lost", "Euclidien combination", "Background loss"]
 
     if ax_arr is None:    
         fig, ax_arr = plt.subplots(1, 3)
-    ax1, ax2, ax3 = ax_arr
 
-    vmin = np.min([np.min(img) for img in [image_sg, image_bg, combined]]) - 0.1
-    vmax = np.max([np.max(img) for img in [image_sg, image_bg, combined]]) + 0.1
-    vmin=vmax=None
-    image_kwargs = dict(origin='lower', vmin=vmin, vmax=vmax)
-    ax1.imshow(image_sg.T, **image_kwargs)
-    ax3.imshow(image_bg.T, **image_kwargs)
-    img = ax2.imshow(combined.T, **image_kwargs)
-    plt.colorbar(img, ax=ax2)
-
+    vmin = np.min([np.min(img) for img in images]) - 0.1
+    vmax = np.max([np.max(img) for img in images]) + 0.1
+    vmin, vmax = None, None
     x_mapping, y_mapping = show_mappings
     x_name, y_name = show_names
-    for ax in ax_arr:
-        ax.set_xticks(sorted(x_mapping.values()))
-        try:
-            ax.set_xticklabels(sorted(x_mapping.keys()))
-        except TypeError:
-            labels = sorted(str(k) for k in y_mapping.keys())
-            ax.set_xticklabels(labels)
-        ax.set_yticks(sorted(y_mapping.values()))
-        try:
-            ax.set_yticklabels(sorted(y_mapping.keys()))
-        except TypeError:
-            labels = sorted(str(k) for k in y_mapping.keys())
-            ax.set_yticklabels(labels)
-        ax.set_xlabel(x_name)
-        ax.set_ylabel(y_name)
-    ax1.set_title("Signal lost")
-    ax3.set_title("Background contamination")
-    ax2.set_title("Euclidien combination")
+    for ax, img, title in zip(ax_arr, images, titles):
+        img = plot_heatmap(ax, img, vmin, vmax, x_name, y_name, x_mapping, y_mapping)
+        ax.set_title(title)
+    plt.colorbar(img, ax=ax_arr[1])
+
+
+def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=True):
+    all_cols, variable_cols, score_cols, table =\
+            tabulate_matching_scores(eventWise, jet_name_base)
+    if show_names is None:
+        show_names = []
+        for name in variable_cols:
+            values = table[:, all_cols.index(name)]
+            values = {str(v) for v in values}
+            if len(values) > 1:
+                show_names.append(name)
+    print(show_names)
+    
+    num_vars = len(show_names)
+    
+    single_width = 2
+    single_height = 2
+    spacing = 0.2
+    fig_width = single_width*num_vars*2 + spacing*3
+    fig_height = single_height*num_vars + spacing*2
+    single_width /= fig_width
+    single_height /= fig_height
+    horizonal_space = spacing/fig_width
+    vertical_space = spacing/fig_height
+    fig = plt.figure(figsize=(fig_width, fig_height))
+    bg_axes = []
+    sig_axes = []
+    combined_axes = []
+
+    # get left hand coordinates
+    lefts = np.arange(0, single_width*num_vars*2+0.1, single_width)
+    # left indent 
+    lefts += horizonal_space
+    # seperate the two grids
+    lefts[-num_vars:] += horizonal_space
+    # get bottom coordinates (haha)
+    bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
+    # bottom indent
+    bottoms += vertical_space
+    vmin, vmax = 2, 5
+    for var_index1 in range(num_vars):
+        print(show_names[var_index1])
+        bg_axes.append([])
+        sig_axes.append([])
+        combined_axes.append([])
+        for var_index2 in range(var_index1):
+            print(f"\t{show_names[var_index2]} ({var_index1}/{num_vars}), ({var_index2}/{var_index1})")
+            bg_left = lefts[var_index2]
+            bg_bottom = bottoms[num_vars - 1 - var_index1]
+            bg_ax = fig.add_axes([bg_left, bg_bottom, single_width, single_height])
+            bg_axes[-1].append(bg_ax)
+            sig_left = lefts[var_index1]
+            sig_bottom = bottoms[num_vars - 1 - var_index2]
+            sig_ax = fig.add_axes([sig_left, sig_bottom, single_width, single_height])
+            sig_axes[-1].append(sig_ax)
+            combined_left = lefts[num_vars + var_index1]
+            combined_bottom = bottoms[num_vars - 1 - var_index2]
+            combined_ax = fig.add_axes([combined_left, combined_bottom,
+                                        single_width, single_height])
+            combined_axes[-1].append(combined_ax)
+            # generate and fill data
+            show_here = show_names[var_index1], show_names[var_index2]
+            print_best = (var_index1 == 1) * (var_index2 == 0)
+            (image_sg, image_bg, combined,
+             show_here, show_mappings) =\
+                     project_2d(show_here, best_slice,
+                                all_cols, variable_cols, score_cols, table,
+                                print_best=print_best)
+            images = [np.clip(img, vmin, vmax) for img in [image_sg, image_bg, combined]]
+            x_mapping, y_mapping = show_mappings
+            x_name, y_name = show_here
+            plot_heatmap(sig_ax, image_sg, vmin, vmax,
+                         x_name, y_name, x_mapping, y_mapping)
+            plot_heatmap(bg_ax, image_bg.T, vmin, vmax,
+                         y_name, x_name, y_mapping, x_mapping)
+            img = plot_heatmap(combined_ax, combined, vmin, vmax,
+                               x_name, y_name, x_mapping, y_mapping)
 
 
 if __name__ == '__main__':
