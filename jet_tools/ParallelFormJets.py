@@ -502,6 +502,10 @@ scan_Traditional = dict(DeltaR=np.linspace(0.2, 1.5, 10),
 
 fix_Traditional = dict(PhyDistance='angular')
 
+
+scan_neatTraditional = dict(DeltaR=np.arange(0.2, 1.7, 0.2)
+                        ExpofPTMultiplier=np.linspace(-1, 1, 5))
+
 def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters=None, dijet_mass=None, irc_prep=False, add_benchmarks=True):
     """
     Scan over all combinations of a range of options. then score the result
