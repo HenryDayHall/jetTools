@@ -1190,6 +1190,7 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         combined2 = 0.73*table[:, bg_index]**2 + table[:, sg_index]**2
         best_idx = np.nanargmin(combined2.tolist())
         if print_best:
+            print(f"best score; {np.sqrt(combined2[best_idx])}")
             print("best row;", end=' ')
             for name in variable_cols:
                 print(f"{name}={table[best_idx, all_cols.index(name)]}", end='; ')
@@ -1307,7 +1308,9 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
     bottoms += vertical_space
-    vmin, vmax = 2, 5
+    vmin, vmax = 2.3, 3
+    comb_min = np.inf
+    comb_max = 0
     for var_index1 in range(num_vars):
         print(show_names[var_index1])
         bg_axes.append([])
@@ -1336,6 +1339,8 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
                      project_2d(show_here, best_slice,
                                 all_cols, variable_cols, score_cols, table,
                                 print_best=print_best)
+            comb_min = min(comb_min, np.nanmin(combined))
+            comb_max = max(comb_max, np.nanmax(combined))
             images = [np.clip(img, vmin, vmax) for img in [image_sg, image_bg, combined]]
             x_mapping, y_mapping = show_mappings
             x_name, y_name = show_here
@@ -1345,6 +1350,7 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
                          y_name, x_name, y_mapping, x_mapping)
             img = plot_heatmap(combined_ax, combined, vmin, vmax,
                                x_name, y_name, x_mapping, y_mapping)
+    print(f"Combined minimum = {comb_min}, Combined maximum = {comb_max}")
 
 
 if __name__ == '__main__':
