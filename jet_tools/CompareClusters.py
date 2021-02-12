@@ -1221,20 +1221,35 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     return image_sg, image_bg, combined, show_params, show_mappings
 
 
-def plot_heatmap(ax, image, vmin, vmax, x_name, y_name, x_mapping, y_mapping):
-    img = ax.imshow(image.T, origin='lower', vmin=vmin, vmax=vmax)
-    ax.set_xticks(sorted(x_mapping.values()))
-    try:
-        ax.set_xticklabels(sorted(x_mapping.keys()))
-    except TypeError:
-        labels = sorted(str(k) for k in x_mapping.keys())
+def make_label(content):
+    if isinstance(content, str):
+        return content
+    if content is None or np.isnan(content):
+        return "None"
+    if np.isinf(content):
+        return "infinity"
+    return f"{content:.2g}"
+        
+
+def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
+                 x_mapping=None, y_mapping=None):
+    img = ax.imshow(image.T, aspect='auto', origin='lower', vmin=vmin, vmax=vmax)
+    if x_mapping is not None:
+        ax.set_xticks(sorted(x_mapping.values()))
+        try:
+            labels = [make_label(k) for k in sorted(x_mapping.keys())]
+        except TypeError:
+            labels = sorted(make_label(k) for k in x_mapping.keys())
         ax.set_xticklabels(labels)
-    ax.set_yticks(sorted(y_mapping.values()))
-    try:
-        ax.set_yticklabels(sorted(y_mapping.keys()))
-    except TypeError:
-        labels = sorted(str(k) for k in y_mapping.keys())
+        ax.set_yticks(sorted(y_mapping.values()))
+        try:
+            labels = [make_label(k) for k in sorted(y_mapping.keys())]
+        except TypeError:
+            labels = sorted(make_label(k) for k in y_mapping.keys())
         ax.set_yticklabels(labels)
+    else:
+        ax.set_xticks([], [])
+        ax.set_yticks([], [])
     ax.set_xlabel(x_name)
     ax.set_ylabel(y_name)
     return img
@@ -1308,7 +1323,7 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
     bottoms += vertical_space
-    vmin, vmax = 2.3, 3
+    vmin, vmax = 2.3, 3.6
     comb_min = np.inf
     comb_max = 0
     for var_index1 in range(num_vars):
@@ -1318,18 +1333,44 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
         combined_axes.append([])
         for var_index2 in range(var_index1):
             print(f"\t{show_names[var_index2]} ({var_index1}/{num_vars}), ({var_index2}/{var_index1})")
+            # background axis
+            if sig_axes[var_index2]:
+                bg_share_x_with = sig_axes[var_index2][0]
+            else:
+                bg_share_x_with = None
+            if bg_axes[-1]:
+                bg_share_y_with = bg_axes[-1][0]
+            else:
+                bg_share_y_with = None
             bg_left = lefts[var_index2]
             bg_bottom = bottoms[num_vars - 1 - var_index1]
-            bg_ax = fig.add_axes([bg_left, bg_bottom, single_width, single_height])
+            bg_ax = fig.add_axes([bg_left, bg_bottom, single_width, single_height], 
+                                 sharex=bg_share_x_with, sharey=bg_share_y_with)
             bg_axes[-1].append(bg_ax)
+
+            # signal axis
+            if sig_axes[-1]:
+                sg_share_x_with = sig_axes[-1][0]
+            else:
+                sg_share_x_with = None
+            if bg_axes[var_index2]:
+                sg_share_y_with = bg_axes[var_index2][0]
+            elif len(sig_axes) > 1 and len(sig_axes[-2]) > var_index2:
+                sg_share_y_with = sig_axes[-2][var_index2]
+            else:
+                sg_share_y_with = None
             sig_left = lefts[var_index1]
             sig_bottom = bottoms[num_vars - 1 - var_index2]
-            sig_ax = fig.add_axes([sig_left, sig_bottom, single_width, single_height])
+            sig_ax = fig.add_axes([sig_left, sig_bottom, single_width, single_height],
+                                 sharex=sg_share_x_with, sharey=sg_share_y_with)
             sig_axes[-1].append(sig_ax)
+
+            # combined axis
             combined_left = lefts[num_vars + var_index1]
             combined_bottom = bottoms[num_vars - 1 - var_index2]
             combined_ax = fig.add_axes([combined_left, combined_bottom,
-                                        single_width, single_height])
+                                        single_width, single_height],
+                                       sharex=sig_ax, sharey=sig_ax)
             combined_axes[-1].append(combined_ax)
             # generate and fill data
             show_here = show_names[var_index1], show_names[var_index2]
@@ -1341,15 +1382,25 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
                                 print_best=print_best)
             comb_min = min(comb_min, np.nanmin(combined))
             comb_max = max(comb_max, np.nanmax(combined))
-            images = [np.clip(img, vmin, vmax) for img in [image_sg, image_bg, combined]]
-            x_mapping, y_mapping = show_mappings
-            x_name, y_name = show_here
+            for img in [image_sg, image_bg, combined]:
+                np.clip(img, vmin, vmax, out=img)
+            # only give ticks/labels on the diagonals
+            if True or abs(var_index1 - var_index2) == 1:
+                v1_mapping, v2_mapping = show_mappings
+                v1_name, v2_name = show_here
+                bg_ax.xaxis.tick_top()
+                bg_ax.xaxis.set_label_position('top') 
+                bg_ax.yaxis.tick_right()
+                bg_ax.yaxis.set_label_position('right') 
+            else:
+                v1_mapping, v2_mapping = None, None
+                v1_name, v2_name = None, None
             plot_heatmap(sig_ax, image_sg, vmin, vmax,
-                         x_name, y_name, x_mapping, y_mapping)
+                         v1_name, v2_name, v1_mapping, v2_mapping)
             plot_heatmap(bg_ax, image_bg.T, vmin, vmax,
-                         y_name, x_name, y_mapping, x_mapping)
+                         v2_name, v1_name, v2_mapping, v1_mapping)
             img = plot_heatmap(combined_ax, combined, vmin, vmax,
-                               x_name, y_name, x_mapping, y_mapping)
+                               v1_name, v2_name, v1_mapping, v2_mapping)
     print(f"Combined minimum = {comb_min}, Combined maximum = {comb_max}")
 
 
