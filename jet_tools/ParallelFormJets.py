@@ -430,7 +430,7 @@ scan_include = dict(
                  Sigma=[0.05, 0.1, 0.15, 0.2, 0.3, 0.4],
                  )
 fix_include = {
-               'AffinityExp': 2.0,
+               #'AffinityExp': 2.0,
                'AffinityType': 'exponent', # noscan
                'CombineSize': 'sum', # noscan
                'CutoffDistance': None, # noscan
