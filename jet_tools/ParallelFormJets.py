@@ -426,18 +426,18 @@ scan_include = dict(
                  #EigenvalueLimit=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
                  CutoffKNN=[2, 3, 4, 5, 6, None],
                  EigNormFactor=[1., 1.2, 1.4, 1.6],
-                 AffinityExp=[1.8, 2.0, 2.2, 2.4],
-                 #Sigma=[0.05, 0.1, 0.15, 0.2, 0.3, 0.4],
+                 #AffinityExp=[1.8, 2.0, 2.2, 2.4],
+                 Sigma=[0.1, 0.15, 0.2, 0.3],
                  )
 fix_include = {
-               #'AffinityExp': 2.0,
+               'AffinityExp': 2.0,
                'AffinityType': 'exponent', # noscan
                'CombineSize': 'sum', # noscan
                'CutoffDistance': None, # noscan
                #'CutoffKNN': 3,
                'DeltaR': 1.26, # noscan?
                'EigDistance': 'abscos', # noscan
-               #'EigNormFactor': 1.5,
+               #'EigNormFactor': 1.4,
                'EigenvalueLimit': 0.4,
                'ExpofPTFormat': 'Luclus', # noscan
                'ExpofPTMultiplier': 0, # noscan
@@ -445,7 +445,7 @@ fix_include = {
                'Laplacien': 'symmetric', # noscan
                'NumEigenvectors': np.inf,
                'PhyDistance': 'angular', # noscan
-               'Sigma': 0.15,  # settled
+               #'Sigma': 0.15,  # settled
                'StoppingCondition': 'meandistance', # noscan?
                }
 
