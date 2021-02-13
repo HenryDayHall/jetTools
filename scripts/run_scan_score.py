@@ -14,10 +14,14 @@ import os, sys, time, shutil
 #source = f"../megaIgnore/IRCchecks_noPTcut1/iridis_pp_to_jjj_{order}1.awkd"
 #eventWise_path = f"../megaIgnore/IRCchecks_noPTcut1/iridis{order}_Scan_{jet_class_name}.awkd"
 end_time = 14*60*60 + time.time()
+#num = sys.argv[1].strip()
+#var = sys.argv[2].strip()
+#source = f"../megaIgnore/IRCchecks_noPTcut{num}/iridis_pp_to_jjj_{var}{num}.awkd"
+#eventWise_path = f"../megaIgnore/IRCchecks_noPTcut{num}/iridis{var}_Scan_SpectralFull.awkd"
 source = "../megaIgnore/basis_2k.awkd"
-eventWise_path = "../megaIgnore/iridis_Scan5v7_SpectralFull.awkd"
-scan_parameters = ParallelFormJets.scan_include5v7
-fix_parameters = ParallelFormJets.fix_include5v7
+eventWise_path = "../megaIgnore/iridis_ScanAffinity10_SpectralFull.awkd"
+scan_parameters = ParallelFormJets.scan_include
+fix_parameters = ParallelFormJets.fix_include
 shutil.copyfile(source, eventWise_path)
 #end_time = time.time() + int(sys.argv[2])
 jet_class = FormJets.SpectralFull
