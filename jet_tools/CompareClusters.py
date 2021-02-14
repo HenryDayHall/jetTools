@@ -1228,7 +1228,7 @@ def make_label(content):
         return "None"
     if np.isinf(content):
         return "infinity"
-    return f"{content:.2g}"
+    return f"{content:.3g}"
         
 
 def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
@@ -1323,7 +1323,8 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
     bottoms += vertical_space
-    vmin, vmax = 2.3, 3.6
+    comb_vmin, comb_vmax = 2.3, 3.3
+    vmin, vmax = 1., 3.3
     comb_min = np.inf
     comb_max = 0
     for var_index1 in range(num_vars):
@@ -1397,9 +1398,9 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
                 v1_name, v2_name = None, None
             plot_heatmap(sig_ax, image_sg, vmin, vmax,
                          v1_name, v2_name, v1_mapping, v2_mapping)
-            plot_heatmap(bg_ax, image_bg.T, vmin, vmax,
+            bg_img = plot_heatmap(bg_ax, image_bg.T, vmin, vmax,
                          v2_name, v1_name, v2_mapping, v1_mapping)
-            img = plot_heatmap(combined_ax, combined, vmin, vmax,
+            comb_img = plot_heatmap(combined_ax, combined, comb_vmin, comb_vmax,
                                v1_name, v2_name, v1_mapping, v2_mapping)
     print(f"Combined minimum = {comb_min}, Combined maximum = {comb_max}")
 

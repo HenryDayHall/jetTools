@@ -425,17 +425,17 @@ def recombine_eventWise(eventWise_path):
 scan_include = dict(
                  EigenvalueLimit=[0.2, 0.3, 0.4, 0.5, 0.6],
                  DeltaR=[1.22, 1.24, 1.26, 1.28, 1.30],
-                 #CutoffKNN=[2, 3, 4, 5, 6, None],
+                 CutoffKNN=[2, 3, 4, 5, 6, None],
                  #EigNormFactor=[1., 1.2, 1.4, 1.6],
                  #AffinityExp=[1.8, 2.0, 2.2, 2.4],
-                 Sigma=[0.1, 0.15, 0.2, 0.3],
+                 #Sigma=[0.1, 0.15, 0.2, 0.3],
                  )
 fix_include = {
                'AffinityExp': 2.0,
                'AffinityType': 'exponent', # noscan
                'CombineSize': 'sum', # noscan
                'CutoffDistance': None, # noscan
-               'CutoffKNN': 5,
+               #'CutoffKNN': 5,
                #'DeltaR': 1.26, # noscan?
                'EigDistance': 'abscos', # noscan
                'EigNormFactor': 1.4,
@@ -446,7 +446,7 @@ fix_include = {
                'Laplacien': 'symmetric', # noscan
                'NumEigenvectors': np.inf,
                'PhyDistance': 'angular', # noscan
-               #'Sigma': 0.15,  # settled
+               'Sigma': 0.15,  # settled
                'StoppingCondition': 'meandistance', # noscan?
                }
 
