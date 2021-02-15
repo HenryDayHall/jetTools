@@ -507,6 +507,58 @@ fix_Traditional = dict(PhyDistance='angular')
 scan_neatTraditional = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
                         ExpofPTMultiplier=np.linspace(-1, 1, 5))
 
+
+def complete_2d_list(list_of_eventWise, fixed_point, variables_scanned=None):
+    all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores(list_of_eventWise)
+    if variables_scanned is None:
+        variables_scanned = variable_cols
+    # nan values don't always equal each other
+    # so making a set of items that may inlcude nan is more complicated
+    param_ranges = {}
+    for name in variables_scanned:
+        param_ranges[name] = set()
+        has_nan = False
+        for val in table[:, all_cols.index(name)]:
+            try:
+                if np.isnan(val):
+                    has_nan = True
+                else:
+                    param_ranges[name].add(val)
+            except TypeError:
+                param_ranges[name].add(val)
+        if has_nan:
+            param_ranges[name].add(np.nan)
+    
+    param_list = []
+    for pair in itertools.combinations(variables_scanned, 2):
+        indices = [all_cols.index(n) for n in pair]
+        # get what matches the other requirments
+        fixed_here = {k: v for k, v in fixed_point.items() if k not in pair}
+        possible_match_mask = CompareClusters.filter_matching(all_cols, table,
+                                                              approx=fixed_here)
+        # work out which combinations havent been done
+        for values in itertools.product(param_ranges[pair[0]],
+                                        param_ranges[pair[1]]):
+            for i in np.where(possible_match_mask)[0]:
+                found = table[i][indices]
+                if (CompareClusters.soft_equality(found[0], values[0])
+                     and CompareClusters.soft_equality(found[1], values[1])):
+                    # this si a match,
+                    # prevent checking this row again
+                    possible_match_mask[i] = False
+                    break
+            else:
+                # we never found a match
+                to_scan = dict(zip(pair, values))
+                to_scan.update(fixed_here)
+                param_list.append(to_scan)
+    return param_list
+
+
+
+
+
+
 def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters=None, dijet_mass=None, irc_prep=False, add_benchmarks=True):
     """
     Scan over all combinations of a range of options. then score the result
