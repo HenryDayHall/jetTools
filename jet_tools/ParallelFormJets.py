@@ -555,10 +555,6 @@ def complete_2d_list(list_of_eventWise, fixed_point, variables_scanned=None):
     return param_list
 
 
-
-
-
-
 def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters=None, dijet_mass=None, irc_prep=False, add_benchmarks=True):
     """
     Scan over all combinations of a range of options. then score the result
