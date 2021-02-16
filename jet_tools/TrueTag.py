@@ -113,7 +113,7 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None, i
         else:
             hard_interaction_pids = [1, 2, 3, 4, -1, -2, -3, -4, 21]
     if tag_pids is None:
-        tag_pids = np.array([-5])
+        tag_pids = np.array([5])
     elif isinstance(tag_pids, str) and tag_pids == 'hadrons':
         dir_name = os.path.dirname(os.path.abspath(__file__))
         file_name = os.path.join(dir_name, "contains_b_quark.csv")
@@ -148,7 +148,7 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None, i
     return tag_idx
 
 
-def add_tag_particles(eventWise, silent=False):
+def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, include_antiparticles=True, silent=False):
     """
     Appends the indices of the tag particles, found using tag_particle_indices
     to the eventWise.
@@ -158,6 +158,20 @@ def add_tag_particles(eventWise, silent=False):
     ----------
     eventWise : EventWise
         dataset containing locations of particles and jets
+    hard_interaction_pids : list of ints
+        These, along with the roots of the shower, are
+        starting poitns for looking for tag particle chains
+        (Default value = [25, 35] if found in event, else
+         the contents of the proton is used [1, 2, 3, 4, -1, -2, -3, -4, 21])
+    tag_pids : array like of ints, or the string 'hadrons'
+        All the mcpids that should be considered to be part of a tag particle chain.
+        If None, then just b-quarks are considered (5).
+        If "hadrons" then all b-hadrons are considered.
+        (Default value = None)
+    include_antiparticles : bool
+        If true, include the negative of any tag_pid,
+        that is, also considere antiparticles to be tags
+        (Default value = True)
     silent : bool
         Should the progress be printed?
         (Default value = False)
@@ -174,8 +188,6 @@ def add_tag_particles(eventWise, silent=False):
     end_point = n_events
     if not silent:
         print(f" Will stop at {end_point/n_events:.1%}")
-    #tag_pids = np.genfromtxt('src/contains_b_quark.csv', dtype=int)
-    tag_pids = np.array([5])
     for event_n in range(start_point, end_point):
         if event_n % 10 == 0 and not silent:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
@@ -183,8 +195,10 @@ def add_tag_particles(eventWise, silent=False):
             print(f"Completed event {event_n-1}")
             break
         eventWise.selected_index = event_n
-        tags.append(tag_particle_indices(eventWise, tag_pids=tag_pids))
-    content = {name: tags}
+        tags.append(tag_particle_indices(eventWise, tag_pids=tag_pids,
+                                         hard_interaction_pids=hard_interaction_pids,
+                                         include_antiparticles=include_antiparticles))
+    content = {name: awkward.fromiter(tags)}
     # only one of these needed per file, so always append
     eventWise.append(**content)
 
@@ -579,20 +593,21 @@ def add_mass_share(eventWise, jet_name, batch_length=100, silent=False, append=T
             pys = eventWise.Py
             pzs = eventWise.Pz
             sourceidx = eventWise.JetInputs_SourceIdx.tolist()
-            for b_idx in eventWise.BQuarkIdx:
-                b_decendants = {sourceidx.index(d) for d in
-                                FormShower.descendant_idxs(eventWise, b_idx)
+            # :(
+            for tag_idx in eventWise.TagIndex:
+                tag_decendants = {sourceidx.index(d) for d in
+                                FormShower.descendant_idxs(eventWise, tag_idx)
                                 if d in sourceidx}
 
                 for jet_n, jet_idx in enumerate(jets_idxs):
-                    b_in_jet = list(b_decendants.intersection(jet_idx))
-                    mass2 = np.sum(energies[b_in_jet])**2 - np.sum(pxs[b_in_jet])**2 - \
-                            np.sum(pys[b_in_jet])**2 - np.sum(pzs[b_in_jet])**2
+                    tag_in_jet = list(tag_decendants.intersection(jet_idx))
+                    mass2 = np.sum(energies[tag_in_jet])**2 - np.sum(pxs[tag_in_jet])**2 - \
+                            np.sum(pys[tag_in_jet])**2 - np.sum(pzs[tag_in_jet])**2
                     mass2_here[jet_n].append(mass2)
                     this_tag[jet_n] = mass2  # IndexError
                 if (this_tag > 0).any(): # if all the inheritances are 0, then no tags
                     # decide who gets the tag
-                    tags_here[np.argmax(this_tag)].append(b_idx)
+                    tags_here[np.argmax(this_tag)].append(tag_idx)
         jet_tagmass2.append(awkward.fromiter(mass2_here))
         jet_tags.append(awkward.fromiter(tags_here))
     content = {}
@@ -604,7 +619,7 @@ def add_mass_share(eventWise, jet_name, batch_length=100, silent=False, append=T
         return content
 
 
-def add_detectable_fourvector(eventWise, tag_name="BQuarkIdx", silent=False):
+def add_detectable_fourvector(eventWise, tag_name="TagIndex", silent=False):
     """
     Add a list of detectable four vectors for the tags, 
     as present in the JetInputs.
@@ -617,7 +632,7 @@ def add_detectable_fourvector(eventWise, tag_name="BQuarkIdx", silent=False):
     tag_name : str
         name of the column in the eventWise that countains the
         indices of the tags that we wish to use
-        (Default="BQuarkIdx")
+        (Default="TagIndex")
     """
     eventWise.selected_index = None
     name = "DetectableTag"

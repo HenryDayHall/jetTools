@@ -1,4 +1,5 @@
 import numpy as np
+import jet_tools
 import awkward
 import itertools
 from matplotlib import pyplot as plt
@@ -482,6 +483,10 @@ def all_h_combinations(eventWise, jet_name, jet_pt_cut=None, track_cut=None, tag
     eventWise.selected_index = None
     if tag_type is None:
         tag_type = "_Tags"
+    if jet_pt_cut is None:
+        jet_pt_cut = 0.
+    if track_cut is None:
+        track_cut = 2
     tag_name = jet_name + tag_type
     n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
     # becuase we will use these to take indices from a numpy array they need to be lists 
@@ -498,7 +503,16 @@ def all_h_combinations(eventWise, jet_name, jet_pt_cut=None, track_cut=None, tag
         flat_tags = tags.flatten()
         # check if all 4 tags are present
         if len(flat_tags) == 4:
-            tagged_jets = [i for i, t in enumerate(tags) if len(t)]
+            tagged_jets = np.fromiter((i for i, t in enumerate(tags) if len(t)),
+                                      dtype=int)
+            child1 = getattr(eventWise, jet_name + "_Child1")
+            jet_size = np.fromiter((np.sum(child1[i] == -1) for i in tagged_jets), dtype=int)
+            tagged_jets = tagged_jets[jet_size >= track_cut]
+            parent = getattr(eventWise, jet_name + "_Parent")
+            pt = getattr(eventWise, jet_name + "_PT")
+            jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten() for i in tagged_jets),
+                                   dtype=float)
+            tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
             if len(tagged_jets) == 4 or not require_seperate:
                 four_tags.append(combined_jet_mass(eventWise, jet_name, tagged_jets,
                                                    signal_background))
@@ -618,7 +632,7 @@ def plot_correct_means_axis(ax, jet_names, true_masses, recoed_masses, colours):
     #ax.legend()
 
 
-def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours):
+def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n_events):
     max_value = np.nanmax(true_masses)*1.2
     hist_params = dict(range=(0, max_value), bins=50)
     # decide on linestyles
@@ -633,17 +647,18 @@ def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours):
     hist_params['histtype'] = 'step'
     for i, name in enumerate(jet_names):
         mask = np.isnan(recoed_masses[i])
-        num_missed = np.sum(mask)
-        ax.hist(recoed_masses[i][~mask], label=f"{name}, {num_missed} missing",
+        assert len(mask) == n_events
+        percent_recod = (np.sum(~mask))/n_events
+        ax.hist(recoed_masses[i][~mask], label=f"{name}, {percent_recod:.0%} reconstructed",
                 color=colours[i], ls=linestyles[i],
                 **hist_params)
     ax.set_xlim(0, max_value)
     ax.set_xlabel("Mass GeV")
-    ax.set_ylabel("Raw Counts")
-    ax.legend()
+    ax.set_ylabel(f"Counts in {n_events} events")
+    #ax.legend()
 
 
-def plot_correct_pairs(eventWise, jet_names, show=True, plot_type='hist', signal_background='both',
+def plot_correct_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, plot_type='hist', signal_background='both',
         ax_array=None):
     """
     Plot all possible pairings of jets by PT order.
@@ -680,7 +695,7 @@ def plot_correct_pairs(eventWise, jet_names, show=True, plot_type='hist', signal
     pair2_masses = []
     for name in jet_names:
         print(f"calculating pair masses for {name}")
-        four_masses, pair1, pair2 = all_h_combinations(eventWise, name,
+        four_masses, pair1, pair2 = all_h_combinations(eventWise, name, jet_pt_cut=jet_pt_cut,
                                                        signal_background=signal_background)
         four_masses = np.array(four_masses, dtype=float)
         pair1 = np.array(pair1, dtype=float)
@@ -693,20 +708,20 @@ def plot_correct_pairs(eventWise, jet_names, show=True, plot_type='hist', signal
         pair1_masses.append(pair1)
         pair2_masses.append(pair2)
     ax_array[0].set_title(f"Heavy higgs")
-    ax_function(ax_array[0], jet_names, heavy, four_tag_masses, colours)
+    ax_function(ax_array[0], jet_names, heavy, four_tag_masses, colours, n_events)
 
-    if signal_background == 'both':
-        ax_array[0].set_ylabel('Using whole jet mass')
-    elif signal_background == 'signal':
-        ax_array[0].set_ylabel('Using only signal mass in jets')
-    elif signal_background == 'background':
-        ax_array[0].set_ylabel('Using only background mass in jets')
+    #if signal_background == 'both':
+    #    ax_array[0].set_ylabel('Using whole jet mass')
+    #elif signal_background == 'signal':
+    #    ax_array[0].set_ylabel('Using only signal mass in jets')
+    #elif signal_background == 'background':
+    #    ax_array[0].set_ylabel('Using only background mass in jets')
 
     ax_array[1].set_title(f"Better observed light higgs")
-    ax_function(ax_array[1], jet_names, light1, pair1_masses, colours)
+    ax_function(ax_array[1], jet_names, light1, pair1_masses, colours, n_events)
 
     ax_array[2].set_title(f"Less observed light higgs")
-    ax_function(ax_array[2], jet_names, light2, pair2_masses, colours)
+    ax_function(ax_array[2], jet_names, light2, pair2_masses, colours, n_events)
     ax_array[2].legend()
     if has_fig:
         fig.subplots_adjust(top=0.93,
@@ -863,17 +878,20 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
         all_masses.append(masses.tolist())
         all_pair_masses[0].append(pairs0.tolist())
         all_pair_masses[1].append(pairs1.tolist())
-    hist_params = dict(density=True, histtype='step', color=colours, bins=50, ls='--')
+    hist_params = dict(histtype='step', color=colours, bins=50, ls='--')
 
-    labels = [f"{name}, found {len(val)}" for name, val in zip(jet_names, all_masses)]
+    #labels = [f"{name}, {len(val)/n_events:.0%} reconstructed" for name, val in zip(jet_names, all_masses)]
+    labels = jet_names
     ax_array[0].hist(all_masses, label=labels, **hist_params)
     ax_array[0].set_title(f"All tagged mass")
 
-    labels = [f"{name}, found {len(val)}" for name, val in zip(jet_names, all_pair_masses[0])]
+    #labels = [f"{name}, {len(val)/n_events:.0%} reconstructed" for name, val in zip(jet_names, all_pair_masses[0])]
+    labels = jet_names
     ax_array[1].hist(all_pair_masses[0], label=labels, **hist_params)
     ax_array[1].set_title(f"Best matched pair")
 
-    labels = [f"{name}, found {len(val)}" for name, val in zip(jet_names, all_pair_masses[1])]
+    #labels = [f"{name}, {len(val)/n_events:.0%} reconstructed" for name, val in zip(jet_names, all_pair_masses[1])]
+    labels = [f"{name}" for name, val in zip(jet_names, all_pair_masses[1])]
     ax_array[2].hist(all_pair_masses[1], label=labels, **hist_params)
     ax_array[2].set_title(f"Remaining pair")
     
@@ -881,7 +899,7 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
 
     for ax in ax_array:
         ax.set_xlabel("Mass (GeV)")
-        ax.set_ylabel(f"Density")
+        ax.set_ylabel(f"Counts in {n_events}")
     if show:
         plt.show()
     return all_masses, all_pair_masses

@@ -423,10 +423,10 @@ def recombine_eventWise(eventWise_path):
 # include MeanStopSigp6ENorp8DR1p28Jet ----
 
 scan_include = dict(
-                 EigenvalueLimit=[0.2, 0.3, 0.4, 0.5, 0.6],
+                 #EigenvalueLimit=[0.2, 0.3, 0.4, 0.5, 0.6],
                  DeltaR=[1.22, 1.24, 1.26, 1.28, 1.30],
-                 CutoffKNN=[2, 3, 4, 5, 6, None],
-                 #EigNormFactor=[1., 1.2, 1.4, 1.6],
+                 #CutoffKNN=[2, 3, 4, 5, 6, None],
+                 EigNormFactor=[0., 0.2, 0.4, 0.6, 0.8, 1., 1.2, 1.4],
                  #AffinityExp=[1.8, 2.0, 2.2, 2.4],
                  #Sigma=[0.1, 0.15, 0.2, 0.3],
                  )
@@ -435,11 +435,11 @@ fix_include = {
                'AffinityType': 'exponent', # noscan
                'CombineSize': 'sum', # noscan
                'CutoffDistance': None, # noscan
-               #'CutoffKNN': 5,
+               'CutoffKNN': 5,
                #'DeltaR': 1.26, # noscan?
                'EigDistance': 'abscos', # noscan
-               'EigNormFactor': 1.4,
-               #'EigenvalueLimit': 0.4,
+               #'EigNormFactor': 1.4,
+               'EigenvalueLimit': 0.4,
                'ExpofPTFormat': 'Luclus', # noscan
                'ExpofPTMultiplier': 0, # noscan
                'ExpofPTPosition': 'input', # noscan
@@ -508,8 +508,14 @@ scan_neatTraditional = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
                         ExpofPTMultiplier=np.linspace(-1, 1, 5))
 
 
-def complete_2d_list(list_of_eventWise, fixed_point, variables_scanned=None):
+def complete_2d_list(list_of_eventWise, fixed_point, variables_scanned=None, jet_name_start="SpectralFull"):
     all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores(list_of_eventWise)
+    if jet_name_start is not None:
+        name_col = all_cols.index("jet_name")
+        mask = np.fromiter((n.startswith(jet_name_start) for n in table[:, name_col]),
+                           dtype=bool)
+        table = table[mask]
+
     if variables_scanned is None:
         variables_scanned = variable_cols
     # nan values don't always equal each other

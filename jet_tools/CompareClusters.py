@@ -550,7 +550,9 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf, ov
             print(f"\n{i/num_names:.1%}\t{name}\n" + " "*10, flush=True)
         # pick up some content
         content_here = {}
-        if name + "_QualityWidth" not in eventWise.hyperparameter_columns or overwrite:
+        if (dijet_mass > 0 and  # dijet_mass < 0 means no dijets
+                (name + "_QualityWidth" not in eventWise.hyperparameter_columns
+                 or overwrite)):
             if not silent:
                 print("Adding quality scores")
             # if we reach here the jet still needs a score
@@ -1285,7 +1287,7 @@ def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=
     plt.colorbar(img, ax=ax_arr[1])
 
 
-def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=True):
+def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=True, name_dict=None):
     all_cols, variable_cols, score_cols, table =\
             tabulate_matching_scores(eventWise, jet_name_base)
     if show_names is None:
@@ -1301,7 +1303,7 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
     
     single_width = 2
     single_height = 2
-    spacing = 0.2
+    spacing = 0.5
     fig_width = single_width*num_vars*2 + spacing*3
     fig_height = single_height*num_vars + spacing*2
     single_width /= fig_width
@@ -1318,7 +1320,7 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
     # left indent 
     lefts += horizonal_space
     # seperate the two grids
-    lefts[-num_vars:] += horizonal_space
+    lefts[-num_vars-2:] += horizonal_space
     # get bottom coordinates (haha)
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
@@ -1386,22 +1388,56 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None, best_slice=Tru
             for img in [image_sg, image_bg, combined]:
                 np.clip(img, vmin, vmax, out=img)
             # only give ticks/labels on the diagonals
-            if True or abs(var_index1 - var_index2) == 1:
-                v1_mapping, v2_mapping = show_mappings
-                v1_name, v2_name = show_here
-                bg_ax.xaxis.tick_top()
-                bg_ax.xaxis.set_label_position('top') 
-                bg_ax.yaxis.tick_right()
-                bg_ax.yaxis.set_label_position('right') 
-            else:
-                v1_mapping, v2_mapping = None, None
-                v1_name, v2_name = None, None
+            v1_mapping, v2_mapping = show_mappings
+            #v1_name, v2_name = show_here
+            v1_name, v2_name = None, None
             plot_heatmap(sig_ax, image_sg, vmin, vmax,
                          v1_name, v2_name, v1_mapping, v2_mapping)
             bg_img = plot_heatmap(bg_ax, image_bg.T, vmin, vmax,
                          v2_name, v1_name, v2_mapping, v1_mapping)
             comb_img = plot_heatmap(combined_ax, combined, comb_vmin, comb_vmax,
                                v1_name, v2_name, v1_mapping, v2_mapping)
+            
+            # which ticks should each axis have
+            diagonal = abs(var_index1 - var_index2) == 1
+            common_params = dict(which='both', axis='both', labelsize=7)
+            bg_ax.tick_params(**common_params,
+                              top=diagonal, bottom=var_index1==num_vars-1,
+                              left=var_index2==0, right=diagonal,
+                              labeltop=diagonal, labelbottom=var_index1==num_vars-1,
+                              labelleft=var_index2==0, labelright=diagonal)
+            sig_ax.tick_params(**common_params,
+                               top=var_index2==0, bottom=diagonal,
+                               left=diagonal, right=var_index1==num_vars-1,
+                               labeltop=var_index2==0, labelbottom=diagonal,
+                               labelleft=diagonal, labelright=var_index1==num_vars-1)
+            combined_ax.tick_params(**common_params,
+                               top=var_index2==0, bottom=diagonal,
+                               left=diagonal, right=var_index1==num_vars-1,
+                               labeltop=var_index2==0, labelbottom=diagonal,
+                               labelleft=diagonal, labelright=var_index1==num_vars-1)
+    # put the variable names in
+    if name_dict is None:
+        name_dict = {"Sigma":"$\\sigma$", "AffinityExp": "$\\alpha$",
+                     "EigenvalueLimit": "$\\lambda_{limit}$",
+                     "EigNormFactor": "$\\lambda_{exponent}$",
+                     "DeltaR": "$R$", "CutoffKNN": "$k_{NN}$",
+                     "ExpofPTMultiplier": "$p_T$ exponent/2"}
+    text_params = dict(horizontalalignment='center', verticalalignment='center', fontsize=12 )
+    for i, name in enumerate(show_names):
+        name = name_dict.get(name, name)
+        ax = fig.add_axes([lefts[i], bottoms[num_vars-1-i], single_width, single_height])
+        ax.axis('off')
+        ax.text(0.5, 0.5, name, **text_params)
+        ax = fig.add_axes([lefts[num_vars + i], bottoms[num_vars-1-i],
+                          single_width, single_height])
+        ax.axis('off')
+        ax.text(0.5, 0.5, name, **text_params)
+    # finally add a colourbar for the signal
+    cbar_height = min(3, num_vars-1)*single_height
+    colourbar_ax = fig.add_axes([lefts[num_vars], bottoms[0], single_width/5, cbar_height])
+    cbar = plt.colorbar(comb_img, cax=colourbar_ax)
+    #cbar.set_label('Loss (GeV)', rotation=270)
     print(f"Combined minimum = {comb_min}, Combined maximum = {comb_max}")
 
 
