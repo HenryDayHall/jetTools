@@ -217,7 +217,7 @@ def test_add_inheritance():
     params['MCPID'] = [awkward.fromiter([])]
     params['PT'] = [awkward.fromiter([])]
     params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['BQuarkIdx'] = [awkward.fromiter([])]
+    params['TagIndex'] = [awkward.fromiter([])]
     # event 1
     params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(11))]
     params['Jet_RootInputIdx'] += [awkward.fromiter([[101], [102]])]
@@ -233,7 +233,7 @@ def test_add_inheritance():
     params['Parents'] +=  [awkward.fromiter([[], [],  [6], [1], [], [3], [],           [6],[6],[6],[]])]
     params['PT'] +=       [awkward.fromiter([3,  1,   2,   1,   2,  1,    3,           1,  2,   1, 2])]
     params['MCPID'] +=    [awkward.fromiter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
-    params['BQuarkIdx'] += [awkward.fromiter([1, 6])]
+    params['TagIndex'] += [awkward.fromiter([1, 6])]
      
     # the positivity will be                 0   1    0    1    0   1       0          0   0    0   0 
     #                                        0   0    1    0    0   0       0          0   0    0   0 
@@ -269,7 +269,7 @@ def test_add_mass_share():
     params['Parents'] = [awkward.fromiter([])]
     params['MCPID'] = [awkward.fromiter([])]
     params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['BQuarkIdx'] = [awkward.fromiter([])]
+    params['TagIndex'] = [awkward.fromiter([])]
     # event 1
     params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(6))]
     params['Jet_InputIdx'] += [awkward.fromiter([[0, 101, 2], [102, 4, 5]])]
@@ -283,7 +283,7 @@ def test_add_mass_share():
     params['Children'] += [awkward.fromiter([[], [3], [],  [5], [], [],  [2, 7, 8, 9], [], [], [], []])]
     params['Parents'] +=  [awkward.fromiter([[], [],  [6], [1], [], [3], [],           [6],[6],[6],[]])]
     params['MCPID'] +=    [awkward.fromiter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
-    params['BQuarkIdx'] += [awkward.fromiter([1, 6])]
+    params['TagIndex'] += [awkward.fromiter([1, 6])]
      
     # the positivity will be                 0   1    0    1    0   1       0          0   0    0   0 
     #                                        0   0    1    0    0   0       0          0   0    0   0 
@@ -307,7 +307,7 @@ def test_add_mass_share():
 
 
 def test_add_detectable_fourvector():
-    # will need the BQuarkIdx, Px, Py, Pz, Energy, JetInputs_SourceIdx, Child, Parent 
+    # will need the TagIndex, Px, Py, Pz, Energy, JetInputs_SourceIdx, Child, Parent 
     # empty event should do nothing
     params = {}
     params["Children"] = [awkward.fromiter([])]
@@ -316,7 +316,7 @@ def test_add_detectable_fourvector():
     params["Px"] = [awkward.fromiter([])]
     params["Py"] = [awkward.fromiter([])]
     params["Pz"] = [awkward.fromiter([])]
-    params["BQuarkIdx"] = [awkward.fromiter([])]
+    params["TagIndex"] = [awkward.fromiter([])]
     params["JetInputs_SourceIdx"] = [awkward.fromiter([])]
     # idx       0   1       2    3       4   5       6          7   8   9   10
     # dtectable                          x   v                  v   v   v
@@ -340,7 +340,7 @@ def test_add_detectable_fourvector():
     params["Px"] += [awkward.fromiter(px)]
     params["Py"] += [awkward.fromiter(py)]
     params["Pz"] += [awkward.fromiter(pz)]
-    params["BQuarkIdx"] += [awkward.fromiter(bquark)]
+    params["TagIndex"] += [awkward.fromiter(bquark)]
     params["JetInputs_SourceIdx"] += [awkward.fromiter(source)]
     params = {k: awkward.fromiter(v) for k, v in params.items()}
     with TempTestDir("tst") as dir_name:

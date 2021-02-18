@@ -1965,7 +1965,7 @@ class Spectral(PseudoJet):
                 return affinity
         else:
             raise ValueError(f"affinity type {self.AffinityType} unknown")
-        # this is make into a class fuction becuase it will b needed elsewhere
+        # this is make into a class fuction becuase it will be needed elsewhere
         self.calculate_affinity = calculate_affinity
 
     def _define_eigenspace_distance(self):
@@ -2695,14 +2695,14 @@ class Indicator(Spectral):
         num_eigs = eigenspace.shape[1]
         shapes = ['v', 's', '*', 'D', 'P', 'X']
         eig_shape = [shapes[i%len(shapes)] for i in range(num_eigs)]
-        # work out which points are b decendants
-        b_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
-                                                              *self.eventWise.BQuarkIdx),
+        # work out which points are tag decendants
+        tag_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
+                                                              *self.eventWise.TagIndex),
                                    dtype=int)
-        is_decendant = np.fromiter((idx in b_decendants for
+        is_decendant = np.fromiter((idx in tag_decendants for
                                     idx in self.eventWise.JetInputs_SourceIdx),
                                    dtype=bool)
-        b_mask = np.fromiter((is_decendant[idx] for
+        tag_mask = np.fromiter((is_decendant[idx] for
                               idx in self.InputIdx[:self.currently_avalible]), dtype=bool)
         pts = np.fromiter((row[self._PT_col] for
                            row in self._floats[:self.currently_avalible]), dtype=float)
@@ -2733,13 +2733,13 @@ class Indicator(Spectral):
         ordered_pts = pts[order]
         pt_colour_args = {'vmax':np.max(pts), 'vmin':np.min(pts), 'cmap': 'plasma'}
         # scatter plots show disagreement here between thsi and plot_tags
-        ordered_b_mask = b_mask[order]
+        ordered_tag_mask = tag_mask[order]
         # the -1 is for zero indexing, the -0.5 is for ebing between second to last and last
         # plot pts at top
         along_top = np.full(previously_avalible, 0.5)
         points = ax1.scatter(np.arange(previously_avalible), along_top,
                              c=ordered_pts, marker='o', **pt_colour_args)
-        ax1.scatter(np.where(ordered_b_mask)[0], along_top[ordered_b_mask],
+        ax1.scatter(np.where(ordered_tag_mask)[0], along_top[ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         ax1.imshow(self._encoding[order].T, cmap='summer', aspect='equal',
                    interpolation='none', extent=(-0.5, previously_avalible-0.5, 1, num_eigs+2),
@@ -2755,7 +2755,7 @@ class Indicator(Spectral):
             label = f"$\\lambda_{i} = {eigenvalues[i]:.3e}$"
             ax3.scatter(range(previously_avalible), eigenspace[order, i],
                         c=order_jet_colours, marker=eig_shape[i], label=label)
-        ax3.scatter(np.where(ordered_b_mask)[0], eigenspace[order, -1][ordered_b_mask],
+        ax3.scatter(np.where(ordered_tag_mask)[0], eigenspace[order, -1][ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         ax3.legend()
         min_eig, max_eig = np.min(eigenspace), np.max(eigenspace)
@@ -2954,14 +2954,14 @@ class Splitting(Indicator):
         previously_avalible = self.currently_avalible
         eigenspace = np.copy(self._eigenspace)
         eigenvalues = np.copy(self.eigenvalues[0])
-        # work out which points are b decendants
-        b_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
-                                                              *self.eventWise.BQuarkIdx),
+        # work out which points are tag decendants
+        tag_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
+                                                              *self.eventWise.TagIndex),
                                    dtype=int)
-        is_decendant = np.fromiter((idx in b_decendants for
+        is_decendant = np.fromiter((idx in tag_decendants for
                                     idx in self.eventWise.JetInputs_SourceIdx),
                                    dtype=bool)
-        b_mask = np.fromiter((is_decendant[idx] for
+        tag_mask = np.fromiter((is_decendant[idx] for
                               idx in self.InputIdx[:self.currently_avalible]), dtype=bool)
         pts = np.fromiter((row[self._PT_col] for
                            row in self._floats[:self.currently_avalible]), dtype=float)
@@ -2990,7 +2990,7 @@ class Splitting(Indicator):
         ordered_pts = pts[self._order]
         colour_args = {'vmax':np.max(pts), 'vmin':np.min(pts), 'cmap': 'plasma'}
         # scatter plots show disagreement here between thsi and plot_tags
-        ordered_b_mask = b_mask[self._order]
+        ordered_tag_mask = tag_mask[self._order]
         # the -1 is for zero indexing, the -0.5 is for ebing between second to last and last
         split_colour = np.array([1., 0., 0., 0.5])
         flip_colour = np.array([0., 0., 1., 0.5])
@@ -3011,7 +3011,7 @@ class Splitting(Indicator):
                 filled_outcomes[i] = out
         ax1.scatter(np.arange(previously_avalible), filled_outcomes,
                     c=ordered_pts, **colour_args)
-        ax1.scatter(np.where(ordered_b_mask)[0], filled_outcomes[ordered_b_mask],
+        ax1.scatter(np.where(ordered_tag_mask)[0], filled_outcomes[ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         # plot the max cut score
         ax1.hlines(self.MaxCutScore, 0, previously_avalible)
@@ -3041,7 +3041,7 @@ class Splitting(Indicator):
         # plot the focal ones in colour
         points = ax3.scatter(range(previously_avalible), eigenspace[self._order, -1],
                              c=ordered_pts, **colour_args, label=self._NumEigenvectors)
-        ax3.scatter(np.where(ordered_b_mask)[0], eigenspace[self._order, -1][ordered_b_mask],
+        ax3.scatter(np.where(ordered_tag_mask)[0], eigenspace[self._order, -1][ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         ax3.legend()
         min_eig, max_eig = np.min(eigenspace), np.max(eigenspace)
@@ -4155,7 +4155,7 @@ def plot_spider(ax, colour, body, body_size, leg_ends, leg_size):
     #ax.scatter([body[0]], [body[1]], c='black', marker='o', s=body_size+1)
     #ax.scatter([body[0]], [body[1]], c=[colour], marker='o', s=body_size)
 
-def plot_tags(eventWise, b_decendants=True, ax=None, detectables=True):
+def plot_tags(eventWise, tag_decendants=True, ax=None, detectables=True):
     """
     Plot the location of taggin particles and their decendants
 
@@ -4163,7 +4163,7 @@ def plot_tags(eventWise, b_decendants=True, ax=None, detectables=True):
     ----------
     eventWise : EventWise
         data file with informaton about tags
-    b_decendants : bool
+    tag_decendants : bool
         show location of decendants
          (Default value = True)
     ax : pyplot axis
@@ -4186,18 +4186,18 @@ def plot_tags(eventWise, b_decendants=True, ax=None, detectables=True):
             plot_spider(ax, TRUTH_COLOUR,
                         [rapidity, phi], energy,
                         leg_ends, eventWise.Energy[leaves])
-    if b_decendants:
-        b_decendants = np.fromiter(FormShower.descendant_idxs(eventWise, *eventWise.BQuarkIdx),
+    if tag_decendants:
+        tag_decendants = np.fromiter(FormShower.descendant_idxs(eventWise, *eventWise.TagIndex),
                                    dtype=int)
-        included = np.fromiter((idx in eventWise.JetInputs_SourceIdx for idx in b_decendants),
+        included = np.fromiter((idx in eventWise.JetInputs_SourceIdx for idx in tag_decendants),
                                dtype=bool)
-        ax.scatter(eventWise.Rapidity[b_decendants[included].tolist()],
-                   eventWise.Phi[b_decendants[included].tolist()],
+        ax.scatter(eventWise.Rapidity[tag_decendants[included].tolist()],
+                   eventWise.Phi[tag_decendants[included].tolist()],
                    c=[(0., 0., 0., 0.),], edgecolors=TRUTH_COLOUR,
                    linewidths=TRUTH_LINEWIDTH, s=TRUTH_SIZE, marker='o')
         # plot the others invisibly so as to set the rapidity axis with them
-        ax.scatter(eventWise.Rapidity[b_decendants[~included]],
-                   eventWise.Phi[b_decendants[~included]],
+        ax.scatter(eventWise.Rapidity[tag_decendants[~included]],
+                   eventWise.Phi[tag_decendants[~included]],
                    c='black', alpha=0.,#TRUTH_COLOUR,
                    s=TRUTH_LINEWIDTH, marker='x')
 
@@ -4283,17 +4283,17 @@ def plot_eigenspace(eventWise, event_n, spectral_jet_params, eigendim1, eigendim
     if "JetInputs_Energy" not in eventWise.columns:
         filter_funcs = [filter_ends, filter_pt_eta]
         create_jetInputs(eventWise, filter_funcs)
-    # get the b_decendants
-    b_decendants = FormShower.descendant_idxs(eventWise, *eventWise.BQuarkIdx)
+    # get the tag_decendants
+    tag_decendants = FormShower.descendant_idxs(eventWise, *eventWise.TagIndex)
     # make the spectral jet and get transformed coordinates
     pseudojet_spectral = spectral_class(eventWise, **spectral_jet_params)
     eigenspace = pseudojet_spectral._eigenspace
     input_idx = list(pseudojet_spectral.InputIdx)
     energies = np.fromiter((row[pseudojet_spectral._Energy_col] for row in pseudojet_spectral._floats),
                            dtype=float)
-    # find out which are the b_decendants
+    # find out which are the tag_decendants
     source_idx = eventWise.JetInputs_SourceIdx[input_idx]
-    is_decendant = np.fromiter((idx in b_decendants for idx in source_idx), dtype=bool)
+    is_decendant = np.fromiter((idx in tag_decendants for idx in source_idx), dtype=bool)
     if spiders:
         # cluster the psudojets and get the end loactions
         pseudojet_spectral.assign_parents()
@@ -4366,7 +4366,7 @@ def plot_realspace(eventWise, event_n, list_jets, list_jet_classes=None, list_je
     if "TagIndex" not in eventWise.columns:
         TrueTag.add_tag_particles(eventWise)
     # plot the location of the tag particles
-    plot_tags(eventWise, ax=ax, b_decendants=True, detectables=False)
+    plot_tags(eventWise, ax=ax, tag_decendants=True, detectables=False)
     # go through the list of jets either reading or creating them
     n_jets = len(list_jets)
     if list_jet_classes is None:
@@ -4440,7 +4440,7 @@ def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_clas
         axarry[0, 1].scatter([], [], label="b decendant",
                              c=(0., 0., 0., 0.), edgecolors=TRUTH_COLOUR,
                              linewidths=TRUTH_LINEWIDTH, s=TRUTH_SIZE, marker='o')
-        #axarry[0, 1].scatter([], [], label="unseen b decendant",
+        #axarry[0, 1].scatter([], [], label="unseen tag decendant",
         #                     c=TRUTH_COLOUR, s=TRUTH_LINEWIDTH, marker='x')
         axarry[0, 1].legend()
     if n_cols > 2:

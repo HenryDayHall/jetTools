@@ -63,7 +63,7 @@ def decendants_width(eventWise, *root_idxs, only_visible=True):
     return dwidth
 
 
-def append_b_shower_widths(eventWise, silent=True):
+def append_tag_shower_widths(eventWise, silent=True):
     """
     
 
@@ -78,11 +78,11 @@ def append_b_shower_widths(eventWise, silent=True):
     -------
 
     """
-    if "BQuarkIdx" not in eventWise.columns:
-        FormShower.append_b_idxs(eventWise, silent)
+    if "TagIndex" not in eventWise.columns:
+        TrueTag.add_tag_particles(eventWise, silent=silent)
     eventWise.selected_index = None
-    name = "BWidth"
-    n_events = len(eventWise.BQuarkIdx)
+    name = "TagWidth"
+    n_events = len(eventWise.TagIndex)
     widths = list(getattr(eventWise, name, []))
     start_point = len(widths)
     if start_point >= n_events:
@@ -98,14 +98,14 @@ def append_b_shower_widths(eventWise, silent=True):
             print(f"Completed event {event_n-1}")
             break
         eventWise.selected_index = event_n
-        b_idxs = eventWise.BQuarkIdx
-        widths_here = [decendants_width(eventWise, idx) for idx in b_idxs]
+        tag_idxs = eventWise.TagIndex
+        widths_here = [decendants_width(eventWise, idx) for idx in tag_idxs]
         widths.append(widths_here)
     widths = awkward.fromiter(widths)
     eventWise.append(**{name: widths})
         
 
-def append_b_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
+def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
     """
     
 
@@ -126,9 +126,9 @@ def append_b_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
     if signal_only and "DetectableTag_Leaves" not in eventWise.columns:
         TrueTag.add_detectable_fourvector(eventWise)
     if signal_only:
-        name = jet_name + "_BSigWidth"
+        name = jet_name + "_TagSigWidth"
     else:
-        name = jet_name + "_BWidth"
+        name = jet_name + "_TagWidth"
     n_events = len(eventWise.DetectableTag_Leaves)
     widths = list(getattr(eventWise, name, []))
     start_point = len(widths)
@@ -196,15 +196,15 @@ def plot_jet_v_shower(eventWise, jet_name, silent=False, colour='PT', ax=None, s
     """
     eventWise.selected_index = None
     n_events = len(eventWise.MCPID)
-    shower_name = "BWidth"
+    shower_name = "TagWidth"
     if shower_name not in eventWise.columns:
-        append_b_shower_widths(eventWise, silent=False)
+        append_tag_shower_widths(eventWise, silent=False)
     if signal_only:
-        jet_wname = jet_name + "_BSigWidth"
+        jet_wname = jet_name + "_TagSigWidth"
     else:
-        jet_wname = jet_name + "_BWidth"
+        jet_wname = jet_name + "_TagWidth"
     if jet_wname not in eventWise.columns:
-        append_b_jet_widths(eventWise, jet_name, signal_only=signal_only, silent=False)
+        append_tag_jet_widths(eventWise, jet_name, signal_only=signal_only, silent=False)
     jet_widths, shower_widths = [], []
     colour_var = []
     end_point = n_events
@@ -230,7 +230,7 @@ def plot_jet_v_shower(eventWise, jet_name, silent=False, colour='PT', ax=None, s
             # this is not relyably the last quark
             if len(quarks_in_jet) == 0:
                 raise RuntimeError
-            if not set(quarks_in_jet).issubset(eventWise.BQuarkIdx):
+            if not set(quarks_in_jet).issubset(eventWise.TagIndex):
                 raise RuntimeError
             if colour == 'PT':
                 input_root = getattr(eventWise, jet_name + "_RootInputIdx")[jet_n, 0]
@@ -243,8 +243,8 @@ def plot_jet_v_shower(eventWise, jet_name, silent=False, colour='PT', ax=None, s
             if len(quarks_in_jet) > 1:
                 shower_widths.append(decendants_width(eventWise, *quarks_in_jet))
             else:  # find the width in existing shower widths
-                shower_mask = eventWise.BQuarkIdx == quarks_in_jet[0]
-                shower_widths.append(eventWise.BWidth[shower_mask][0])
+                shower_mask = eventWise.TagIndex == quarks_in_jet[0]
+                shower_widths.append(eventWise.TagIndex[shower_mask][0])
     if ax is None:
         fig, ax = PlottingTools.discribe_jet(eventWise, jet_name)
     scatter = ax.scatter(shower_widths, jet_widths, c=colour_var, alpha=0.1, linewidth=0, label=jet_name)

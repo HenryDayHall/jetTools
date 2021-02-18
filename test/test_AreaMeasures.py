@@ -63,7 +63,7 @@ def test_descendant_widths():
 
 
 
-def test_append_b_shower_widths():
+def test_append_tag_shower_widths():
     # check a normal case
     jetinputs_sourceidx = [0, 5, 6, 7]
     bquakidx = [0, 1, 4, 10]
@@ -72,7 +72,7 @@ def test_append_b_shower_widths():
     rapidity = [0,  -1,    -1,  -1,     -1,  1,  0,         0, -1, -1,  -1]
     phi      = [0,  -1,    -1,  -1,     -1,  1,  0,         0, -1, -1,  -1]
     content = {"JetInputs_SourceIdx": jetinputs_sourceidx,
-               "BQuarkIdx": bquakidx,
+               "TagIndex": bquakidx,
                "Children": children,
                "Rapidity": rapidity,
                "Phi": phi}
@@ -80,13 +80,13 @@ def test_append_b_shower_widths():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
         eventWise.append(**content)
-        AreaMeasures.append_b_shower_widths(eventWise)
+        AreaMeasures.append_tag_shower_widths(eventWise)
         eventWise.selected_index = None
         expected = [0., np.sqrt(2), 0., 0.]
-        tst.assert_allclose(eventWise.BWidth[0], expected)
+        tst.assert_allclose(eventWise.TagWidth[0], expected)
         
 
-def test_append_b_jet_widths():
+def test_append_tag_jet_widths():
     # check a normal case
     detectabletag_leaves = [0, 2, 3]
     #           0   1       2    3       4   5   6          7   8   9   10
@@ -107,10 +107,10 @@ def test_append_b_jet_widths():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
         eventWise.append(**content)
-        AreaMeasures.append_b_jet_widths(eventWise, "DogJet", signal_only=False)
-        AreaMeasures.append_b_jet_widths(eventWise, "DogJet", signal_only=True)
+        AreaMeasures.append_tag_jet_widths(eventWise, "DogJet", signal_only=False)
+        AreaMeasures.append_tag_jet_widths(eventWise, "DogJet", signal_only=True)
         eventWise.selected_index = None
-        tst.assert_allclose(eventWise.DogJet_BWidth[0], np.sqrt(8))
-        tst.assert_allclose(eventWise.DogJet_BSigWidth[0], np.sqrt(2))
+        tst.assert_allclose(eventWise.DogJet_TagWidth[0], np.sqrt(8))
+        tst.assert_allclose(eventWise.DogJet_TagSigWidth[0], np.sqrt(2))
 
 

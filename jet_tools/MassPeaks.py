@@ -452,9 +452,12 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
     return all_masses, chosen_pairs
 
 
-def all_h_combinations(eventWise, jet_name, jet_pt_cut=None, track_cut=None, tag_type=None, require_seperate=True, signal_background='both'):
+def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
+                          jet_pt_cut=None, track_cut=None,
+                          tag_type="_Tags",
+                          require_seperate=True, signal_background='both'):
     """
-    Gather all jets tagged by b-quarks from the same light higgs.
+    Get the jet mass for specified tag combinations.
 
 
     Parameters
@@ -474,10 +477,77 @@ def all_h_combinations(eventWise, jet_name, jet_pt_cut=None, track_cut=None, tag
 
     Returns
     -------
-    four_tags : list of floats
-        the combined masses of the jets that captured all 4 tags
-    pairs : list of floats
-        the combined masses of the jets that captured two tags from the same light higgs
+    masses_tagged : list of lists of floats
+        the masses of each tag combination given in each event
+
+    """
+    eventWise.selected_index = None
+    if jet_pt_cut is None:
+        jet_pt_cut = 0.
+    if track_cut is None:
+        track_cut = 2
+    tag_name = jet_name + tag_type
+    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    combination_masses = []
+    for event_n in range(n_events):
+        if event_n % 100 == 0:
+            print(f"{event_n/n_events:.1%}", end='\r')
+        eventWise.selected_index = event_n
+        # filter the usable tagged jets
+        tags = getattr(eventWise, tag_name)
+        tagged_jets = np.fromiter((i for i, t in enumerate(tags) if len(t)),
+                                  dtype=int)
+        child1 = getattr(eventWise, jet_name + "_Child1")
+        jet_size = np.fromiter((np.sum(child1[i] == -1) for i in tagged_jets),
+                               dtype=int)
+        tagged_jets = tagged_jets[jet_size >= track_cut]
+        parent = getattr(eventWise, jet_name + "_Parent")
+        pt = getattr(eventWise, jet_name + "_PT")
+        jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten()
+                              for i in tagged_jets),
+                               dtype=float)
+        tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
+        combination_masses.append([])
+        for combination in tag_combinations_list[event_n]:
+            in_jets = [next((j for j in tagged_jets if idx in tags[j]), -1)
+                       for idx in combination]
+            if -1 in in_jets:
+                mass = 0.
+            elif require_seperate and len(set(in_jets)) < len(combination):
+                mass = 0.
+            else:
+                mass = combined_jet_mass(eventWise, jet_name,
+                                         set(in_jets), signal_background)
+            combination_masses[-1].append(mass)
+    combination_masses = awkward.fromiter(combination_masses)
+    return combination_masses
+
+
+def all_b_mass(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
+               tag_type=None, signal_background='both'):
+    """
+    Gather all jets tagged by b-quarks.
+
+
+    Parameters
+    ----------
+    eventWise : EventWise
+        dataset containing the jets
+    jet_name : str
+        prefix of the jet's variables in the eventWise
+    jet_pt_cut : float
+        required minimum jet PT for the jet to be selected
+        if None the value s taken from Constants.py
+        (Default = None)
+    track_cut : int
+        required minimum number of tracks for the jet to be used
+        if None the value s taken from Constants.py
+         (Default value = None)
+
+    Returns
+    -------
+    masses : list of floats
+        the combined masses of the jets that captured all b-tags
 
     """
     eventWise.selected_index = None
@@ -489,72 +559,27 @@ def all_h_combinations(eventWise, jet_name, jet_pt_cut=None, track_cut=None, tag
         track_cut = 2
     tag_name = jet_name + tag_type
     n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
-    # becuase we will use these to take indices from a numpy array they need to be lists 
-    # not tuples
-    light_higgs_pid = 25
-    pair1 = []
-    pair2 = []
-    four_tags = []
+    all_tags = []
     for event_n in range(n_events):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r')
         eventWise.selected_index = event_n
         tags = getattr(eventWise, tag_name)
-        flat_tags = tags.flatten()
-        # check if all 4 tags are present
-        if len(flat_tags) == 4:
-            tagged_jets = np.fromiter((i for i, t in enumerate(tags) if len(t)),
-                                      dtype=int)
-            child1 = getattr(eventWise, jet_name + "_Child1")
-            jet_size = np.fromiter((np.sum(child1[i] == -1) for i in tagged_jets), dtype=int)
-            tagged_jets = tagged_jets[jet_size >= track_cut]
-            parent = getattr(eventWise, jet_name + "_Parent")
-            pt = getattr(eventWise, jet_name + "_PT")
-            jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten() for i in tagged_jets),
-                                   dtype=float)
-            tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
-            if len(tagged_jets) == 4 or not require_seperate:
-                four_tags.append(combined_jet_mass(eventWise, jet_name, tagged_jets,
-                                                   signal_background))
-            else:
-                four_tags.append(0.)
-        else:
-            four_tags.append(0.)
-        # now see if there are any same h pairs
-        masses = []
-        if len(flat_tags) > 0:
-            parents = []
-            # look for the closest h to each tag
-            for tag in flat_tags:
-                stack = eventWise.Parents[tag].tolist()
-                while stack:
-                    check = stack.pop()
-                    if eventWise.MCPID[check] == light_higgs_pid:
-                        parents.append(check)
-                        break
-                    stack += eventWise.Parents[check].tolist()
-                else:  # if we his this we didn't hit the break clause
-                    parents.append(-1)
-            # check through the parents
-            for i, p in enumerate(parents):
-                tag_1 = flat_tags[i]
-                # if there is another of these in the list then we have both decendants
-                # this dosn't produce dupes becuase there are exactly 2 sharing a parent
-                if p in parents[i+1:]:
-                    tag_2 = flat_tags[i+1 + parents[i+1:].index(p)]
-                    # check for either tag
-                    jet_idxs = [i for i, t in enumerate(tags) if tag_1 in t or tag_2 in t]
-                    if len(jet_idxs) == 2 or not require_seperate:
-                        masses.append(combined_jet_mass(eventWise, jet_name, jet_idxs,
-                                                        signal_background))
-        mass1 = mass2 = 0
-        if len(masses) == 2:
-            mass2, mass1 = sorted(masses)
-        elif len(masses) == 1:
-            mass1 = masses[0]
-        pair1.append(mass1)
-        pair2.append(mass2)
-    return four_tags, pair1, pair2
+        tagged_jets = np.fromiter((i for i, t in enumerate(tags) if len(t)),
+                                  dtype=int)
+        child1 = getattr(eventWise, jet_name + "_Child1")
+        jet_size = np.fromiter((np.sum(child1[i] == -1) for i in tagged_jets),
+                               dtype=int)
+        tagged_jets = tagged_jets[jet_size >= track_cut]
+        parent = getattr(eventWise, jet_name + "_Parent")
+        pt = getattr(eventWise, jet_name + "_PT")
+        jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten()
+                              for i in tagged_jets),
+                             dtype=float)
+        tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
+        all_tags.append(combined_jet_mass(eventWise, jet_name, tagged_jets,
+                                          signal_background))
+    return all_tags
 
 
 def plot_correct_scatter_axis(ax, jet_names, true_masses, recoed_masses, colours):
@@ -658,8 +683,10 @@ def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n
     #ax.legend()
 
 
-def plot_correct_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, plot_type='hist', signal_background='both',
-        ax_array=None):
+def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
+                       jet_pt_cut=None, show=True,
+                       plot_type='hist', signal_background='both',
+                       ax_array=None):
     """
     Plot all possible pairings of jets by PT order.
 
@@ -677,52 +704,57 @@ def plot_correct_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, plot_ty
         ax_function = plot_correct_scatter_axis
     else:
         ax_function = plot_correct_means_axis
-    if ax_array is None:
-        fig, ax_array = plt.subplots(1, 3)
-        has_fig = True
-    else:
-        has_fig = False
     # get lobal inputs
     eventWise.selected_index = None
-    heavy, light1, light2 = descendants_masses(eventWise)
+    assigned_tags, descendants_mass = descendants_masses(eventWise, hard_event_pids)
+    eventWise.selected_index = None
+    # work out the maximum counts for each pid in the data
+    max_seperate = {pid: max(len(m) for m in descendants_mass[pid])
+                    for pid in hard_event_pids}
+    num_plots = sum(max_seperate.values())
+
     n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
     # prepare the hist parameters
     cmap = matplotlib.cm.get_cmap('tab10')
     colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
-    # get the jet data
-    four_tag_masses = []
-    pair1_masses = []
-    pair2_masses = []
-    for name in jet_names:
-        print(f"calculating pair masses for {name}")
-        four_masses, pair1, pair2 = all_h_combinations(eventWise, name, jet_pt_cut=jet_pt_cut,
-                                                       signal_background=signal_background)
-        four_masses = np.array(four_masses, dtype=float)
-        pair1 = np.array(pair1, dtype=float)
-        pair2 = np.array(pair2, dtype=float)
-        # turn zeros to nan as these are missed particles
-        four_masses[four_masses==0] = np.nan
-        pair1[pair1==0] = np.nan
-        pair2[pair2==0] = np.nan
-        four_tag_masses.append(four_masses)
-        pair1_masses.append(pair1)
-        pair2_masses.append(pair2)
-    ax_array[0].set_title(f"Heavy higgs")
-    ax_function(ax_array[0], jet_names, heavy, four_tag_masses, colours, n_events)
-
-    #if signal_background == 'both':
-    #    ax_array[0].set_ylabel('Using whole jet mass')
-    #elif signal_background == 'signal':
-    #    ax_array[0].set_ylabel('Using only signal mass in jets')
-    #elif signal_background == 'background':
-    #    ax_array[0].set_ylabel('Using only background mass in jets')
-
-    ax_array[1].set_title(f"Better observed light higgs")
-    ax_function(ax_array[1], jet_names, light1, pair1_masses, colours, n_events)
-
-    ax_array[2].set_title(f"Less observed light higgs")
-    ax_function(ax_array[2], jet_names, light2, pair2_masses, colours, n_events)
-    ax_array[2].legend()
+    if ax_array is None:
+        fig, ax_array = plt.subplots(1, num_plots)
+        if num_plots == 1:
+            ax_array = [ax_array]
+        has_fig = True
+    else:
+        assert num_plots == len(ax_array)
+        has_fig = False
+    # go through the hard pid
+    ax_num = 0
+    for pid in hard_event_pids:
+        print(f"calculating pair masses for {pid};")
+        tag_combinations_list = assigned_tags[pid]
+        jet_masses = [[] for _ in range(max_seperate[pid])]
+        for jet_name in jet_names:
+            print(jet_name, end=', ')
+            masses = mass_tag_combinations(eventWise, jet_name,
+                                           tag_combinations_list,
+                                           jet_pt_cut=jet_pt_cut,
+                                           signal_background=signal_background)
+            for i in range(max_seperate[pid]):
+                mass_here = np.fromiter((m[i] if len(m) > i else np.nan
+                                         for m in masses),
+                                        dtype=float)
+                mass_here[mass_here <= 0] = np.nan
+                jet_masses[i].append(mass_here)
+        for i in range(max_seperate[pid]):
+            truth = np.fromiter((m[i] if len(m) > i else np.nan
+                                 for m in descendants_mass[pid]),
+                                dtype=float)
+            truth[truth <= 0] = np.nan
+            ax_function(ax_array[ax_num], jet_names,
+                        truth, jet_masses[i],
+                        colours, n_events)
+            ax_array[ax_num].set_title(f"PID={pid}, mass_order={i}")
+            ax_num += 1
+        print()
+    ax_array[-1].legend()
     if has_fig:
         fig.subplots_adjust(top=0.93,
                             bottom=0.1,
@@ -733,7 +765,6 @@ def plot_correct_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, plot_ty
         fig.set_size_inches(10, 5)
     if show:
         plt.show()
-    return four_tag_masses, pair1_masses, pair2_masses
 
 
 def plot_all_jets(eventWise, jet_names, show=True, require_seperate=True):
@@ -970,77 +1001,105 @@ def plot_doubleTagged_jets(eventWise, jet_name, show=True):
         plt.show()
 
 
-def descendants_masses(eventWise, use_jetInputs=True):
+def descendants_masses(eventWise, hard_process_pids, use_jetInputs=True):
     """
-    From the JetInputs, calculate the masses of all particles
-    that originate from a light higgs,
-    and all particles that originate from the heavy higgs.
+    From the JetInputs, calculate the masses of tags 
+    as grouped by had process pid, or speperatly if no hard process pid given.
     Effectivly shows the mass that would eb obtained by perfect clustering.
 
     Parameters
     ----------
     eventWise : EventWise
         dataset containing the jets
+    hard_process_pids : list of int
+       the hard proccess pids that should be used to group tags
     use_jetInputs : bool
         should only the particle in JetInputs be considered
          (Default value = True)
+    
 
     Returns
     -------
-    heavy_descendants_mass : list of float
-        list of masses decendent from the heavy higgs
-    light_descendants1_mass : list of float
-        list of larger masses decendent from the light higgs
-    light_descendants2_mass : list of float
-        list of smaller masses decendent from the light higgs
+    allocated_tags : dict of list of list of float
+        Dictionary keys are the hard pid.
+        Outer list is a list of events.
+        Inner list is the tags attributed to each incedent of a hard_process pid,
+        sorted by most observable.
+    descendants_mass : dict of list of list of float
+        Same format as allocated tags.
+        Dictionary keys are the hard pid.
+        Outer list is a list of events.
+        Inner list is the observable mass to each incedent of a hard_process pid,
+        sorted by most observable.
 
     """
     eventWise.selected_index = None
-    if "HeavyDecendentsMass" in eventWise.columns:
-        heavy_descendants_mass = eventWise.HeavyDecendentsMass
-        light_descendants1_mass = eventWise.Light1DecendentsMass
-        light_descendants2_mass = eventWise.Light2DecendentsMass
-        return heavy_descendants_mass, light_descendants1_mass, light_descendants2_mass
-    heavy_higgs_pid = 35
-    heavy_descendants_mass = []
-    light_higgs_pid = 25
-    light_descendants1_mass = []
-    light_descendants2_mass = []
+    tag_names = [f"DescendantTags{int(pid)}" for pid in hard_process_pids]
+    mass_names = [f"DescendantMass{int(pid)}" for pid in hard_process_pids]
+    try:
+        allocated_tags = {pid: getattr(eventWise, k)
+                          for pid, k in zip(hard_process_pids, tag_names)}
+        descendants_mass = {pid: getattr(eventWise, k)
+                            for pid, k in zip(hard_process_pids, mass_names)}
+        return allocated_tags, descendants_mass
+    except AttributeError:
+        pass
+    allocated_tags = {k: [] for k in hard_process_pids}
+    descendants_mass = {k: [] for k in hard_process_pids}
     n_events = len(eventWise.MCPID)
     for event_n in range(n_events):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_index = event_n
-        # we only expect one heavy higgs, excluding radation dups
-        heavy_idx = np.where(eventWise.MCPID == heavy_higgs_pid)[0]
-        heavy_idx = {Components.last_instance(eventWise, hidx) for hidx in heavy_idx}
-        assert len(heavy_idx) == 1, f"Problem, expected 1 higgs pid {heavy_higgs_pid}, found {len(heavy_idx)}"
-        heavy_idx = list(heavy_idx)[0]
-        heavy_descendants = FormShower.descendant_idxs(eventWise, heavy_idx)
+        tags_in_event = eventWise.TagIndex.tolist()
+        # get the decendants from each tag
+        tag_decendants = [FormShower.descendant_idxs(eventWise, idx)
+                          for idx in tags_in_event]
         if use_jetInputs:
             # select only particles that have already been used in sourceidx
-            heavy_descendants = heavy_descendants.intersection(eventWise.JetInputs_SourceIdx)
-        if heavy_descendants:
-            heavy_descendants_mass.append(cluster_mass(eventWise, heavy_descendants))
-        else:
-            heavy_descendants_mass.append(0.)
-        # we expect two light higgs
-        light_idxs = np.where(eventWise.MCPID == light_higgs_pid)[0]
-        light_idxs = {Components.last_instance(eventWise, lidx) for lidx in light_idxs}
-        assert len(light_idxs) == 2, f"Problem, expected 2 higgs pid {light_higgs_pid}, found {len(light_idxs)}"
-        light_descendants = [FormShower.descendant_idxs(eventWise, lidx) for lidx in light_idxs]
-        if use_jetInputs:
-            # select only particles that have already been used in sourceidx
-            light_descendants = [ldec.intersection(eventWise.JetInputs_SourceIdx) for ldec in light_descendants]
-        # we also expect that the combination of the light descendants should be the heavy descendants
-        light_mass = sorted([cluster_mass(eventWise, ldec) if ldec else 0.
-                             for ldec in light_descendants])
-        light_descendants1_mass.append(light_mass[1])
-        light_descendants2_mass.append(light_mass[0])
-    eventWise.append(HeavyDecendentsMass= awkward.fromiter(heavy_descendants_mass),
-                     Light1DecendentsMass= awkward.fromiter(light_descendants1_mass),
-                     Light2DecendentsMass= awkward.fromiter(light_descendants2_mass))
-    return heavy_descendants_mass, light_descendants1_mass, light_descendants2_mass
+            valid = eventWise.JetInputs_SourceIdx
+            tag_decendants = [decends.intersection(valid) for decends
+                              in tag_decendants]
+        # get a full list of parents for each tag
+        tag_parents = [set() for _ in tags_in_event]
+        for i, idx in enumerate(tags_in_event):
+            stack = eventWise.Parents[idx].tolist()
+            while stack:
+                parent = stack.pop()
+                if parent not in tag_parents[i]:
+                    tag_parents[i].add(parent)
+                    stack += eventWise.Parents[parent].tolist()
+
+        for pid in hard_process_pids:
+            # for each index of the pid find the assocated tags
+            hard_idxs = np.where(np.abs(eventWise.MCPID) == pid)[0]
+            # ensure we don't take chains
+            hard_idxs = sorted({Components.last_instance(eventWise, idx)
+                                for idx in hard_idxs})
+            created_tags = [[idx for idx, parents in zip(tags_in_event, tag_parents)
+                             if hard_idx in parents]
+                            for hard_idx in hard_idxs]
+            # get the combined decendants of all tags
+            created_decendants = [set().union(*[tag_decendants[tags_in_event.index(idx)]
+                                                for idx in c_tags])
+                                  for c_tags in created_tags]
+            # get the masses of these combinations
+            created_mass = np.fromiter((cluster_mass(eventWise, decends)
+                                        for decends in created_decendants),
+                                       dtype=float)
+            order = np.argsort(created_mass)[::-1]
+            # add these to arrays
+            allocated_tags[pid].append(np.array(created_tags)[order])
+            descendants_mass[pid].append(created_mass[order])
+    allocated_tags = {k: awkward.fromiter(v) for k, v in allocated_tags.items()}
+    descendants_mass = {k: awkward.fromiter(v) for k, v in descendants_mass.items()}
+    eventWise.selected_index = None
+    append_content = {f"DescendantTags{int(k)}": v
+                      for k, v in allocated_tags.items()}
+    append_content.update({f"DescendantMass{int(k)}": v 
+                          for k, v in descendants_mass.items()})
+    eventWise.append(**append_content)
+    return allocated_tags, descendants_mass
 
 
 if __name__ == '__main__':

@@ -3,7 +3,7 @@ display = False
 #from ipdb import set_trace as st
 if display:
     from jet_tools import FormJets, DrawBarrel
-from jet_tools import Components, InputTools, Constants, FormShower
+from jet_tools import Components, InputTools, Constants, FormShower, TrueTag
 import numpy as np
 import awkward
 import os
@@ -109,7 +109,11 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None, i
     # if no tag pids given, anything that contains a b
     if hard_interaction_pids is None:
         if 25 in eventWise.MCPID and 35 in eventWise.MCPID:
+            # higgs cascade
             hard_interaction_pids = [25, 35]
+        elif 6 in eventWise.MCPID or -6 in eventWise.MCPID:
+            # top decay
+            hard_interaction_pids = [6, -6]
         else:
             hard_interaction_pids = [1, 2, 3, 4, -1, -2, -3, -4, 21]
     if tag_pids is None:
@@ -201,6 +205,7 @@ def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, incl
     content = {name: awkward.fromiter(tags)}
     # only one of these needed per file, so always append
     eventWise.append(**content)
+    eventWise.selected_index = None
 
 
 def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, silent=False, append=True, overwrite=False):
@@ -418,19 +423,6 @@ def get_root_rest_energies(root_idxs, energies, pxs, pys, pzs):
     energies = np.sqrt(masses2 + pxs**2 + pys**2 + pzs**2)
     return energies
 
-# probelem in iridis_Scan_Indicator2.awkd
-# probelem in iridis_MC_SpectralFull2.awkd
-# probelem in heavyHiggs1_MC_SpectralFull4.awkd
-#'megaIgnore/iridis_MC_Indicator2.awkd',
-# 'megaIgnore/iridis_MC_SpectralMean2.awkd',
-#  'megaIgnore/iridis_MC_SpectralMean.awkd',
-#   'megaIgnore/iridis_MC_Splitting3.awkd',
-#    'megaIgnore/heavyHiggs1_MC_SpectralFull3.awkd',
-#     'megaIgnore/iridis_Scan_Indicator1.awkd',
-#      'megaIgnore/best_v2.awkd',
-#       'megaIgnore/iridis_MC_Indicator.awkd',
-#        'megaIgnore/heavyHiggs1_MC_SpectralMean.awkd']
-#
 
 def add_inheritance(eventWise, jet_name, batch_length=100, silent=False, append=True):
     """
@@ -504,19 +496,19 @@ def add_inheritance(eventWise, jet_name, batch_length=100, silent=False, append=
             rf_energies = get_root_rest_energies(roots, energies, pxs, pys, pzs)
             root_energies = energies[roots]
             sourceidx = eventWise.JetInputs_SourceIdx.tolist()
-            for b_idx in eventWise.BQuarkIdx:
+            for tag_idx in eventWise.TagIndex:
                 inhs_here.append([])
-                b_decendants = [sourceidx.index(d) for d in
-                                FormShower.descendant_idxs(eventWise, b_idx)
+                tag_decendants = [sourceidx.index(d) for d in
+                                FormShower.descendant_idxs(eventWise, tag_idx)
                                 if d in sourceidx]
                 for jet_idx, parent_idx, energy in zip(jets_idxs, parents_idxs, rf_energies):
-                    ratings = percent_pos(jet_idx, parent_idx, b_decendants, energy)
+                    ratings = percent_pos(jet_idx, parent_idx, tag_decendants, energy)
                     inhs_here[-1].append(ratings)
                 inhs_here[-1] = awkward.fromiter(inhs_here[-1])
                 if (inhs_here[-1] > 0).any().any(): # if all the inheritances are 0, then no tags
                     # decide who gets the tag
                     root_scores = root_energies*inhs_here[-1][roots]
-                    tags_here[np.argmax(root_scores)].append(b_idx)
+                    tags_here[np.argmax(root_scores)].append(tag_idx)
         jet_inhs.append(awkward.fromiter(inhs_here))
         jet_tags.append(awkward.fromiter(tags_here))
     content = {}
@@ -636,8 +628,8 @@ def add_detectable_fourvector(eventWise, tag_name="TagIndex", silent=False):
     """
     eventWise.selected_index = None
     name = "DetectableTag"
-    if "BQuarkIdx" not in eventWise.columns and tag_name=="BQuarkIdx":
-        FormShower.append_b_idxs(eventWise, silent=silent, append=True)
+    if "TagIndex" not in eventWise.columns and tag_name=="TagIndex":
+        add_tag_particles(eventWise, silent=silent)
     tag_particles = getattr(eventWise, tag_name)
     # the leaves are the bits that are detected, the roots are the tag particles
     # group roots with common leaves

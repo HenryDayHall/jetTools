@@ -207,7 +207,7 @@ def plot_comparison(base_eventWise=None, comparison_eventWise=None, jet_name=Non
 
 def add_bg_mass(eventWise):
     eventWise.selected_index = None
-    n_events = len(eventWise.BQuarkIdx)
+    n_events = len(eventWise.TagIndex)
     all_bg_mass = np.zeros(n_events)
     for event_n in range(n_events):
         eventWise.selected_index = event_n
@@ -432,7 +432,7 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
         pz = eventWise.Pz
         source_idx = eventWise.JetInputs_SourceIdx
         input_idx = getattr(eventWise, jet_name + "_InputIdx")
-        tag_idx = eventWise.BQuarkIdx
+        tag_idx = eventWise.TagIndex
         event_jet_tags = getattr(eventWise, jet_name + "_Tags")
         seperate_here, matched_jets = match_jets(tag_idx, event_jet_tags, event_tags, 
                                                  tag_mass[event_n], jet_idxs[event_n])
