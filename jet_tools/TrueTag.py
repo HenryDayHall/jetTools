@@ -75,7 +75,8 @@ def allocate(jet_phis, jet_rapidities, tag_phis, tag_rapidities,
     return closest
 
 
-def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None, include_antiparticles=True):
+def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None,
+                         include_antiparticles=True):
     """
     Identify tag particles emmited by the hard scattering
     follows taggable partilces to last tagable decendant
@@ -101,8 +102,12 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None, i
 
     Returns
     -------
-    tag_idx : iterable of ints
+    tag_idx : list of ints
         the idx of the tag particles as found in the EventWise
+    creator_idx : list of list of ints
+        the idx (or idxs) of the hard particles that caused
+        this particle to be tagged, may eb empty if the tag comes
+        from a root of the event.
     
     """
     assert eventWise.selected_index is not None
@@ -113,7 +118,7 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None, i
             hard_interaction_pids = [25, 35]
         elif 6 in eventWise.MCPID or -6 in eventWise.MCPID:
             # top decay
-            hard_interaction_pids = [6, -6]
+            hard_interaction_pids = [6]
         else:
             hard_interaction_pids = [1, 2, 3, 4, -1, -2, -3, -4, 21]
     if tag_pids is None:
@@ -123,33 +128,44 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None, i
         file_name = os.path.join(dir_name, "contains_b_quark.csv")
         tag_pids = np.genfromtxt(file_name, dtype=int)
     if include_antiparticles:
+        tag_pids = np.array(tag_pids)
         tag_pids = np.concatenate((tag_pids, -tag_pids))
-    hard_emmision_idx = []
     # two possibilities, "hard particles" may be found in the event
     # or they are exculded from the particle list, and first gen is parentless
-    hard_idx = [i for i, pid in enumerate(eventWise.MCPID)
-                if pid in hard_interaction_pids]
-    hard_emmision_idx += [i for i, parents in enumerate(eventWise.Parents)
-                          if len(parents) == 0
-                          or set(parents).intersection(hard_idx)]
-    possible_tag = [i for i in hard_emmision_idx if eventWise.MCPID[i] in tag_pids]
+    hard_idx = {i for i, pid in enumerate(eventWise.MCPID)
+                if pid in hard_interaction_pids}
+    # start by adding thisngs that decay from nothing
+    possible_tag = [i for i, parents in enumerate(eventWise.Parents)
+                    if len(parents) == 0
+                    and eventWise.MCPID[i] in tag_pids]
+    tag_creators = [[] for _ in possible_tag]
+    # then add things that decay from the hard_idx
+    for i in set(eventWise.Children[list(hard_idx)].flatten()):
+        if eventWise.MCPID[i] in tag_pids:
+            possible_tag.append(i)
+            hard_parents = hard_idx.intersection(eventWise.Parents[i])
+            tag_creators.append(sorted(hard_parents))
     tag_idx = []
+    creator_idx = []
     # now if there have decendants in the tag list favour the decendant
     convergent_roots = 0
     while len(possible_tag) > 0:
         possible = possible_tag.pop()
+        creators = tag_creators.pop()
         eligable_children = [child for child in eventWise.Children[possible]
                              if eventWise.MCPID[child] in tag_pids]
         if eligable_children:
             possible_tag += eligable_children
+            tag_creators += [creators]*len(eligable_children)
         elif possible not in tag_idx:
             tag_idx.append(possible)
+            creator_idx.append(creators)
         else:
             convergent_roots += 1
     if convergent_roots:
         pass
         #print(f"{convergent_roots} b hadrons merge, may not form expected number of jets")
-    return tag_idx
+    return tag_idx, creator_idx
 
 
 def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, include_antiparticles=True, silent=False):
@@ -183,8 +199,10 @@ def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, incl
     """
     eventWise.selected_index = None
     name = "TagIndex"
+    creator_name = "TagCreators"
     n_events = len(eventWise.MCPID)
     tags = list(getattr(eventWise, name, []))
+    creators = list(getattr(eventWise, creator_name, []))
     start_point = len(tags)
     if start_point >= n_events:
         print("Finished")
@@ -199,10 +217,12 @@ def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, incl
             print(f"Completed event {event_n-1}")
             break
         eventWise.selected_index = event_n
-        tags.append(tag_particle_indices(eventWise, tag_pids=tag_pids,
-                                         hard_interaction_pids=hard_interaction_pids,
-                                         include_antiparticles=include_antiparticles))
-    content = {name: awkward.fromiter(tags)}
+        t, c = tag_particle_indices(eventWise, tag_pids=tag_pids,
+                                    hard_interaction_pids=hard_interaction_pids,
+                                    include_antiparticles=include_antiparticles)
+        tags.append(t)
+        creators.append(c)
+    content = {name: awkward.fromiter(tags), creator_name: awkward.fromiter(creators)}
     # only one of these needed per file, so always append
     eventWise.append(**content)
     eventWise.selected_index = None

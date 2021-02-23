@@ -1,4 +1,5 @@
 """ A module to test the code in MassPeaks.py """
+import jet_tools
 import os
 import pytest
 #from ipdb import set_trace as st
@@ -498,44 +499,294 @@ def test_all_doubleTagged_jets():
         masses = MassPeaks.all_doubleTagged_jets(eventWise, jet_name, 2)
         tst.assert_allclose(sorted(masses), expected)
 
+def test_link_tags_to_hard():
+    # need TagCreators, TagIndex, Parents, Children, MCPID
+    contents = {}
+    # empty event
+    for name in ["TagCreators", "TagIndex", "Parents", "Children", "MCPID"]:
+        contents[name] = [[]]
+    hard = [[]]
+    expected_hard = [[]]
+    expected_created = [[]]
+    # one particle, not tagged
+    contents["TagIndex"] += [[]]
+    contents["TagCreators"] += [[]]
+    contents["Parents"] += [[[]]]
+    contents["Children"] += [[[]]]
+    contents["MCPID"] += [[5]]
+    hard += [[]]
+    expected_hard += [[]]
+    expected_created += [[]]
+    # one particle, tagged
+    contents["TagIndex"] += [[0]]
+    contents["TagCreators"] += [[[]]]
+    contents["Parents"] += [[[]]]
+    contents["Children"] += [[[]]]
+    contents["MCPID"] += [[5]]
+    hard += [[5]]
+    expected_hard += [[[0]]]
+    expected_created += [[[[]]]]
+    # two particles, one tagged
+    contents["TagIndex"] += [[1]]
+    contents["TagCreators"] += [[[0]]]
+    contents["Parents"] += [[[], [0]]]
+    contents["Children"] += [[[1], []]]
+    contents["MCPID"] += [[10, 5]]
+    hard += [[10, 1]]
+    expected_hard += [[[0], []]]
+    expected_created += [[[[1]], []]]
+    # two particles, related but not hard
+    contents["TagIndex"] += [[1]]
+    contents["TagCreators"] += [[[0]]]
+    contents["Parents"] += [[[], [0]]]
+    contents["Children"] += [[[1], []]]
+    contents["MCPID"] += [[1, 6]]
+    hard += [[10, 5]]
+    expected_hard += [[[], []]]
+    expected_created += [[[], []]]
+    # three particles, one hard creates two
+    contents["TagIndex"] += [[1, 2]]
+    contents["TagCreators"] += [[[0], [0]]]
+    contents["Parents"] += [[[], [0], [0]]]
+    contents["Children"] += [[[1, 2], [], []]]
+    contents["MCPID"] += [[10, -5, -5]]
+    hard += [[10, 6]]
+    expected_hard += [[[0], []]]
+    expected_created += [[[[1, 2]], []]]
+    # three particles, two hard creates one
+    contents["TagIndex"] += [[2]]
+    contents["TagCreators"] += [[[0, 1]]]
+    contents["Parents"] += [[[], [], [0, 1]]]
+    contents["Children"] += [[[2], [2], []]]
+    contents["MCPID"] += [[10, 5, -4]]
+    hard += [[10, 5]]
+    expected_hard += [[[0], [1]]]
+    expected_created += [[[[2]], [[2]]]]
+    # three particles, hard particle is up a chain
+    contents["TagIndex"] += [[2]]
+    contents["TagCreators"] += [[[1]]]
+    contents["Parents"] += [[[], [0], [1], [2]]]
+    contents["Children"] += [[[1], [2], [3], []]]
+    contents["MCPID"] += [[10, 10, 5, -5]]
+    hard += [[10]]
+    expected_hard += [[[1]]]
+    expected_created += [[[[2]]]]
+    contents = {k: awkward.fromiter(v) for k, v in contents.items()}
+    n_events = len(hard)
+    with TempTestDir("tst") as dir_name:
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise.append(**contents)
+        for i in range(n_events):
+            eventWise.selected_index = i
+            found_hard, found_created = MassPeaks.link_tags_to_hard(eventWise,
+                                                                    hard[i])
+            for p, pid in enumerate(hard[i]):
+                for h, c in zip(found_hard[p], found_created[p]):
+                    assert h in expected_hard[i][p],\
+                            f"{i}; Expected {expected_hard[i][p]}, found {h}"
+                    position = expected_hard[i][p].index(h)
+                    assert set(c) == set(expected_created[i][p][position]),\
+                            f"{i}; Expected {expected_created[i][p][position]}, found {c}"
+                        
+
+def test_find_additional_decay_product():
+    # need TagCreators, Children, MCPID
+    contents = {}
+    # empty event
+    for name in ["TagCreators","Children", "MCPID"]:
+        contents[name] = [[]]
+    wanted = [1]
+    expected = [[]]
+    # one particle, not tagged
+    contents["TagCreators"] += [[]]
+    contents["Children"] += [[[]]]
+    contents["MCPID"] += [[5]]
+    wanted += [0]
+    expected += [[]]
+    # one particle, tagged
+    contents["TagCreators"] += [[[]]]
+    contents["Children"] += [[[]]]
+    contents["MCPID"] += [[5]]
+    wanted += [7]
+    expected += [[[]]]
+    # two particles, one tagged
+    contents["TagCreators"] += [[[0]]]
+    contents["Children"] += [[[1], []]]
+    contents["MCPID"] += [[10, 5]]
+    wanted += [4]
+    expected += [[[]]]
+    # three particles, one hard creates two, one tagged one wanted
+    contents["TagCreators"] += [[[0]]]
+    contents["Children"] += [[[1, 2], [], []]]
+    contents["MCPID"] += [[10, -5, 7]]
+    wanted = [7]
+    expected += [[[2]]]
+    # four particles, one hard creates three, one tagged two wanted
+    contents["TagCreators"] += [[[0]]]
+    contents["Children"] += [[[1, 2, 3], [], []]]
+    contents["MCPID"] += [[10, -5, 7, 7]]
+    wanted = [7]
+    expected += [[[2, 3]]]
+    contents = {k: awkward.fromiter(v) for k, v in contents.items()}
+    n_events = len(wanted)
+    with TempTestDir("tst") as dir_name:
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise.append(**contents)
+        for i in range(n_events):
+            eventWise.selected_index = i
+            additional = MassPeaks.find_additional_decay_product(eventWise, wanted[i])
+            for add_idxs, exp_idxs in zip(additional, expected[i]):
+                assert set(add_idxs) == set(exp_idxs[i])
+        # doing it again should take the data from cache,
+        # so the columns are not needed
+        eventWise.remove("MCPID")
+        for i in range(n_events):
+            eventWise.selected_index = i
+            additional = MassPeaks.find_additional_decay_product(eventWise, wanted[i])
+            for add_idxs, exp_idxs in zip(additional, expected[i]):
+                assert set(add_idxs) == set(exp_idxs[i])
+
 
 def test_descendants_masses():
-    light_pid = 25
-    heavy_pid = 35
-    params = {}
-    jet_name = "Jet"
-    # event 0
-    params['Px'] = [awkward.fromiter([])]
-    params['Py'] = [awkward.fromiter([])]
-    params['Pz'] = [awkward.fromiter([])]
-    params['Energy'] = [awkward.fromiter([])]
-    params['Children'] = [awkward.fromiter([])]
-    params['Parents'] = [awkward.fromiter([])]
-    params['MCPID'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    expected_light = []
-    expected_heavy = []
+    # need TagCreators, TagIndex, Parents, Children, MCPID,
+    # Px, Py, Px, Energy
+    # JetInput_SourceIdx
+    # also, Additional3
+    contents = {}
+    # empty event
+    hard = [10, 6]
+    # with jet inputs
+    expected_tags_ji = {pid: [] for pid in hard}
+    expected_mass_ji = {pid: [] for pid in hard}
+    # with additional particles
+    expected_tags_ad = {pid: [] for pid in hard}
+    expected_mass_ad = {pid: [] for pid in hard}
+    # with jet inputs and additional particles
+    expected_tags_jiad  = {pid: [] for pid in hard}
+    expected_mass_jiad  = {pid: [] for pid in hard}
+    for name in ["TagCreators", "TagIndex", "Parents", "Children", "MCPID",
+                 "Px", "Py", "Pz", "Energy", "Additional3",
+                 "JetInputs_SourceIdx"]:
+        contents[name] = [[]]
+    for pid in hard:
+        expected_tags_ji[pid] += [[]]
+        expected_mass_ji[pid] += [[]]
+        expected_tags_ad[pid] += [[]]
+        expected_mass_ad[pid] += [[]]
+        expected_tags_jiad[pid] += [[]]
+        expected_mass_jiad[pid] += [[]]
+    # four particles, one hard creates two tags, one additional
+    contents["TagIndex"] += [[1, 2]]
+    contents["TagCreators"] += [[[0], [0]]]
+    contents["Parents"] += [[[], [0], [0], [0]]]
+    contents["Children"] += [[[1, 2, 3], [], [], []]]
+    contents["MCPID"] += [[10, -5, -5, 3]]
+    contents["Additional3"] += [[[3], [3]]]
+    # One tag is not in the jet inputs
+    contents["JetInputs_SourceIdx"] += [[1]]
+    # kinematics
+    contents["Px"] += [[0., 1., 1., 1.]]
+    contents["Py"] += [[0., 1., 1., 1.]]
+    contents["Pz"] += [[0., 1., 1., 1.]]
+    contents["Energy"] += [[0., 10., 10., 10.]]
+    # one hard undetected
+    expected_tags_ji[6] += [[]]
+    expected_mass_ji[6] += [[]]
+    expected_tags_ad[6] += [[]]
+    expected_mass_ad[6] += [[]]
+    expected_tags_jiad[6] += [[]]
+    expected_mass_jiad[6] += [[]]
+    # the tag will still be assocated with that hard pid, even if it is unseen
+    expected_tags_ji[10] += [[{1, 2}]]
+    expected_mass_ji[10] += [[np.sqrt(100 - 3)]]
+    expected_tags_ad[10] += [[{1, 2}]]
+    expected_mass_ad[10] += [[np.sqrt(30**2 - 3*3**2)]]
+    expected_tags_jiad[10] += [[{1,2}]]
+    expected_mass_jiad[10] += [[np.sqrt(20**2 - 3*2**2)]]
+    # same again, but nothing is in the jet inputs
+    contents["TagIndex"] += [[1, 2]]
+    contents["TagCreators"] += [[[0], [0]]]
+    contents["Parents"] += [[[], [0], [0], [0]]]
+    contents["Children"] += [[[1, 2, 3], [], [], []]]
+    contents["MCPID"] += [[10, -5, -5, 3]]
+    contents["Additional3"] += [[[3], [3]]]
+    # nothing in the jet inputs
+    contents["JetInputs_SourceIdx"] += [[]]
+    # kinematics
+    contents["Px"] += [[0., 1., 1., 1.]]
+    contents["Py"] += [[0., 1., 1., 1.]]
+    contents["Pz"] += [[0., 1., 1., 1.]]
+    contents["Energy"] += [[0., 10., 10., 10.]]
+    # one hard undetected
+    expected_tags_ji[6] += [[]]
+    expected_mass_ji[6] += [[]]
+    expected_tags_ad[6] += [[]]
+    expected_mass_ad[6] += [[]]
+    expected_tags_jiad[6] += [[]]
+    expected_mass_jiad[6] += [[]]
+    # the tag will still be assocated with that hard pid, even if it is unseen
+    expected_tags_ji[10] += [[{1, 2}]]
+    expected_mass_ji[10] += [[0.]]
+    expected_tags_ad[10] += [[{1, 2}]]
+    # still get mass from add
+    expected_mass_ad[10] += [[np.sqrt(100 - 3)]]
+    expected_tags_jiad[10] += [[{1, 2}]]
+    expected_mass_jiad[10] += [[np.sqrt(100 - 3)]]
+    contents = {k: awkward.fromiter(v) for k, v in contents.items()}
+    n_events = len(hard)
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-        eventWise.append(**params)
-        with pytest.raises(AssertionError):
-            heavy, light1, light2 = MassPeaks.descendants_masses(eventWise, False)
-    # event 1
-    params['JetInputs_SourceIdx'] = [awkward.fromiter(np.arange(8))]
-    #                                        0   1    2    3    4   5    6             7   8   9   10
-    params['Children'] = [awkward.fromiter([[], [3], [],  [6], [1, 10], [],  [2, 7, 8, 9], [], [], [], []])]
-    params['Parents'] =  [awkward.fromiter([[], [4],  [6], [1], [], [3], [],           [6],[6],[6],[4]])]
-    params['MCPID'] =    [awkward.fromiter([4,  25,  5,   3,   35,  1,  -5,           -1,  7,  11, 25])]
-    params['Px'] =       [awkward.fromiter([1,  1,   1,   1,   1,  1,   1,            1,   1,  1,  1])]
-    params['Py'] =       [awkward.fromiter([1,  1,   1,   1,   1,  1,   1,            1,   1,  1,  1])]
-    params['Pz'] =       [awkward.fromiter([1,  1,   1,   1,   1,  1,   1,            1,   1,  1,  1])]
-    params['Energy'] =   [awkward.fromiter([6,  6,   6,   6,   6,  6,   6,            6,   6,  6,  6])]
-    expected_light = [np.sqrt((4*6)**2 - 3*4**2), np.sqrt(6**2 - 3)]
-    expected_heavy = [np.sqrt((5*6)**2 - 3*5**2)]
-    with TempTestDir("tst") as dir_name:
+        eventWise.append(**contents)
+        found_tags_ji, found_mass_ji = MassPeaks.descendants_masses(eventWise, hard,
+                                                      additional_decay_pid=None,
+                                                      use_jetInputs=True)
+        for i in range(n_events):
+            for pid in hard:
+                for tags, mass in zip(found_tags_ji[pid][i],
+                                      found_mass_ji[pid][i]):
+                    tags = set(tags)
+                    assert tags in expected_tags_ji[pid][i]
+                    pos = expected_tags_ji[pid][i].index(tags)
+                    err_message = f"Jet inputs, no additionals\n" + \
+                            f"event = {i}, pid = {pid}, tags = {tags}\n" + \
+                            f"expected_mass = {expected_mass_ji[pid][i][pos]}\n" + \
+                            f"found mass = {mass}\n"
+                    tst.assert_allclose(expected_mass_ji[pid][i][pos], mass,
+                                        err_msg=err_message)
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-        eventWise.append(**params)
-        heavy, light1, light2 = MassPeaks.descendants_masses(eventWise, False)
-        tst.assert_allclose(light1, max(expected_light))
-        tst.assert_allclose(light2, min(expected_light))
-        tst.assert_allclose(heavy, expected_heavy)
+        eventWise.append(**contents)
+        found_tags_ad, found_mass_ad = MassPeaks.descendants_masses(eventWise, hard,
+                                                      additional_decay_pid=3,
+                                                      use_jetInputs=False)
+        for i in range(n_events):
+            for pid in hard:
+                for tags, mass in zip(found_tags_ad[pid][i],
+                                      found_mass_ad[pid][i]):
+                    tags = set(tags)
+                    assert tags in expected_tags_ad[pid][i]
+                    pos = expected_tags_ad[pid][i].index(tags)
+                    err_message = f"no Jet inputs, with additionals\n" + \
+                            f"event = {i}, pid = {pid}, tags = {tags}\n" + \
+                            f"expected_mass = {expected_mass_ad[pid][i][pos]}\n" + \
+                            f"found mass = {mass}\n"
+                    tst.assert_allclose(expected_mass_ad[pid][i][pos], mass,
+                                        err_msg=err_message)
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise.append(**contents)
+        found_tags_jiad, found_mass_jiad = MassPeaks.descendants_masses(eventWise, hard,
+                                                      additional_decay_pid=3,
+                                                      use_jetInputs=True)
+        for i in range(n_events):
+            for pid in hard:
+                for tags, mass in zip(found_tags_jiad[pid][i],
+                                      found_mass_jiad[pid][i]):
+                    tags = set(tags)
+                    assert tags in expected_tags_jiad[pid][i]
+                    pos = expected_tags_jiad[pid][i].index(tags)
+                    err_message = f"Jet inputs, with additionals\n" + \
+                            f"event = {i}, pid = {pid}, tags = {tags}\n" + \
+                            f"expected_mass = {expected_mass_jiad[pid][i][pos]}\n" + \
+                            f"found mass = {mass}\n"
+                    tst.assert_allclose(expected_mass_jiad[pid][i][pos], mass,
+                                        err_msg=err_message)
+        

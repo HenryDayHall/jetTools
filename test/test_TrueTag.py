@@ -1,6 +1,7 @@
 """ A module to test the TrueTag module """
 import os
 #from ipdb import set_trace as st
+import jet_tools
 import numpy as np
 from jet_tools import Components, FormJets, TrueTag, FormShower
 import awkward
@@ -47,50 +48,42 @@ def test_allocate():
 
 
 def test_tag_particle_indices():
-    # the first two are run with test_add_tags_particles
     # will need an eventwise with Parents, Children, MCPID
-    # try an empty event
-    #children = []
-    #parents =  []
-    #mcpid =    []
-    #expected = []
-    #with TempTestDir("tst") as dir_name:
-    #    eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-    #    eventWise.append(Children=[awkward.fromiter(children)],
-    #                     Parents=[awkward.fromiter(parents)],
-    #                     MCPID=[awkward.fromiter(mcpid)])
-    #    eventWise.selected_index = 0
-    #    tag_idx = TrueTag.tag_particle_indices(eventWise, tag_pids=np.array([5]))
-    #    tst.assert_allclose(tag_idx, expected)
-    ## layer     -1  0       1    1      -1   2   2          3   3   3   -1
-    ## idx       0   1       2    3       4   5       6          7   8   9   10
-    #children = [[], [2, 3], [5], [6, 5], [], [],     [7, 8, 9], [], [], [], []]
-    #parents =  [[], [],     [1], [1],    [], [2, 3], [3],       [6],[6],[6],[]]
-    #mcpid =    [4,  -5,     5,   3,      2,  1,      -5,        -1, 7,  11, 12]
-    #expected = [2]
-    #with TempTestDir("tst") as dir_name:
-    #    eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-    #    eventWise.append(Children=[awkward.fromiter(children)],
-    #                     Parents=[awkward.fromiter(parents)],
-    #                     MCPID=[awkward.fromiter(mcpid)])
-    #    eventWise.selected_index = 0
-    #    tag_idx = TrueTag.tag_particle_indices(eventWise, tag_pids=np.array([5]))
-    #    tst.assert_allclose(tag_idx, expected)
-    #  a regular event with all the tag pids
-    # layer     -1  0       1    1      -1   2   2          3   3   3   -1
-    # idx       0   1       2    3       4   5       6          7   8   9   10
-    children = [[], [2, 3], [5], [6, 5], [], [],     [7, 8, 9], [], [], [], []]
-    parents =  [[], [],     [1], [1],    [], [2, 3], [3],       [6],[6],[6],[]]
-    mcpid =    [1,  -5,     5101,10511,  5,  1,      -5,        -1, 7,  11, 12]
-    expected = [2, 4, 6]
+    components = {}
+
+    #                          0    1       2    3      4   5        6         7    8   9  10
+    components["Children"] = [[[], [2, 3], [5], [6, 5], [], [],     [7, 8, 9], [], [], [], []]]
+    components["Parents"] =  [[[], [],     [1], [1],    [], [2, 3], [3],       [6],[6],[6],[]]]
+    components["MCPID"] =    [[1,  -5,     5101,10511,  5,  1,      -5,        -1, 7,  11, 12]]
+    tag_pids = ['hadrons']
+    hard_event_pids = [None]
+    expected = [[2, 4, 6]]
+    expected_creators = [[[], [], []]]
+    #                          0    1       2    3      4   5        6         7    8   9  10
+    components["Children"]+= [[[], [2, 3], [5], [6, 5], [], [],     [7, 8, 9], [], [], [], []]]
+    components["Parents"] += [[[], [],     [1], [1],    [], [2, 3], [3],       [6],[6],[6],[]]]
+    components["MCPID"] +=   [[1,  -6,     5101,10511,  5,  5,      -5,        -1, 7,  11, 12]]
+    tag_pids.append([5])
+    hard_event_pids.append([10511, 5101])
+    expected.append([4, 5, 6])
+    expected_creators.append([[], [2, 3], [3]])
+    components = {k: awkward.fromiter(v) for k, v in components.items()}
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-        eventWise.append(Children=[awkward.fromiter(children)],
-                         Parents=[awkward.fromiter(parents)],
-                         MCPID=[awkward.fromiter(mcpid)])
-        eventWise.selected_index = 0
-        tag_idx = TrueTag.tag_particle_indices(eventWise, tag_pids='hadrons')
-        tst.assert_allclose(sorted(tag_idx), expected)
+        eventWise.append(**components)
+        for i in range(2):
+            eventWise.selected_index = i
+            tag_idx, create_idx = TrueTag.tag_particle_indices(eventWise,
+                                                               tag_pids=tag_pids[i],
+                                                               hard_interaction_pids=hard_event_pids[i])
+            for idx, create in zip(tag_idx, create_idx):
+                assert idx in expected[i],\
+                        f"Found {idx}, but tags should be {expected[i]}"
+                pos = expected[i].index(idx)
+                tst.assert_allclose(sorted(create), expected_creators[i][pos],
+                                    err_msg=f"Tag {idx} should be created by "+
+                                            f"{expected_creators[i][pos]} but " +
+                                            f"{create} found")
 
 
 def test_add_tags_particles():
@@ -126,6 +119,7 @@ def test_add_tags_particles():
     params['DetectableTag_Roots'] += [awkward.fromiter([[2]])]
     params['X'] = [[], []]
     expected = [[], [2]]
+    expected_creators = [np.array([]), np.array([[]])]
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
         eventWise.append(**params)
@@ -158,8 +152,12 @@ def test_add_tags_particles():
         # check the tag particles
         eventWise.selected_index = 0
         tst.assert_allclose(eventWise.TagIndex, expected[0])
+        tst.assert_allclose(eventWise.TagCreators.flatten(),
+                            expected_creators[0].flatten())
         eventWise.selected_index = 1
         tst.assert_allclose(eventWise.TagIndex, expected[1])
+        tst.assert_allclose(eventWise.TagCreators.flatten(),
+                            expected_creators[1].flatten())
 
 
 def test_percent_pos():

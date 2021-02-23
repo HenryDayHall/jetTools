@@ -455,6 +455,7 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
 def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
                           jet_pt_cut=None, track_cut=None,
                           tag_type="_Tags",
+                          additional_decay_pid=None,
                           require_seperate=True, signal_background='both'):
     """
     Get the jet mass for specified tag combinations.
@@ -686,6 +687,7 @@ def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n
 def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
                        jet_pt_cut=None, show=True,
                        plot_type='hist', signal_background='both',
+                       additional_decay_pid=None,
                        ax_array=None):
     """
     Plot all possible pairings of jets by PT order.
@@ -706,7 +708,8 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
         ax_function = plot_correct_means_axis
     # get lobal inputs
     eventWise.selected_index = None
-    assigned_tags, descendants_mass = descendants_masses(eventWise, hard_event_pids)
+    assigned_tags, descendants_mass = descendants_masses(eventWise, hard_event_pids,
+                                                         additional_decay_pid=additional_decay_pid)
     eventWise.selected_index = None
     # work out the maximum counts for each pid in the data
     max_seperate = {pid: max(len(m) for m in descendants_mass[pid])
@@ -1001,7 +1004,61 @@ def plot_doubleTagged_jets(eventWise, jet_name, show=True):
         plt.show()
 
 
-def descendants_masses(eventWise, hard_process_pids, use_jetInputs=True):
+def link_tags_to_hard(eventWise, hard_process_pids):
+    assert eventWise.selected_index is not None
+    creators_in_event = eventWise.TagCreators.tolist()
+    tags_in_event = eventWise.TagIndex.tolist()
+    # get a full list of parents for each tag
+    tag_parents = [set() for _ in creators_in_event]
+    for i, stack in enumerate(creators_in_event):
+        while stack:
+            parent = stack.pop()
+            if parent not in tag_parents[i]:
+                tag_parents[i].add(parent)
+                stack += eventWise.Parents[parent].tolist()
+    all_created_tags = []
+    all_hard_idxs = []
+    for pid in hard_process_pids:
+        # for each index of the pid find the assocated tags
+        hard_idxs = np.where(np.abs(eventWise.MCPID) == pid)[0]
+        # ensure we don't take chains
+        hard_idxs = sorted({Components.last_instance(eventWise, idx)
+                            for idx in hard_idxs})
+        all_hard_idxs.append(hard_idxs)
+        created_tags = [[idx for idx, parents in zip(tags_in_event, tag_parents)
+                         if hard_idx in parents]
+                        for hard_idx in hard_idxs]
+        all_created_tags.append(created_tags)
+    return all_hard_idxs, all_created_tags
+
+
+def find_additional_decay_product(eventWise, wanted_pid):
+    """ Finds additional pids from the particles that created the tags """
+    wanted_pid = int(wanted_pid)
+    eventWise.selected_index = None
+    name = f"Additional{wanted_pid}"
+    if name in eventWise.columns:
+        return getattr(eventWise, name)
+    n_events = len(eventWise.MCPID)
+    additional = []
+    for event_n in range(n_events):
+        if event_n % 100 == 0:
+            print(f"{event_n/n_events:.1%}", end='\r', flush=True)
+        eventWise.selected_index = event_n
+        creators = eventWise.TagCreators
+        additional.append([])
+        # check for the additional pid that is wanted
+        for hard_idxs in creators:
+            children = eventWise.Children[hard_idxs].flatten()
+            is_wanted = children[eventWise.MCPID[children] == wanted_pid].tolist()
+            additional[-1].append(is_wanted)
+    eventWise.selected_index = None
+    additional = awkward.fromiter(additional)
+    eventWise.append(**{name: additional})
+    return additional
+
+
+def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, use_jetInputs=True):
     """
     From the JetInputs, calculate the masses of tags 
     as grouped by had process pid, or speperatly if no hard process pid given.
@@ -1044,6 +1101,8 @@ def descendants_masses(eventWise, hard_process_pids, use_jetInputs=True):
         return allocated_tags, descendants_mass
     except AttributeError:
         pass
+    if additional_decay_pid is not None:
+        additional = find_additional_decay_product(eventWise, additional_decay_pid)
     allocated_tags = {k: [] for k in hard_process_pids}
     descendants_mass = {k: [] for k in hard_process_pids}
     n_events = len(eventWise.MCPID)
@@ -1060,33 +1119,18 @@ def descendants_masses(eventWise, hard_process_pids, use_jetInputs=True):
             valid = eventWise.JetInputs_SourceIdx
             tag_decendants = [decends.intersection(valid) for decends
                               in tag_decendants]
-        # get a full list of parents for each tag
-        tag_parents = [set() for _ in tags_in_event]
-        for i, idx in enumerate(tags_in_event):
-            stack = eventWise.Parents[idx].tolist()
-            while stack:
-                parent = stack.pop()
-                if parent not in tag_parents[i]:
-                    tag_parents[i].add(parent)
-                    stack += eventWise.Parents[parent].tolist()
-
-        for pid in hard_process_pids:
-            # for each index of the pid find the assocated tags
-            hard_idxs = np.where(np.abs(eventWise.MCPID) == pid)[0]
-            # ensure we don't take chains
-            hard_idxs = sorted({Components.last_instance(eventWise, idx)
-                                for idx in hard_idxs})
-            created_tags = [[idx for idx, parents in zip(tags_in_event, tag_parents)
-                             if hard_idx in parents]
-                            for hard_idx in hard_idxs]
-            # get the combined decendants of all tags
-            created_decendants = [set().union(*[tag_decendants[tags_in_event.index(idx)]
-                                                for idx in c_tags])
-                                  for c_tags in created_tags]
-            # get the masses of these combinations
-            created_mass = np.fromiter((cluster_mass(eventWise, decends)
-                                        for decends in created_decendants),
-                                       dtype=float)
+        if additional_decay_pid is not None:
+            tag_decendants = [decends.union(other) for decends, other in
+                              zip(tag_decendants, additional[event_n])]
+        tag_decendants = np.array(tag_decendants)
+        _, all_created_tags = link_tags_to_hard(eventWise, hard_process_pids)
+        for pid, created_tags in zip(hard_process_pids, all_created_tags):
+            created_mass = np.zeros(len(created_tags))
+            for i, hard_instance in enumerate(created_tags):
+                idx_in_tag_list = [tags_in_event.index(idx) for idx in hard_instance]
+                descendants = set().union(*tag_decendants[idx_in_tag_list])
+                mass = cluster_mass(eventWise, descendants)
+                created_mass[i] = mass
             order = np.argsort(created_mass)[::-1]
             # add these to arrays
             allocated_tags[pid].append(np.array(created_tags)[order])
