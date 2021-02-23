@@ -45,7 +45,8 @@ def order_tagged_jets(eventWise, jet_name, filtered_event_idxs, ranking_variable
     return tagged_idxs[order]
 
 
-def combined_jet_mass(eventWise, jet_name, jet_idxs, signal_background='both'):
+def combined_jet_mass(eventWise, jet_name, jet_idxs, signal_background='both',
+                      additional_idxs=None):
     """
     calcualte the invarient mass of a combination of jets
 
@@ -96,6 +97,11 @@ def combined_jet_mass(eventWise, jet_name, jet_idxs, signal_background='both'):
         py = eventWise.Py[use_indices]
         pz = eventWise.Pz[use_indices]
         e = eventWise.Energy[use_indices]
+    if additional_idxs is not None:
+        e = np.concatenate((e, eventWise.Energy[additional_idxs]))
+        px = np.concatenate((px, eventWise.Px[additional_idxs]))
+        py = np.concatenate((py, eventWise.Py[additional_idxs]))
+        pz = np.concatenate((pz, eventWise.Pz[additional_idxs]))
     # need to clip the sum to prevent v small masses coming out nan
     mass = np.sqrt(np.clip(np.sum(e)**2 - np.sum(px)**2 - np.sum(py)**2 - np.sum(pz)**2,
                            0., None))
@@ -490,6 +496,10 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
     tag_name = jet_name + tag_type
     n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
     combination_masses = []
+    if additional_decay_pid is not None:
+        additional = find_additional_decay_product(eventWise, additional_decay_pid)
+    else:
+        additional_idxs = None
     for event_n in range(n_events):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r')
@@ -510,6 +520,10 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
         combination_masses.append([])
         for combination in tag_combinations_list[event_n]:
+            if additional_decay_pid is not None:
+                additional_idxs = [add_idx for add_idx, tag
+                                   in zip(additional[event_n], eventWise.TagIndex)
+                                   if tag in combination]
             in_jets = [next((j for j in tagged_jets if idx in tags[j]), -1)
                        for idx in combination]
             if -1 in in_jets:
@@ -518,7 +532,8 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
                 mass = 0.
             else:
                 mass = combined_jet_mass(eventWise, jet_name,
-                                         set(in_jets), signal_background)
+                                         set(in_jets), signal_background,
+                                         additional_idxs=additional_idxs)
             combination_masses[-1].append(mass)
     combination_masses = awkward.fromiter(combination_masses)
     return combination_masses
@@ -739,6 +754,7 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
             masses = mass_tag_combinations(eventWise, jet_name,
                                            tag_combinations_list,
                                            jet_pt_cut=jet_pt_cut,
+                                           additional_decay_pid=additional_decay_pid,
                                            signal_background=signal_background)
             for i in range(max_seperate[pid]):
                 mass_here = np.fromiter((m[i] if len(m) > i else np.nan
@@ -1042,7 +1058,7 @@ def find_additional_decay_product(eventWise, wanted_pid):
     n_events = len(eventWise.MCPID)
     additional = []
     for event_n in range(n_events):
-        if event_n % 100 == 0:
+        if event_n % 100 == 20:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_index = event_n
         creators = eventWise.TagCreators
@@ -1050,7 +1066,7 @@ def find_additional_decay_product(eventWise, wanted_pid):
         # check for the additional pid that is wanted
         for hard_idxs in creators:
             children = eventWise.Children[hard_idxs].flatten()
-            is_wanted = children[eventWise.MCPID[children] == wanted_pid].tolist()
+            is_wanted = children[np.abs(eventWise.MCPID[children]) == wanted_pid].tolist()
             additional[-1].append(is_wanted)
     eventWise.selected_index = None
     additional = awkward.fromiter(additional)

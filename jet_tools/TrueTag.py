@@ -130,6 +130,9 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None,
     if include_antiparticles:
         tag_pids = np.array(tag_pids)
         tag_pids = np.concatenate((tag_pids, -tag_pids))
+        hard_interaction_pids = np.array(hard_interaction_pids)
+        hard_interaction_pids = np.concatenate((hard_interaction_pids,
+                                                -hard_interaction_pids))
     # two possibilities, "hard particles" may be found in the event
     # or they are exculded from the particle list, and first gen is parentless
     hard_idx = {i for i, pid in enumerate(eventWise.MCPID)
