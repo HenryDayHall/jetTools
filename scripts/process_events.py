@@ -1,10 +1,12 @@
-hepmc_dir = "/scratch/hadh1g17/MG5_aMC_v2_6_7/ttsemileptonic/Events/run_02/tag_1_pythia8_events.hepmc"
+#hepmc_dir = "/scratch/hadh1g17/MG5_aMC_v2_6_7/ttsemileptonic/Events/run_02/tag_1_pythia8_events.hepmc"
+hepmc_dir = "../megaIgnore/ttsemileptonic_mini.hepmc"
 from jet_tools import ReadHepmc, Components, FormJets
 import numpy as np
 
-hepmc = ReadHepmc.Hepmc(hepnc_dir, 0, 10000)
+hepmc = ReadHepmc.Hepmc(hepmc_dir, 0, 10000)
 hepmc.save_name = "ttsemileptonic_pt1.awkd"
-hepmc.dir_name = "/home/hadh1g17/jets/megaIgnore"
+#hepmc.dir_name = "/home/hadh1g17/jets/megaIgnore"
+hepmc.dir_name = "../megaIgnore"
 hepmc.write()
 
 Components.add_all(hepmc)
@@ -42,7 +44,7 @@ jet_params = {'AffinityExp': 2.0,
  'ExpofPTMultiplier': 0,
  'ExpofPTPosition': 'input',
  'Laplacien': 'symmetric',
- 'NumEigenvectors': inf,
+ 'NumEigenvectors': np.inf,
  'PhyDistance': 'angular',
  'Sigma': 0.15,
  'StoppingCondition': 'meandistance'}
