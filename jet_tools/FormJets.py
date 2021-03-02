@@ -2337,13 +2337,15 @@ class Spectral(PseudoJet):
 
         
         # set up some colours
-        cmap = matplotlib.cm.get_cmap('gist_rainbow')
+        #cmap = matplotlib.cm.get_cmap('gist_rainbow')
+        cmap = matplotlib.cm.get_cmap('tab10')
         jet_colours = {i: cmap(x) for i, x in
                        zip(self.InputIdx[truth_order], np.linspace(0, 1, self.currently_avalible))}
 
 
         # draw the real axis
         colours_now = [jet_colours[i] for i  in self.InputIdx]
+        colours_now = [cmap(c) for c in truth/max(truth)]
         real_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
         real_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler, c=colours_now)
         real_ax.set_ylabel(r"$\phi$ - barrel angle")
@@ -2355,7 +2357,7 @@ class Spectral(PseudoJet):
         # reshape the figure
         fig.set_size_inches(18, 8)
         fig.tight_layout()
-        real_ax.set_facecolor('gray')
+        real_ax.set_facecolor('lightgray')
         # draw each eigen axis:
         # check the mean distance
         mean_distance = np.nanmean(np.sqrt(all_distance))
@@ -4458,7 +4460,8 @@ def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_clas
 
 if __name__ == '__main__':
     #InputTools.pre_selections = InputTools.PreSelections(
-    eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.awkd').strip()
+    #eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.awkd').strip()
+    eventWise_path = "../megaIgnore/basis_2k.awkd"
     if eventWise_path:
         eventWise = Components.EventWise.from_file(eventWise_path)
         event_num = InputTools.get_literal("Event number? ", int)
@@ -4475,25 +4478,25 @@ if __name__ == '__main__':
                                    ExpofPTFormat='Luclus',
                                    NumEigenvectors=np.inf,
                                    #StoppingCondition='meandistance',
-                                   EigNormFactor=1.5,
+                                   EigNormFactor=1.4,
+                                   EigenvalueLimit=0.4,
                                    #BaseJump=0.05,
                                    #JumpEigenFactor=10,
                                    #MaxCutScore=0.2, 
                                    Laplacien='symmetric',
-                                   #DeltaR=3.2,
+                                   DeltaR=1.26,
                                    AffinityType='exponent',
-                                   AffinityExp=1.,
-                                   Sigma=.6,
+                                   AffinityExp=2.,
+                                   Sigma=.15,
                                    #CombineSize='sum',
                                    EigDistance='abscos',
-                                   CutoffKNN=None,
+                                   CutoffKNN=5,
                                    CutoffDistance=None,
                                    PhyDistance='angular')
         checkpoint_hyper = {}
         checkpoint_content = {}
-        for i in range(event_num):
-            eventWise.selected_index = i
-            jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
-            jets.plt_assign_parents()
+        eventWise.selected_index = event_num
+        jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
+        jets.plt_assign_parents()
         #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf, checkpoint_hyper=checkpoint_hyper, checkpoint_content=checkpoint_content)
         #eventWise.append(**checkpoint_content)

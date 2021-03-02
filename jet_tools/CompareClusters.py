@@ -1190,12 +1190,27 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     # if we are taking the best slice remove all other table rows
     if best_slice:
         combined2 = 0.73*table[:, bg_index]**2 + table[:, sg_index]**2
-        best_idx = np.nanargmin(combined2.tolist())
+        if isinstance(best_slice, bool):
+            best_idx = np.nanargmin(combined2.tolist())
+        elif isinstance(best_slice, dict):
+            # then is is the values of the best slice
+            mask = filter_matching(all_cols, table, approx=best_slice)
+            possible = np.where(mask)[0]
+            distances = np.zeros_like(possible, dtype=float)
+            for i in possible:
+                for v in variable_cols:
+                    col = all_cols.index(v)
+                    if table[i, col] != best_slice[v]:
+                        distances += abs(table[i, col] - best_slice[v])
+            best_idx = possible[np.argmin(distances)]
+        elif isinstance(best_slice, int):
+            best_idx = best_slice
+        else:
+            raise NotImplementedError
         if print_best:
             print(f"best score; {np.sqrt(combined2[best_idx])}")
-            print("best row;", end=' ')
-            for name in variable_cols:
-                print(f"{name}={table[best_idx, all_cols.index(name)]}", end='; ')
+            print(f"best row={best_idx};", end=' ')
+            print({v: table[best_idx, all_cols.index(v)] for v in variable_cols})
             print()
             print_best = False
         close_filter = np.ones(num_configurations, dtype=bool)

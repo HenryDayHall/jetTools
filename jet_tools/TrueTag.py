@@ -3,7 +3,7 @@ display = False
 #from ipdb import set_trace as st
 if display:
     from jet_tools import FormJets, DrawBarrel
-from jet_tools import Components, InputTools, Constants, FormShower, TrueTag
+from jet_tools import Components, InputTools, Constants, FormShower, TrueTag, PDGNames
 import numpy as np
 import awkward
 import os
@@ -171,7 +171,7 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None,
     return tag_idx, creator_idx
 
 
-def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, include_antiparticles=True, silent=False):
+def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, include_antiparticles=True, silent=False, append=True):
     """
     Appends the indices of the tag particles, found using tag_particle_indices
     to the eventWise.
@@ -226,9 +226,45 @@ def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, incl
         tags.append(t)
         creators.append(c)
     content = {name: awkward.fromiter(tags), creator_name: awkward.fromiter(creators)}
-    # only one of these needed per file, so always append
-    eventWise.append(**content)
+    if append:
+        eventWise.append(**content)
     eventWise.selected_index = None
+    return content
+
+
+def semileptonic_top_tag_particles(eventWise, silent=True):
+    """ Semileptonic tops involves two distinct tags,
+    one for the jets from a non-leptonic W, and one more b directly
+    from each import top"""
+    eventWise.selected_index = None
+    if "TagIndex" in eventWise.columns:
+        # may have already run this
+        for i, tags in enumerate(eventWise.TagIndex):
+            assert len(tags) == 4
+            assert 5 in eventWise.MCPID[i][tags]
+            assert -5 in eventWise.MCPID[i][tags]
+    # start with the w
+    tag_pids = np.array([1, 2, 3, 4, 5])
+    hard_interaction_pids = np.array([24])
+    w_decay = add_tag_particles(eventWise, tag_pids, hard_interaction_pids,
+                                include_antiparticles=True, silent=silent, append=False)
+    # verify that the w_decay has left 2 tags per event
+    for tags in w_decay["TagIndex"]:
+        assert len(tags) == 2
+    # now get the bs from the top
+    tag_pids = np.array([5])
+    hard_interaction_pids = np.array([6])
+    t_decay = add_tag_particles(eventWise, tag_pids, hard_interaction_pids,
+                                include_antiparticles=True, silent=silent, append=False)
+    # verify that the t_decay has left 2 tags per event
+    for tags in t_decay["TagIndex"]:
+        assert len(tags) == 2
+    # now stitch them together
+    all_tag_particles = {}
+    for k in w_decay:
+        both = np.hstack((w_decay[k].tolist(), t_decay[k].tolist()))
+        all_tag_particles[k] = both
+    eventWise.append(**all_tag_particles)
 
 
 def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, silent=False, append=True, overwrite=False):

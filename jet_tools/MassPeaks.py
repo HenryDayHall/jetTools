@@ -6,7 +6,7 @@ from matplotlib import pyplot as plt
 import matplotlib
 import scipy.spatial
 ##from ipdb import set_trace as st
-from jet_tools import Constants, Components, FormShower, PlottingTools, TrueTag, FormJets, InputTools
+from jet_tools import Constants, Components, FormShower, PlottingTools, TrueTag, FormJets, InputTools, PDGNames
 
 
 def order_tagged_jets(eventWise, jet_name, filtered_event_idxs, ranking_variable="PT"):
@@ -539,6 +539,70 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
     return combination_masses
 
 
+def multiplicities(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
+                   tag_type="_Tags", require_seperate=False):
+    eventWise.selected_index = None
+    if jet_pt_cut is None:
+        jet_pt_cut = 0.
+    if track_cut is None:
+        track_cut = 2
+    tag_name = jet_name + tag_type
+    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    num_jets = np.zeros(n_events, dtype=int)
+    for event_n in range(n_events):
+        if event_n % 100 == 0:
+            print(f"{event_n/n_events:.1%}", end='\r')
+        eventWise.selected_index = event_n
+        # filter the usable tagged jets
+        tags = getattr(eventWise, tag_name)
+        if require_seperate:
+            tagged_jets = np.fromiter((i for i, t in enumerate(tags)
+                                       if len(t)==1),
+                                      dtype=int)
+        else:
+            tagged_jets = np.fromiter((i for i, t in enumerate(tags)
+                                       if len(t)),
+                                      dtype=int)
+        child1 = getattr(eventWise, jet_name + "_Child1")
+        jet_size = np.fromiter((np.sum(child1[i] == -1) for i in tagged_jets),
+                               dtype=int)
+        tagged_jets = tagged_jets[jet_size >= track_cut]
+        parent = getattr(eventWise, jet_name + "_Parent")
+        pt = getattr(eventWise, jet_name + "_PT")
+        jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten()
+                              for i in tagged_jets),
+                               dtype=float)
+        tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
+        num_jets[event_n] = len(tagged_jets)
+    return num_jets
+
+
+def plot_multiplicities(eventWise, jet_names=None, require_seperate=False):
+    cmap = matplotlib.cm.get_cmap('tab10')
+    colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
+    hist_params = dict(range=(-0.5, 5.5), bins=6)
+    hist_params['density'] = False
+    # decide on linestyles
+    jet_linestyles = {'AntiKT': '-.', 'SolJet': 'dotted', 'MeanStop': '-', 'Other': '--'}
+    linestyles = [next((jet_linestyles[key] for key in jet_linestyles if key in name),
+                       jet_linestyles['Other'])
+                  for name in jet_names]
+    # now plot the recod values
+    hist_params['histtype'] = 'step'
+    for i, name in enumerate(jet_names):
+        num_jets = multiplicities(eventWise, name, require_seperate)
+        plt.hist(num_jets, label=f"{name}", #, {percent_recod:.0%} reconstructed",
+                 color=colours[i], ls=linestyles[i],
+                 **hist_params)
+    plt.xlim(-0.5, 5.5)
+    plt.xlabel("Jet Multiplicity")
+    eventWise.selected_index = None
+    n_events = len(eventWise.JetInputs_SourceIdx)
+    plt.ylabel(f"Counts in {n_events}")
+    leg = plt.legend()
+    leg.set_draggable(True)
+
+
 def all_b_mass(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
                tag_type=None, signal_background='both'):
     """
@@ -673,29 +737,31 @@ def plot_correct_means_axis(ax, jet_names, true_masses, recoed_masses, colours):
     #ax.legend()
 
 
-def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n_events):
+def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n_events,
+                           density=True, visible_mass=True):
     max_value = np.nanmax(true_masses)*1.2
-    hist_params = dict(range=(0, max_value), bins=50)
+    hist_params = dict(range=(0, max_value), bins=50, density=density)
     # decide on linestyles
     jet_linestyles = {'AntiKT': '-.', 'SolJet': 'dotted', 'MeanStop': '-', 'Other': '--'}
     linestyles = [next((jet_linestyles[key] for key in jet_linestyles if key in name),
                        jet_linestyles['Other'])
                   for name in jet_names]
-    # plot the true values
-    true_masses = np.array(true_masses)[np.isfinite(true_masses)]
-    ax.hist(true_masses, color='grey', label='Visible mass', alpha=0.4, **hist_params)
+    if visible_mass:
+        # plot the true values
+        true_masses = np.array(true_masses)[np.isfinite(true_masses)]
+        ax.hist(true_masses, color='grey', label='Visible mass', alpha=0.4, **hist_params)
     # now plot the recod values
     hist_params['histtype'] = 'step'
     for i, name in enumerate(jet_names):
         mask = np.isnan(recoed_masses[i])
         assert len(mask) == n_events
         percent_recod = (np.sum(~mask))/n_events
-        ax.hist(recoed_masses[i][~mask], label=f"{name}, {percent_recod:.0%} reconstructed",
+        ax.hist(recoed_masses[i][~mask], label=f"{name}", #, {percent_recod:.0%} reconstructed",
                 color=colours[i], ls=linestyles[i],
                 **hist_params)
     ax.set_xlim(0, max_value)
     ax.set_xlabel("Mass GeV")
-    ax.set_ylabel(f"Counts in {n_events} events")
+    ax.set_ylabel("Frequency")
     #ax.legend()
 
 
@@ -703,7 +769,7 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
                        jet_pt_cut=None, show=True,
                        plot_type='hist', signal_background='both',
                        additional_decay_pid=None,
-                       ax_array=None):
+                       ax_array=None, density=True, visible_mass=False):
     """
     Plot all possible pairings of jets by PT order.
 
@@ -769,7 +835,8 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
             truth[truth <= 0] = np.nan
             ax_function(ax_array[ax_num], jet_names,
                         truth, jet_masses[i],
-                        colours, n_events)
+                        colours, n_events,
+                        density=density, visible_mass=visible_mass)
             ax_array[ax_num].set_title(f"PID={pid}, mass_order={i}")
             ax_num += 1
         print()
@@ -1160,6 +1227,269 @@ def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, 
                           for k, v in descendants_mass.items()})
     eventWise.append(**append_content)
     return allocated_tags, descendants_mass
+
+
+def identify_leptonic_top(eventWise):
+    leptonic_name = "LeptonicTop"
+    nonleptonic_name = "NonLeptonicTop"
+    if leptonic_name in eventWise.columns:
+        return getattr(eventWise, leptonic_name),\
+               getattr(eventWise, nonleptonic_name)
+    leptonic = []
+    nonleptonic = []
+    n_events = len(eventWise.MCPID)
+    for event_n in range(n_events):
+        if event_n % 100 == 0:
+            print(f"{event_n/n_events:.1%}", end='\r', flush=True)
+        eventWise.selected_index = event_n
+        tops = [i for i in eventWise.TagCreators.flatten()
+                if abs(eventWise.MCPID[i]) == 6]
+        # one of these has a W below it
+        w = next(i[0] for i in eventWise.TagCreators
+                 if i not in tops)
+        # search for the nonleptonic top
+        stack = eventWise.Parents[w].tolist()
+        while stack:
+            check = stack.pop()
+            if check in tops:
+                nonleptonic.append(check)
+                leptonic.append(next(t for t in tops if t != check))
+                break
+            else:
+                stack += eventWise.Parents[check].tolist()
+    leptonic = awkward.fromiter(leptonic)
+    nonleptonic = awkward.fromiter(nonleptonic)
+    new_content = {leptonic_name: leptonic,
+                   nonleptonic_name: nonleptonic}
+    eventWise.append(**new_content)
+    eventWise.selected_index = None
+    return leptonic, nonleptonic
+
+
+
+def semileptonic_descendants_masses(eventWise, use_jetInputs=True):
+    """ Find the observable mass of leptonic and the non leptonic top """
+    leptonic_top, nonleptonic_top = identify_leptonic_top(eventWise)
+    n_events = len(leptonic_top)
+    leptonic = np.zeros(n_events, dtype=float)
+    nonleptonic = np.zeros(n_events, dtype=float)
+    for event_n in range(n_events):
+        if event_n % 100 == 0:
+            print(f"{event_n/n_events:.1%}", end='\r', flush=True)
+        eventWise.selected_index = event_n
+        # the non leptonic top wil 
+        # get the decendants from each tag
+        lep_decendants = FormShower.descendant_idxs(eventWise,
+                                                    leptonic_top[event_n])
+        non_decendants = FormShower.descendant_idxs(eventWise,
+                                                    nonleptonic_top[event_n])
+        if use_jetInputs:
+            # select only particles that have already been used in sourceidx
+            valid = eventWise.JetInputs_SourceIdx
+            lep_decendants = lep_decendants.intersection(valid)
+            non_decendants = non_decendants.intersection(valid)
+        leptonic[event_n] = cluster_mass(eventWise, lep_decendants)
+        nonleptonic[event_n] = cluster_mass(eventWise, non_decendants)
+    return leptonic, nonleptonic
+   
+
+def top_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
+    assert eventWise.selected_index is not None
+    # we will return some kinematics too
+    # if they have been calculated before the return
+    lepton_data = [None, None]
+    # start by checking if the jets pass cuts
+    # the b jets must be seperate
+    mcpid = eventWise.MCPID
+    # bjets are created by the tops
+    b_mask = np.abs(mcpid[eventWise.TagCreators.flatten()]) == 6
+    b_jet_tags = set(eventWise.TagIndex[b_mask])
+    jet_tags = getattr(eventWise, jet_name + "_Tags")
+    b_jets = [i for i, tags in  enumerate(jet_tags)
+              if b_jet_tags.intersection(tags)]
+    if len(b_jets) < 2:
+        return False, lepton_data
+    if require_w_seperate:
+        w_jet_tags = set(eventWise.TagIndex[~b_mask])
+        w_jets = [i for i, tags in  enumerate(jet_tags)
+                  if w_jet_tags.intersection(tags)]
+        if len(w_jets) < 2:
+            return False, lepton_data
+    # now check all jets pass the pt and eta requirments
+    jet_parent = getattr(eventWise, jet_name + "_Parent")
+    jet_pt = getattr(eventWise, jet_name + "_PT")
+    jet_px = getattr(eventWise, jet_name + "_Px")
+    jet_py = getattr(eventWise, jet_name + "_Py")
+    jet_pz = getattr(eventWise, jet_name + "_Pz")
+    jet_phi = getattr(eventWise, jet_name + "_Phi")
+    jet_rapidity = getattr(eventWise, jet_name + "_Rapidity")
+    # also record the locations for later
+    jet_angular = []
+    jet_linear = []
+    for i, tags in enumerate(jet_tags):
+        if len(tags):
+            root = jet_parent[i] == -1
+            if jet_pt[i][root] < 30:
+                # don't return a partial jet_linear
+                return False, lepton_data
+            if abs(jet_rapidity[i][root]) > 2.4:
+                return False, lepton_data
+            jet_angular.append([jet_rapidity[i][root],
+                                jet_phi[i][root]])
+            jet_linear.append([jet_px[i][root],
+                               jet_py[i][root],
+                               jet_pz[i][root]])
+    jet_angular = np.array(jet_angular)
+    jet_linear = np.array(jet_linear)
+    # now the cuts depend on the leptonic decay
+    rapidity = eventWise.Rapidity
+    phi = eventWise.Phi
+    pt = eventWise.PT
+    jet_inputs = eventWise.JetInputs_SourceIdx
+    # get the w that decays from the top
+    leptonic_w = next(idx for idx in eventWise.Children[leptonic_top]
+                      if abs(mcpid[idx]) == 24)
+    # move to the end of it's chain
+    leptonic_w = Components.last_instance(eventWise, leptonic_w)
+    # then check the missing PT requierment
+    neutrino = [idx for idx in eventWise.Children[leptonic_w]
+                if abs(mcpid[idx]) in [12, 14]]
+    if pt[neutrino] < 50:
+        # as we don't have the lepton yet we cannot return it
+        return False, lepton_data
+    # was the event was a muon decay of an electron decay?
+    lepton = [idx for idx in eventWise.Children[leptonic_w]
+              if abs(mcpid[idx]) in [11, 13]]
+    assert len(lepton) == 1, "Leptonic W appears to decay to more than one lepton"
+    lepton = lepton[0]
+    lepton_data[0] = lepton
+    # simplest lepton requirment is rapidity, start there
+    if rapidity[lepton] < 2.4:
+        return False, lepton_data
+    # check that the lepton is well enough spaced from the closest jet
+    lepton_angular = np.array([rapidity[lepton], phi[lepton]])
+    lepton_linear = np.array([eventWise.Px[lepton],
+                              eventWise.Py[lepton], 
+                              eventWise.Pz[lepton]])
+    lepton_data[1] = lepton_linear
+    angular_seperation2 = np.sum((jet_angular - lepton_angular)**2, axis=1)
+    jet_magnitude2 = np.sum(jet_linear**2, axis=1)
+    lepton_magnitude2 = np.sum(lepton_linear**2)
+    relative_pt2 = lepton_magnitude2 - jet_linear.dot(lepton_linear)/jet_magnitude2
+    if np.min(relative_pt2) < 40**2 and np.min(angular_seperation2) < 0.4:
+        # lepton is too close to a jet
+        return False, lepton_data
+    # work out the pt min requirment
+    if abs(mcpid[lepton]) == 11:
+        # the lepton is an electron
+        # we need to know if it is isolated
+        cone_mask = (rapidity[jet_inputs]**2 + phi[jet_inputs]**2) < 0.3**2
+        in_cone = jet_inputs[cone_mask]
+        # we only want uncharged particles
+        particle_database = PDGNames.Identities()
+        charge_mask = [particle_database.charges[mcpid[idx]] == 0
+                       for idx in in_cone]
+        in_cone = in_cone[charge_mask].tolist()
+        # dont include the lepton itself
+        in_cone.remove(lepton)
+        cone_pt2 = eventWise.Px[in_cone]**2 + eventWise.Py[in_cone]**2
+        if cone_pt2 < 0.05**2:
+            # its an isolated electron
+            lepton_pt_min = 55
+        else:
+            lepton_pt_min = 120
+    else:
+        # it's a muon
+        lepton_pt_min = 55
+    if pt[lepton] < lepton_pt_min:
+        return False, lepton_linear, jet_linear
+    # if we got here event passes
+    return True, lepton_data
+
+
+def semileptonic_reconstructed_masses(eventWise, jet_name):
+    leptonic_top, nonleptonic_top = identify_leptonic_top(eventWise)
+    n_events = len(leptonic_top)
+    leptonic = np.zeros(n_events, dtype=float)
+    nonleptonic = np.zeros(n_events, dtype=float)
+    for event_n in range(n_events):
+        if event_n % 100 == 0:
+            print(f"{event_n/n_events:.1%}", end='\r', flush=True)
+        eventWise.selected_index = event_n
+        passes, (lepton, lepton_linear) = \
+                top_jet_cuts(eventWise, leptonic_top[event_n], jet_name)
+        if not passes:
+            continue
+        # the nonleptoic top is easy,
+        # it is just the combination of the three jets
+        nonlep_tags = {tag for tag, tag_creator in
+                       zip(eventWise.TagIndex, eventWise.TagCreators)
+                       if tag_creator != leptonic_top[event_n]}
+        nonlep_jets = np.fromiter((i for i, tags in
+                                   enumerate(getattr(eventWise, jet_name + "_Tags"))
+                                   if nonlep_tags.intersection(tags)),
+                                  dtype=int)
+        nonlep_mass = combined_jet_mass(eventWise, jet_name, nonlep_jets)
+        nonleptonic[event_n] = nonlep_mass
+        # the leptonic mass is more fussy
+        # start by getting the missing Px Py
+        missing_px = -np.sum(eventWise.JetInputs_Px)
+        missing_py = -np.sum(eventWise.JetInputs_Py)
+        missing_pt = np.array([missing_px, missing_py])
+        mag_missing_pt2 = np.sum(missing_pt**2)
+        mag_lepton_pt2 = np.sum(lepton_linear[:2]**2)
+        lepton_dot_missing_pt = np.sum(lepton_linear[:2]*missing_pt)
+        # this is then the neutrinos px py
+        # a quadratic is used to solve for the pz f the neutrino
+        w_mass2 = Constants.W_mass
+        quad_a = mag_lepton_pt2
+        quad_b = -(w_mass2*lepton_linear[2]**2 
+                   + 2*lepton_dot_missing_pt*lepton_linear[2])
+        quad_c = (lepton_linear[2]**2 * mag_missing_pt2
+                  - (w_mass2/2)**2
+                  - w_mass2*lepton_dot_missing_pt
+                  + mag_lepton_pt2*mag_missing_pt2
+                  - lepton_dot_missing_pt**2)
+        # force the quadratic to give real answers
+        quad_det_root = np.sqrt(min(quad_b**2 - 4*quad_a*quad_c, 0))
+        # now we have two roots
+        pz_roots = np.array([(-quad_b + quad_det_root)/(2*quad_a),
+                             (-quad_b - quad_det_root)/(2*quad_a)])
+        # if either of these produce a tachonic top we can rule them out
+        neutrino_momentums = np.array([np.concatenate((missing_pt, [pz_roots[0]])),
+                                       np.concatenate((missing_pt, [pz_roots[1]]))])
+        w_momentums = lepton_linear + neutrino_momentums
+        lepton_energy = eventWise.Energy[lepton]
+        w_energies = np.sqrt(np.sum(neutrino_momentums**2, axis=1)) + lepton_energy
+        # w may be off it's mass shell
+        # get the jet from the leptonic top
+        leptonic_tag = next(tag for tag, creator in
+                            zip(eventWise.TagIndex, eventWise.TagCreators)
+                            if creator==leptonic_top[event_n])
+        lep_jet = next(i for i, tags in
+                       enumerate(getattr(eventWise, jet_name + "_Tags"))
+                       if leptonic_tag in tags)
+        jet_root = getattr(eventWise, jet_name + "_Parent")[lep_jet] == -1
+        jet_root = np.where(jet_root)[0][0]
+        jet_energy = getattr(eventWise, jet_name + "_Energy")[lep_jet][jet_root]
+        jet_px = getattr(eventWise, jet_name + "_Px")[lep_jet][jet_root]
+        jet_py = getattr(eventWise, jet_name + "_Py")[lep_jet][jet_root]
+        jet_pz = getattr(eventWise, jet_name + "_Pz")[lep_jet][jet_root]
+        jet_momentum = np.array([jet_px, jet_py, jet_pz])
+        # decide which w reconstruction to use
+        top_momentums = w_momentums + jet_momentum
+        top_energies = w_energies + jet_energy
+        top_masses2 = top_energies**2 - np.sum(top_momentums**2, axis=1)
+        if np.all(top_masses2 > 0):
+            # pick the mass that best recon
+            real_top_mass2 = Constants.t_mass**2
+            chose = np.argmin(np.abs(top_masses2 - real_top_mass2))
+            leptonic[event_n] = np.sqrt(top_masses2[chose])
+        elif np.any(top_masses2 > 0):
+            # pick the non tachionic mass
+            leptonic[event_n] = np.sqrt(top_masses2[top_masses2>0])
+        # else just continue to the next event
+    return leptonic, nonleptonic
 
 
 if __name__ == '__main__':

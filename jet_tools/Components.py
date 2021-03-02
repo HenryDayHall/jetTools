@@ -1130,6 +1130,7 @@ class EventWise:
         return new_eventWise
 
 
+
 def event_matcher(eventWise1, eventWise2):
     """
     Find the indices required to match two eventWise objects.
