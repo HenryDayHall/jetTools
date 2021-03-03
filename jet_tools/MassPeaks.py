@@ -853,6 +853,80 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
         plt.show()
 
 
+def plot_correct_top(eventWise, jet_names, show=True,
+                     plot_type='hist', signal_background='both',
+                     ax_array=None, density=True, visible_mass=False):
+    """
+    Plot all possible pairings of jets by PT order.
+
+    Parameters
+    ----------
+    eventWise : EventWise
+        dataset containing the jets
+    jet_name : str
+        prefix of the jet's variables in the eventWise
+    
+    """
+    if plot_type == 'hist':
+        ax_function = plot_correct_hist_axis
+    elif plot_type == 'scatter':
+        ax_function = plot_correct_scatter_axis
+    else:
+        ax_function = plot_correct_means_axis
+    num_plots = 2
+    n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
+    # prepare the hist parameters
+    cmap = matplotlib.cm.get_cmap('tab10')
+    colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
+    if ax_array is None:
+        fig, ax_array = plt.subplots(1, num_plots)
+        if num_plots == 1:
+            ax_array = [ax_array]
+        has_fig = True
+    else:
+        assert num_plots == len(ax_array)
+        has_fig = False
+    if visible_mass:
+        # get truth values
+        eventWise.selected_index = None
+        leptonic_truth, nonleptonic_truth = semileptonic_descendants_masses(eventWise)
+    else:
+        leptonic_truth, nonleptonic_truth = None, None
+    # get recod values
+    leptonic_reco, nonleptonic_reco = [], []
+    eventWise.selected_index = None
+    for jet_name in jet_names:
+        print(jet_name, end=', ')
+        lep, non = semileptonic_reconstructed_masses(eventWise, jet_name)
+        lep = np.array(lep)
+        non = np.array(non)
+        lep[lep == 0] = np.nan
+        non[non == 0] = np.nan
+        leptonic_reco.append(lep)
+        nonleptonic_reco.append(non)
+    ax_function(ax_array[0], jet_names,
+                leptonic_truth, leptonic_reco,
+                colours, n_events,
+                density=density, visible_mass=visible_mass)
+    ax_array[0].set_title("Leptonic top decay")
+    ax_function(ax_array[1], jet_names,
+                nonleptonic_truth, nonleptonic_reco,
+                colours, n_events,
+                density=density, visible_mass=visible_mass)
+    ax_array[1].set_title("Non-leptonic top decay")
+    ax_array[-1].legend()
+    if has_fig:
+        fig.subplots_adjust(top=0.93,
+                            bottom=0.1,
+                            left=0.08,
+                            right=0.97,
+                            hspace=0.2,
+                            wspace=0.2)
+        fig.set_size_inches(10, 5)
+    if show:
+        plt.show()
+
+
 def plot_all_jets(eventWise, jet_names, show=True, require_seperate=True):
     """
     Plot all possible pairings of jets by PT order.
@@ -1230,6 +1304,7 @@ def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, 
 
 
 def identify_leptonic_top(eventWise):
+    eventWise.selected_index = None
     leptonic_name = "LeptonicTop"
     nonleptonic_name = "NonLeptonicTop"
     if leptonic_name in eventWise.columns:
@@ -1266,9 +1341,12 @@ def identify_leptonic_top(eventWise):
     return leptonic, nonleptonic
 
 
-
 def semileptonic_descendants_masses(eventWise, use_jetInputs=True):
     """ Find the observable mass of leptonic and the non leptonic top """
+    leptonic_name = "LeptonicMass"
+    nonleptonic_name = "NonLeptonicMass"
+    if leptonic_name in eventWise.columns:
+        return getattr(eventWise, leptonic_name), getattr(eventWise, nonleptonic_name)
     leptonic_top, nonleptonic_top = identify_leptonic_top(eventWise)
     n_events = len(leptonic_top)
     leptonic = np.zeros(n_events, dtype=float)
@@ -1290,10 +1368,12 @@ def semileptonic_descendants_masses(eventWise, use_jetInputs=True):
             non_decendants = non_decendants.intersection(valid)
         leptonic[event_n] = cluster_mass(eventWise, lep_decendants)
         nonleptonic[event_n] = cluster_mass(eventWise, non_decendants)
+    eventWise.append(**{leptonic_name: leptonic,
+                        nonleptonic_name: nonleptonic})
     return leptonic, nonleptonic
    
 
-def top_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
+def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
     assert eventWise.selected_index is not None
     # we will return some kinematics too
     # if they have been calculated before the return
@@ -1308,6 +1388,7 @@ def top_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
     b_jets = [i for i, tags in  enumerate(jet_tags)
               if b_jet_tags.intersection(tags)]
     if len(b_jets) < 2:
+        #return 0
         return False, lepton_data
     if require_w_seperate:
         w_jet_tags = set(eventWise.TagIndex[~b_mask])
@@ -1328,12 +1409,14 @@ def top_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
     jet_linear = []
     for i, tags in enumerate(jet_tags):
         if len(tags):
-            root = jet_parent[i] == -1
+            root = np.where(jet_parent[i] == -1)[0][0]
             if jet_pt[i][root] < 30:
                 # don't return a partial jet_linear
                 return False, lepton_data
+                #return 1
             if abs(jet_rapidity[i][root]) > 2.4:
                 return False, lepton_data
+                #return 2
             jet_angular.append([jet_rapidity[i][root],
                                 jet_phi[i][root]])
             jet_linear.append([jet_px[i][root],
@@ -1357,6 +1440,7 @@ def top_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
     if pt[neutrino] < 50:
         # as we don't have the lepton yet we cannot return it
         return False, lepton_data
+        #return 3
     # was the event was a muon decay of an electron decay?
     lepton = [idx for idx in eventWise.Children[leptonic_w]
               if abs(mcpid[idx]) in [11, 13]]
@@ -1366,6 +1450,7 @@ def top_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
     # simplest lepton requirment is rapidity, start there
     if rapidity[lepton] < 2.4:
         return False, lepton_data
+        #return 4
     # check that the lepton is well enough spaced from the closest jet
     lepton_angular = np.array([rapidity[lepton], phi[lepton]])
     lepton_linear = np.array([eventWise.Px[lepton],
@@ -1379,20 +1464,21 @@ def top_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
     if np.min(relative_pt2) < 40**2 and np.min(angular_seperation2) < 0.4:
         # lepton is too close to a jet
         return False, lepton_data
+        #return 5
     # work out the pt min requirment
     if abs(mcpid[lepton]) == 11:
         # the lepton is an electron
         # we need to know if it is isolated
-        cone_mask = (rapidity[jet_inputs]**2 + phi[jet_inputs]**2) < 0.3**2
+        cone_mask = ((lepton_angular[0] - rapidity[jet_inputs])**2 
+                     + (lepton_angular[0] - phi[jet_inputs])**2) < 0.3**2
         in_cone = jet_inputs[cone_mask]
         # we only want uncharged particles
         particle_database = PDGNames.Identities()
         charge_mask = [particle_database.charges[mcpid[idx]] == 0
                        for idx in in_cone]
         in_cone = in_cone[charge_mask].tolist()
-        # dont include the lepton itself
-        in_cone.remove(lepton)
-        cone_pt2 = eventWise.Px[in_cone]**2 + eventWise.Py[in_cone]**2
+        cone_pt2 = (np.sum(eventWise.Px[in_cone])**2
+                    + np.sum(eventWise.Py[in_cone]**2))
         if cone_pt2 < 0.05**2:
             # its an isolated electron
             lepton_pt_min = 55
@@ -1402,12 +1488,18 @@ def top_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
         # it's a muon
         lepton_pt_min = 55
     if pt[lepton] < lepton_pt_min:
-        return False, lepton_linear, jet_linear
+        #return False, lepton_data
+        return 6
     # if we got here event passes
     return True, lepton_data
+    #return 7
 
 
 def semileptonic_reconstructed_masses(eventWise, jet_name):
+    leptonic_name = jet_name + "_LeptonicMass"
+    nonleptonic_name = jet_name + "_NonLeptonicMass"
+    if leptonic_name in eventWise.columns:
+        return getattr(eventWise, leptonic_name), getattr(eventWise, nonleptonic_name)
     leptonic_top, nonleptonic_top = identify_leptonic_top(eventWise)
     n_events = len(leptonic_top)
     leptonic = np.zeros(n_events, dtype=float)
@@ -1417,7 +1509,7 @@ def semileptonic_reconstructed_masses(eventWise, jet_name):
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_index = event_n
         passes, (lepton, lepton_linear) = \
-                top_jet_cuts(eventWise, leptonic_top[event_n], jet_name)
+                semileptonictop_jet_cuts(eventWise, leptonic_top[event_n], jet_name)
         if not passes:
             continue
         # the nonleptoic top is easy,
@@ -1489,6 +1581,8 @@ def semileptonic_reconstructed_masses(eventWise, jet_name):
             # pick the non tachionic mass
             leptonic[event_n] = np.sqrt(top_masses2[top_masses2>0])
         # else just continue to the next event
+    eventWise.append(**{leptonic_name: leptonic,
+                        nonleptonic_name: nonleptonic})
     return leptonic, nonleptonic
 
 
