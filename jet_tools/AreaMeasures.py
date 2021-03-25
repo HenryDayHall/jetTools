@@ -1,25 +1,31 @@
 """ Compare physical properties of jets and showers """
-import numpy as np
-import awkward
-import scipy.spatial
-from jet_tools import FormShower, TrueTag, FormJets, Components, PlottingTools
 import os
+import scipy.spatial
+import awkward
 from matplotlib import pyplot as plt
-##from ipdb import set_trace as st
+import numpy as np
+from jet_tools import FormShower, TrueTag, FormJets, Components, PlottingTools
+
 
 def width(linear, cyclic):
     """
-    
+    Get the width of the widest point of the convex hull of the points.
 
     Parameters
     ----------
-    linear :
-        
-    cyclic :
-        
+    linear : array of floats
+        Coordinates in the linear dimension
+        of the points in the convex hull.
+        Presumably this is the rapidity dimension.
+    cyclic : array of floats
+        Coordinates in the cyclic dimension
+        of the points in the convex hull.
+        Presumably this is the phi dimension.
 
     Returns
     -------
+    : float
+        Width of the widest measurment of the convex hull.
 
     """
     if len(linear) < 2:
@@ -31,32 +37,45 @@ def width(linear, cyclic):
     cyclic_shift = cyclic - mean_cyclic
     cyclic_shift[cyclic_shift < -np.pi] += 2*np.pi
     cyclic_shift[cyclic_shift > np.pi] -= 2*np.pi
-    cyclic_distances = scipy.spatial.distance.pdist(cyclic_shift.reshape((-1, 1)), metric='sqeuclidean')
-    linear_distances = scipy.spatial.distance.pdist(linear.reshape((-1, 1)), metric='sqeuclidean')
+    cyclic_distances =\
+        scipy.spatial.distance.pdist(cyclic_shift.reshape((-1, 1)),
+                                     metric='sqeuclidean')
+    linear_distances =\
+        scipy.spatial.distance.pdist(linear.reshape((-1, 1)),
+                                     metric='sqeuclidean')
     total_distances2 = cyclic_distances + linear_distances
     return np.sqrt(np.max(total_distances2))
 
 
 def decendants_width(eventWise, *root_idxs, only_visible=True):
     """
-    
+    Get the width of the particals showered from the specified roots.
 
     Parameters
     ----------
-    eventWise :
-        
-    *root_idxs :
-        
+    eventWise : EventWise
+        object containting particle data
+
+    *root_idxs : floats
+        integers specifying the locations in the eventWise of
+        the root particles of the shower
+
+    only_visible : bool
+        should only particles in eventWise.JetInputs_SourceIdx
+        be used to measure the width?
 
     Returns
     -------
+    : float
+        width of the shower
 
     """
     assert eventWise.selected_index is not None
     decendants = list(FormShower.descendant_idxs(eventWise, *root_idxs))
-    # select only the visible objects 
+    # select only the visible objects
     if only_visible:
-        decendants = [d for d in decendants if d in eventWise.JetInputs_SourceIdx]
+        decendants = [d for d in decendants if d in
+                      eventWise.JetInputs_SourceIdx]
     rapidity = eventWise.Rapidity
     phi = eventWise.Phi
     dwidth = width(rapidity[decendants], phi[decendants])
@@ -65,17 +84,17 @@ def decendants_width(eventWise, *root_idxs, only_visible=True):
 
 def append_tag_shower_widths(eventWise, silent=True):
     """
-    
+    Calculate the widths of showers from the tag particles and 
+    save the results in the eventWise.
 
     Parameters
     ----------
-    eventWise :
-        
-    silent :
-         (Default value = True)
+    eventWise : EventWise
+        object containting particle data
 
-    Returns
-    -------
+    silent : bool
+        should progress be printed?
+         (Default value = True)
 
     """
     if "TagIndex" not in eventWise.columns:
@@ -103,24 +122,27 @@ def append_tag_shower_widths(eventWise, silent=True):
         widths.append(widths_here)
     widths = awkward.fromiter(widths)
     eventWise.append(**{name: widths})
-        
+
 
 def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
     """
-    
+    Calculate the widths of jets from the tag particles and 
+    save the results in the eventWise.
 
     Parameters
     ----------
-    eventWise :
-        
-    jet_name :
-        
-    silent :
+    eventWise : EventWise
+        object containting particle data
+
+    jet_name : string
+        name of the jet in the eventWise
+
+    signal_only : bool
+        should only particles from the tag contribute to the width of the jet?
+
+    silent : bool
+        should progress be printed?
          (Default value = True)
-
-    Returns
-    -------
-
     """
     eventWise.selected_index = None
     if signal_only and "DetectableTag_Leaves" not in eventWise.columns:
@@ -177,21 +199,37 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
 
 def plot_jet_v_shower(eventWise, jet_name, silent=False, colour='PT', ax=None, signal_only=False):
     """
-    
+    Plot the widths of the shower vs the jet.
 
     Parameters
     ----------
-    eventWise :
-        
-    jet_name :
-        
-    silent :
-         (Default value = False)
-    colour :
+    eventWise : EventWise
+        object containting particle data
+
+    jet_name : string
+        name of the jet in the eventWise
+
+    silent : bool
+        should progress be printed?
+         (Default value = True)
+    
+    colour : string
+        variable used to colour the points
          (Default value = 'PT')
+
+    signal_only : bool
+        should only particles from the tag contribute to the width of the jet?
 
     Returns
     -------
+    jet_widths : array of float
+        the width of each jet
+        
+    shower_widths : array of float
+        the width of each shower
+
+    colour_var : array of float
+        the value of the colour var for each tag
 
     """
     eventWise.selected_index = None
