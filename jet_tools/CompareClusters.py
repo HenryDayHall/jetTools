@@ -22,6 +22,7 @@ SCORE_COLS = ["QualityWidth", "QualityFraction",
               "SeperateAveDistanceRapidity",
               "SeperateAveDistanceBG", "SeperateAveDistanceSignal"]
 
+
 def is_non_str_iterable(x):
     """
     Check if the given object is any kind of iterable besides a string.
@@ -38,6 +39,7 @@ def is_non_str_iterable(x):
 
     """
     return hasattr(x, '__iter__') and not isinstance(x, str)
+
 
 def soft_equality(a, b):
     """
@@ -131,7 +133,6 @@ def get_particle_jet_labels(eventWise, jet_name):
     ----------
     eventWise : EventWise
         object holding particle data
-        
     jet_name : string
         name of the jet to process
 
@@ -265,19 +266,19 @@ def plot_comparison(base_eventWise=None, comparison_eventWise=None, jet_name=Non
 
         plt.show()
 
+
 # code for making scores
-# TODO point reached
 def add_bg_mass(eventWise):
     """
+    Calculate the mass of particles not coming from tag showers
+    in each event, add it to the eventWise.
     
 
     Parameters
     ----------
-    eventWise :
+    eventWise : EventWise
+        object holding particle data
         
-
-    Returns
-    -------
 
     """
     eventWise.selected_index = None
@@ -314,19 +315,6 @@ def match_jets(tag_idxs, event_jet_tags, event_tags, tag_mass, jet_idxs):
         dimension 1 of tagmass is which tag
     jet_idxs : array of int
         idxs of the jets that should be considered
-
-    Parameters
-    ----------
-    tag_idxs :
-        
-    event_jet_tags :
-        
-    event_tags :
-        
-    tag_mass :
-        
-    jet_idxs :
-        
 
     Returns
     -------
@@ -392,26 +380,6 @@ def event_detectables(tag_leaves, jets, input_idx, source_idx,
         pzs of the particles
     mass_only : bool
         just calculate the mass of the tag in jet and bg in jet?
-
-    Parameters
-    ----------
-    tag_leaves :
-        
-    jets :
-        
-    input_idx :
-        
-    source_idx :
-        
-    energy :
-        
-    px :
-        
-    py :
-        
-    pz :
-        
-    mass_only :
          (Default value = False)
 
     Returns
@@ -483,22 +451,69 @@ def event_detectables(tag_leaves, jets, input_idx, source_idx,
 
 def per_event_detectables(eventWise, jet_name, jet_idxs):
     """
+    For each event in the eventWise field, calculate kinematic and mass
+    values based on the objects that appear in JetInputs
+    and the DetectableTag objects.
     
 
     Parameters
     ----------
-    eventWise :
-        
-    jet_name :
-        
-    jet_idxs :
-        
-    ctag :
+    eventWise : EventWise
+        object holding particle data
+
+    jet_name : string
+        name of the jet to process
+
+    jet_idxs : list of list of int
+        indices of the jets that pass jet cuts and should be used
         
 
     Returns
     -------
+    tag_mass2_in : list of list of float
+        for each DetectableTag group the mass of
+        the shower captured by the jets squared
 
+    all_mass2_in : list of list of float
+        for each DetectableTag group the mass of
+        the whole shower squared
+
+    bg_mass2_in : list of list of float
+        for each DetectableTag group the mass of
+        the background in the jets (not from the shower) squared
+
+    rapidity_in : list of list of float
+        for each DetectableTag group the collected rapidity of
+        the jets squared
+
+    phi_in : list of list of float
+        for each DetectableTag group the collected phi of
+        the jets squared
+
+    pt_in : list of list of float
+        for each DetectableTag group the collected pt of
+        the jets squared
+
+    mask : list of list of bool
+        does the DetectableTag group have as many jets assocated as tags
+
+    tag_rapidity_in : list of list of float
+        for each DetectableTag group the collected rapidity of
+        the shower captured by the jets squared
+
+    tag_phi_in : list of list of float
+        for each DetectableTag group the collected phi of
+        the shower captured by the jets squared
+
+    tag_pt_in : list of list of float
+        for each DetectableTag group the collected pt of
+        the shower captured by the jets squared
+
+    percent_found : array of float
+        number of tagged jets/ number of tags
+
+    seperate_jets : array of float
+        multiplicity of tagged jets
     
     """
     if "DetectableTag_PT" not in eventWise.columns:
@@ -576,21 +591,30 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
 
 def get_detectable_comparisons(eventWise, jet_name, jet_idxs, append=False):
     """
+    For each event in the eventWise field, calculate kinematic and mass
+    values plus scorring metrics based on the objects that appear in JetInputs
+    and the DetectableTag objects. 
+    Optionally save in the eventWise, or return in a dictionary
     
 
     Parameters
     ----------
-    eventWise :
-        
-    jet_name :
-        
-    jet_idxs :
-        
-    append :
-         (Default value = False)
+    eventWise : EventWise
+        object holding particle data
+
+    jet_name : string
+        name of the jet to process
+
+    jet_idxs : list of list of int
+        indices of the jets that pass jet cuts and should be used
+
+    append : bool
+        should the values be saved in the eventWise?
 
     Returns
     -------
+    content : dictionary
+        dictionary of awkward arrays containing scores and detectable quantaties
 
     """
     tag_mass2_in, all_mass2_in, bg_mass2_in, rapidity_in, phi_in, pt_in, mask,\
