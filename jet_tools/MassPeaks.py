@@ -738,9 +738,14 @@ def plot_correct_means_axis(ax, jet_names, true_masses, recoed_masses, colours):
 
 
 def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n_events,
-                           density=True, visible_mass=True):
-    max_value = np.nanmax(true_masses)*1.2
-    hist_params = dict(range=(0, max_value), bins=50, density=density)
+                           density=True, visible_mass=True, bounds=None, peak_mass=None):
+    bins = 50
+    if peak_mass is not None:
+        bins = create_bins(peak_mass, bins)
+        bounds = bins[0], bins[-1]
+    elif bounds is None:
+        bounds = 0, np.nanmax(true_masses)*1.2
+    hist_params = dict(range=bounds, bins=bins, density=density)
     # decide on linestyles
     jet_linestyles = {'AntiKT': '-.', 'SolJet': 'dotted', 'MeanStop': '-', 'Other': '--'}
     linestyles = [next((jet_linestyles[key] for key in jet_linestyles if key in name),
@@ -750,22 +755,50 @@ def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n
         # plot the true values
         true_masses = np.array(true_masses)[np.isfinite(true_masses)]
         ax.hist(true_masses, color='grey', label='Visible mass', alpha=0.4, **hist_params)
+        hist_params['histtype'] = 'step'
+    else:
+        hist_params['histtype'] = 'stepfilled'
     # now plot the recod values
-    hist_params['histtype'] = 'step'
     for i, name in enumerate(jet_names):
         mask = np.isnan(recoed_masses[i])
         assert len(mask) == n_events
         percent_recod = (np.sum(~mask))/n_events
+        edgecolour = colours[i]
+        facecolour = list(colours[i])[:3] + [0.2]
         ax.hist(recoed_masses[i][~mask], label=f"{name}", #, {percent_recod:.0%} reconstructed",
-                color=colours[i], ls=linestyles[i],
+                edgecolor=edgecolour, facecolor=facecolour, ls=linestyles[i],
                 **hist_params)
-    ax.set_xlim(0, max_value)
-    ax.set_xlabel("Mass GeV")
-    ax.set_ylabel("Frequency")
+    ax.set_xlabel("Mass (GeV)")
+    if density:
+        ax.set_ylabel("Frequency density")
+    else:
+        ax.set_ylabel("Frequency")
+    ax.set_xlim(*bounds)
+    if peak_mass is not None:
+        draw_mass_line(ax, peak_mass)
     #ax.legend()
 
 
+def draw_mass_line(ax, value, text_height=0.1):
+    colour = 'k'
+    ylims = ax.get_ylim()
+    line = ax.axvline(value, 0, 1, color=colour)
+    
+    text_y = (ylims[1] - ylims[0])*text_height + ylims[0]
+    text_x = value*0.96
+    text = ax.text(text_x, text_y, f"{value} GeV", color=colour, ha='center', va='center', rotation='vertical')
+    return line, text
+
+
+def create_bins(peak_value, max_bins):
+    bin_at_peak = int(max_bins*0.5) + 0.5
+    bin_width = peak_value/bin_at_peak
+    bins = np.arange(max_bins, dtype=float)*bin_width
+    return bins
+
+
 def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
+                       hard_event_peak_masses=None,
                        jet_pt_cut=None, show=True,
                        plot_type='hist', signal_background='both',
                        additional_decay_pid=None,
@@ -798,9 +831,15 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
     num_plots = sum(max_seperate.values())
 
     n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
+    if hard_event_peak_masses is None:
+        hard_event_peak_masses = [None for _ in hard_event_pids]
     # prepare the hist parameters
-    cmap = matplotlib.cm.get_cmap('tab10')
-    colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
+    if len(jet_names) == 3:
+        colours = ['red', 'gray', 'blue']
+        colours = [matplotlib.colors.to_rgba(c) for c in colours]
+    else:
+        cmap = matplotlib.cm.get_cmap('tab10')
+        colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
     if ax_array is None:
         fig, ax_array = plt.subplots(1, num_plots)
         if num_plots == 1:
@@ -811,7 +850,7 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
         has_fig = False
     # go through the hard pid
     ax_num = 0
-    for pid in hard_event_pids:
+    for pid, mass in zip(hard_event_pids, hard_event_peak_masses):
         print(f"calculating pair masses for {pid};")
         tag_combinations_list = assigned_tags[pid]
         jet_masses = [[] for _ in range(max_seperate[pid])]
@@ -836,11 +875,15 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
             ax_function(ax_array[ax_num], jet_names,
                         truth, jet_masses[i],
                         colours, n_events,
-                        density=density, visible_mass=visible_mass)
+                        density=density, visible_mass=visible_mass,
+                        peak_mass=mass)
             ax_array[ax_num].set_title(f"PID={pid}, mass_order={i}")
             ax_num += 1
         print()
-    ax_array[-1].legend()
+    leg = ax_array[-1].legend()
+    leg.set_draggable(True)
+    for ax in ax_array[1:]:
+        ax.set_ylabel(None)
     if has_fig:
         fig.subplots_adjust(top=0.93,
                             bottom=0.1,
@@ -848,7 +891,7 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
                             right=0.97,
                             hspace=0.2,
                             wspace=0.2)
-        fig.set_size_inches(10, 5)
+        fig.set_size_inches(12, 5)
     if show:
         plt.show()
 
@@ -873,11 +916,15 @@ def plot_correct_top(eventWise, jet_names, show=True,
         ax_function = plot_correct_scatter_axis
     else:
         ax_function = plot_correct_means_axis
-    num_plots = 2
+    num_plots = 3
     n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
     # prepare the hist parameters
-    cmap = matplotlib.cm.get_cmap('tab10')
-    colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
+    if len(jet_names) == 3:
+        colours = ['red', 'gray', 'blue']
+        colours = [matplotlib.colors.to_rgba(c) for c in colours]
+    else:
+        cmap = matplotlib.cm.get_cmap('tab10')
+        colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
     if ax_array is None:
         fig, ax_array = plt.subplots(1, num_plots)
         if num_plots == 1:
@@ -889,32 +936,48 @@ def plot_correct_top(eventWise, jet_names, show=True,
     if visible_mass:
         # get truth values
         eventWise.selected_index = None
-        leptonic_truth, nonleptonic_truth = semileptonic_descendants_masses(eventWise)
+        leptonic_truth, hadronic_truth, w_truth =\
+                semileptonic_descendants_masses(eventWise)
     else:
-        leptonic_truth, nonleptonic_truth = None, None
+        leptonic_truth, hadronic_truth, w_truth =\
+                None, None, None
     # get recod values
-    leptonic_reco, nonleptonic_reco = [], []
+    leptonic_reco, hadronic_reco, w_reco = [], [], []
     eventWise.selected_index = None
     for jet_name in jet_names:
         print(jet_name, end=', ')
-        lep, non = semileptonic_reconstructed_masses(eventWise, jet_name)
+        lep, non, w = semileptonic_reconstructed_masses(eventWise, jet_name)
         lep = np.array(lep)
         non = np.array(non)
+        w = np.array(w)
         lep[lep == 0] = np.nan
         non[non == 0] = np.nan
+        w[w == 0] = np.nan
         leptonic_reco.append(lep)
-        nonleptonic_reco.append(non)
+        hadronic_reco.append(non)
+        w_reco.append(w)
     ax_function(ax_array[0], jet_names,
+                w_truth, w_reco,
+                colours, n_events,
+                density=density, visible_mass=visible_mass,
+                peak_mass=Constants.W_mass)
+    ax_array[0].set_title("W decay")
+    ax_function(ax_array[1], jet_names,
                 leptonic_truth, leptonic_reco,
                 colours, n_events,
-                density=density, visible_mass=visible_mass)
-    ax_array[0].set_title("Leptonic top decay")
-    ax_function(ax_array[1], jet_names,
-                nonleptonic_truth, nonleptonic_reco,
+                density=density, visible_mass=visible_mass,
+                peak_mass=Constants.t_mass)
+    ax_array[1].set_title("Leptonic top decay")
+    ax_function(ax_array[2], jet_names,
+                hadronic_truth, hadronic_reco,
                 colours, n_events,
-                density=density, visible_mass=visible_mass)
-    ax_array[1].set_title("Non-leptonic top decay")
-    ax_array[-1].legend()
+                density=density, visible_mass=visible_mass,
+                peak_mass=Constants.t_mass)
+    ax_array[2].set_title("Hadronic top decay")
+    leg = ax_array[-1].legend()
+    leg.set_draggable(True)
+    for ax in ax_array[1:]:
+        ax.set_ylabel(None)
     if has_fig:
         fig.subplots_adjust(top=0.93,
                             bottom=0.1,
@@ -922,7 +985,7 @@ def plot_correct_top(eventWise, jet_names, show=True,
                             right=0.97,
                             hspace=0.2,
                             wspace=0.2)
-        fig.set_size_inches(10, 5)
+        fig.set_size_inches(12, 5)
     if show:
         plt.show()
 
@@ -1306,12 +1369,12 @@ def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, 
 def identify_leptonic_top(eventWise):
     eventWise.selected_index = None
     leptonic_name = "LeptonicTop"
-    nonleptonic_name = "NonLeptonicTop"
+    hadronic_name = "HadronicTop"
     if leptonic_name in eventWise.columns:
         return getattr(eventWise, leptonic_name),\
-               getattr(eventWise, nonleptonic_name)
+               getattr(eventWise, hadronic_name)
     leptonic = []
-    nonleptonic = []
+    hadronic = []
     n_events = len(eventWise.MCPID)
     for event_n in range(n_events):
         if event_n % 100 == 0:
@@ -1322,35 +1385,39 @@ def identify_leptonic_top(eventWise):
         # one of these has a W below it
         w = next(i[0] for i in eventWise.TagCreators
                  if i not in tops)
-        # search for the nonleptonic top
+        # search for the hadronic top
         stack = eventWise.Parents[w].tolist()
         while stack:
             check = stack.pop()
             if check in tops:
-                nonleptonic.append(check)
+                hadronic.append(check)
                 leptonic.append(next(t for t in tops if t != check))
                 break
             else:
                 stack += eventWise.Parents[check].tolist()
     leptonic = awkward.fromiter(leptonic)
-    nonleptonic = awkward.fromiter(nonleptonic)
+    hadronic = awkward.fromiter(hadronic)
     new_content = {leptonic_name: leptonic,
-                   nonleptonic_name: nonleptonic}
+                   hadronic_name: hadronic}
     eventWise.append(**new_content)
     eventWise.selected_index = None
-    return leptonic, nonleptonic
+    return leptonic, hadronic
 
 
 def semileptonic_descendants_masses(eventWise, use_jetInputs=True):
     """ Find the observable mass of leptonic and the non leptonic top """
     leptonic_name = "LeptonicMass"
-    nonleptonic_name = "NonLeptonicMass"
+    hadronic_name = "HadronicMass"
+    w_name = "WMass"
     if leptonic_name in eventWise.columns:
-        return getattr(eventWise, leptonic_name), getattr(eventWise, nonleptonic_name)
-    leptonic_top, nonleptonic_top = identify_leptonic_top(eventWise)
+        return getattr(eventWise, leptonic_name),\
+               getattr(eventWise, hadronic_name),\
+               getattr(eventWise, w_name)
+    leptonic_top, hadronic_top = identify_leptonic_top(eventWise)
     n_events = len(leptonic_top)
     leptonic = np.zeros(n_events, dtype=float)
-    nonleptonic = np.zeros(n_events, dtype=float)
+    hadronic = np.zeros(n_events, dtype=float)
+    w = np.zeros(n_events, dtype=float)
     for event_n in range(n_events):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
@@ -1360,17 +1427,25 @@ def semileptonic_descendants_masses(eventWise, use_jetInputs=True):
         lep_decendants = FormShower.descendant_idxs(eventWise,
                                                     leptonic_top[event_n])
         non_decendants = FormShower.descendant_idxs(eventWise,
-                                                    nonleptonic_top[event_n])
+                                                    hadronic_top[event_n])
+        # get the w from the hadronic_top
+        w_idx = next(idx for idx in eventWise.Children[hadronic_top[event_n]]
+                     if abs(eventWise.MCPID[idx]) == 24)
+        w_idx = Components.last_instance(eventWise, w_idx)
+        w_decendants = FormShower.descendant_idxs(eventWise, w_idx)
         if use_jetInputs:
             # select only particles that have already been used in sourceidx
-            valid = eventWise.JetInputs_SourceIdx
+            valid = set(eventWise.JetInputs_SourceIdx)
             lep_decendants = lep_decendants.intersection(valid)
             non_decendants = non_decendants.intersection(valid)
+            w_decendants = w_decendants.intersection(valid)
         leptonic[event_n] = cluster_mass(eventWise, lep_decendants)
-        nonleptonic[event_n] = cluster_mass(eventWise, non_decendants)
+        hadronic[event_n] = cluster_mass(eventWise, non_decendants)
+        w[event_n] = cluster_mass(eventWise, w_decendants)
     eventWise.append(**{leptonic_name: leptonic,
-                        nonleptonic_name: nonleptonic})
-    return leptonic, nonleptonic
+                        hadronic_name: hadronic,
+                        w_name: w})
+    return leptonic, hadronic, w
    
 
 def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
@@ -1448,7 +1523,7 @@ def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_sepera
     lepton = lepton[0]
     lepton_data[0] = lepton
     # simplest lepton requirment is rapidity, start there
-    if rapidity[lepton] < 2.4:
+    if abs(rapidity[lepton]) > 2.4:
         return False, lepton_data
         #return 4
     # check that the lepton is well enough spaced from the closest jet
@@ -1488,22 +1563,26 @@ def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_sepera
         # it's a muon
         lepton_pt_min = 55
     if pt[lepton] < lepton_pt_min:
-        #return False, lepton_data
-        return 6
+        return False, lepton_data
+        #return 6
     # if we got here event passes
     return True, lepton_data
     #return 7
 
 
-def semileptonic_reconstructed_masses(eventWise, jet_name):
+def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False):
     leptonic_name = jet_name + "_LeptonicMass"
-    nonleptonic_name = jet_name + "_NonLeptonicMass"
-    if leptonic_name in eventWise.columns:
-        return getattr(eventWise, leptonic_name), getattr(eventWise, nonleptonic_name)
-    leptonic_top, nonleptonic_top = identify_leptonic_top(eventWise)
+    hadronic_name = jet_name + "_HadronicMass"
+    w_name = jet_name + "_WMass"
+    if leptonic_name in eventWise.columns and not recalculate:
+        return getattr(eventWise, leptonic_name),\
+               getattr(eventWise, hadronic_name),\
+               getattr(eventWise, w_name)
+    leptonic_top, hadronic_top = identify_leptonic_top(eventWise)
     n_events = len(leptonic_top)
     leptonic = np.zeros(n_events, dtype=float)
-    nonleptonic = np.zeros(n_events, dtype=float)
+    hadronic = np.zeros(n_events, dtype=float)
+    w = np.zeros(n_events, dtype=float)
     for event_n in range(n_events):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
@@ -1512,6 +1591,17 @@ def semileptonic_reconstructed_masses(eventWise, jet_name):
                 semileptonictop_jet_cuts(eventWise, leptonic_top[event_n], jet_name)
         if not passes:
             continue
+        # start with the hadronic w mass
+        nontop_tags = {tag for tag, tag_creator in
+                       zip(eventWise.TagIndex, eventWise.TagCreators)
+                       if tag_creator != leptonic_top[event_n]
+                       and tag_creator != hadronic_top[event_n]}
+        nontop_jets = np.fromiter((i for i, tags in
+                                   enumerate(getattr(eventWise, jet_name + "_Tags"))
+                                   if nontop_tags.intersection(tags)),
+                                  dtype=int)
+        nontop_mass = combined_jet_mass(eventWise, jet_name, nontop_jets)
+        w[event_n] = nontop_mass
         # the nonleptoic top is easy,
         # it is just the combination of the three jets
         nonlep_tags = {tag for tag, tag_creator in
@@ -1522,7 +1612,7 @@ def semileptonic_reconstructed_masses(eventWise, jet_name):
                                    if nonlep_tags.intersection(tags)),
                                   dtype=int)
         nonlep_mass = combined_jet_mass(eventWise, jet_name, nonlep_jets)
-        nonleptonic[event_n] = nonlep_mass
+        hadronic[event_n] = nonlep_mass
         # the leptonic mass is more fussy
         # start by getting the missing Px Py
         missing_px = -np.sum(eventWise.JetInputs_Px)
@@ -1542,8 +1632,11 @@ def semileptonic_reconstructed_masses(eventWise, jet_name):
                   - w_mass2*lepton_dot_missing_pt
                   + mag_lepton_pt2*mag_missing_pt2
                   - lepton_dot_missing_pt**2)
-        # force the quadratic to give real answers
-        quad_det_root = np.sqrt(min(quad_b**2 - 4*quad_a*quad_c, 0))
+        # if the quadratic is complex give up, or both negative
+        quad_det = quad_b**2 - 4*quad_a*quad_c
+        if quad_det < quad_b:
+            continue
+        quad_det_root = np.sqrt(quad_det)
         # now we have two roots
         pz_roots = np.array([(-quad_b + quad_det_root)/(2*quad_a),
                              (-quad_b - quad_det_root)/(2*quad_a)])
@@ -1582,8 +1675,9 @@ def semileptonic_reconstructed_masses(eventWise, jet_name):
             leptonic[event_n] = np.sqrt(top_masses2[top_masses2>0])
         # else just continue to the next event
     eventWise.append(**{leptonic_name: leptonic,
-                        nonleptonic_name: nonleptonic})
-    return leptonic, nonleptonic
+                        hadronic_name: hadronic,
+                        w_name: w})
+    return leptonic, hadronic, w
 
 
 if __name__ == '__main__':

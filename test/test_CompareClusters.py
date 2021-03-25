@@ -10,6 +10,28 @@ from jet_tools import Components, CompareClusters, Constants, JetQuality, TrueTa
 import unittest.mock
 
 
+def test_is_non_str_iterable():
+    assert CompareClusters.is_non_str_iterable([])
+    assert CompareClusters.is_non_str_iterable([2])
+    assert CompareClusters.is_non_str_iterable(np.ones(3))
+    assert CompareClusters.is_non_str_iterable({4, 5})
+    assert not CompareClusters.is_non_str_iterable("{4, 5}")
+    assert not CompareClusters.is_non_str_iterable(4)
+
+
+def test_soft_equality():
+    assert CompareClusters.soft_equality(1, 1.)
+    assert CompareClusters.soft_equality("dog", "dog")
+    assert not CompareClusters.soft_equality("apples", "oranges")
+    assert not CompareClusters.soft_equality(1., 2.)
+    assert np.all(CompareClusters.soft_equality([1, 2], [1, 2]))
+    assert np.all(CompareClusters.soft_equality(np.array([1., 2.]), [1, 2]))
+    tst.assert_allclose(CompareClusters.soft_equality([1, 2], 1),
+                        [True, False])
+    tst.assert_allclose(CompareClusters.soft_equality(1, [1, 2]),
+                        [True, False])
+
+
 def test_get_best():
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
@@ -34,6 +56,34 @@ def test_get_best():
         # best ratio
         found = CompareClusters.get_best(ew, "Dog")
         assert found == "DogJet2"
+
+
+def test_get_particle_jet_labels():
+    # will need JetInputs_Px jetName_InputIdx
+    jet_name = "GoodDog"
+    params = {}
+    # an empty event will have no labels
+    params["JetInputs_Px"] = [[]]
+    params[jet_name + "_InputIdx"] = [[]]
+    expected = [[]]
+    # an event with one object and one jet
+    params["JetInputs_Px"] += [[0.]]
+    params[jet_name + "_InputIdx"] += [[[0]]]
+    expected += [[0]]
+    # an event with two jets
+    params["JetInputs_Px"] += [[0., 0.5, 0.1]]
+    params[jet_name + "_InputIdx"] += [[[2], [0, 1]]]
+    expected += [[1, 1, 0]]
+    params = {key: awkward.fromiter(value) for key, value in params.items()}
+    with TempTestDir("tst") as dir_name:
+        # this will raise a value error if given an empty eventWise
+        save_name = "test.awkd"
+        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        ew.append(**params)
+        labels = CompareClusters.get_particle_jet_labels(ew, jet_name)
+        assert len(labels) == len(expected)
+        for l, e in zip(labels, expected):
+            tst.assert_allclose(l, e)
 
 
 def test_add_bg_mass():

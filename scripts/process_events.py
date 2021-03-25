@@ -1,11 +1,11 @@
 #hepmc_dir = "/scratch/hadh1g17/MG5_aMC_v2_6_7/ttsemileptonic/Events/run_02/tag_1_pythia8_events.hepmc"
-#hepmc_dir = "../megaIgnore/ttsemileptonic_mini.hepmc"
-hepmc_dir = "/home/henry/Programs/MG5_aMC_v2_9_2/ttsemileptonic/Events/run_02/tag_1_pythia8_events.hepmc"
+#hepmc_dir = "../megaIgnore/ttsemileptonic_pt4.hepmc"
+hepmc_dir = "/home/henry/Programs/MG5_aMC_v2_9_2/ttsemileptonic3/Events/run_03/tag_1_pythia8_events.hepmc"
 from jet_tools import ReadHepmc, Components, FormJets, TrueTag, MassPeaks
 import numpy as np
 
-hepmc = ReadHepmc.Hepmc(hepmc_dir, 0, 10000)
-hepmc.save_name = "ttsemileptonic_pt4.awkd"
+hepmc = ReadHepmc.Hepmc(hepmc_dir, 0, np.inf)
+hepmc.save_name = "ttsemileptonic_pt7.awkd"
 #hepmc.dir_name = "/home/hadh1g17/jets/megaIgnore"
 hepmc.dir_name = "../megaIgnore"
 hepmc.write()

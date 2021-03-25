@@ -2286,7 +2286,7 @@ class Spectral(PseudoJet):
             self._merge_pseudojets(row, column, self._distances2[row, column])
         return removed
 
-    def plt_assign_parents(self):
+    def plt_assign_parents(self, simple=False):
         """ Join pseudojets until all avalible psseudojets are taken.
         Also plot the process
         """
@@ -2295,91 +2295,121 @@ class Spectral(PseudoJet):
         plt.rc('text', usetex=True)
         plt.rc('font', family='serif')
 
-        num_eigdims = min(6, self._NumEigenvectors)
-        fig, ax_arr = plt.subplots(2, int(np.ceil(num_eigdims/2)))
+        if simple:
+            num_eigdims = 4
+            single_width = 2
+            single_height = 2
+            spacing = 0.7
+            fig_width = single_width*0.5*num_eigdims + spacing*(0.5*num_eigdims + 1)
+            fig_height = single_height*2 + spacing*3
+            single_width /= fig_width
+            single_height /= fig_height
+            horizonal_space = spacing/fig_width
+            vertical_space = spacing/fig_height
+            fig = plt.figure(figsize=(fig_width, fig_height))
+            real_ax = fig.add_axes([(3*horizonal_space+single_width)/2,
+                                    2*vertical_space+single_height,
+                                    single_width, single_height])
+            eig_1 = fig.add_axes([horizonal_space, vertical_space,
+                                  single_width, single_height])
+            eig_2 = fig.add_axes([horizonal_space*2+single_width,
+                                  vertical_space,
+                                  single_width, single_height])
+            eig_ax = [(eig_1, 0, 1), (eig_2, 2, 3)]
+        else:
+            num_eigdims = min(6, self._NumEigenvectors)
+            fig, ax_arr = plt.subplots(2, int(np.ceil(num_eigdims/2)))
+            # reshape the figure
+            fig.set_size_inches(18, 8)
+            fig.tight_layout()
+            real_ax = ax_arr[0, 0]
+            truth_ax = ax_arr[0, 1]
+            distances_ax = ax_arr[0, 2]
+            eig_ax = [(ax, 2*i, (2*i+1) % num_eigdims)
+                      for i, ax in enumerate(ax_arr[1])]
         plt.ion()
         plt.show()
-        real_ax = ax_arr[0, 0]
-        truth_ax = ax_arr[0, 1]
-        distances_ax = ax_arr[0, 2]
 
-        eig_ax = [(ax, 2*i, (2*i+1)%num_eigdims) for i, ax in enumerate(ax_arr[1])]
-
-        # plot the truth
+        # find the truth
         solution = self.eventWise.Solution
         source = self.eventWise.JetInputs_SourceIdx
         truth = np.fromiter((next(j for j, jet in enumerate(solution) if i in jet)
                              for i in source), dtype=int)
 
         truth_order = np.argsort(truth)
-        size_multipler = 8/np.mean(self.Size)
-        truth_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler,
-                         c=truth, cmap='gist_rainbow')
-        truth_ax.set_ylabel(r"$\phi$ - barrel angle")
-        if self.from_PseudoRapidity:
-            truth_ax.set_xlabel(r"$\eta$ - pseudo rapidity")
-        else:
-            truth_ax.set_xlabel(r"Rapidity")
-        truth_ax.set_title("Ideal allocation")
-        truth_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
+        size_multipler = 15/np.mean(self.Size)
+        if not simple:
+            # plot the truth
+            truth_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler,
+                             c=truth, cmap='gist_rainbow')
+            truth_ax.set_ylabel(r"$\phi$ - barrel angle")
+            if self.from_PseudoRapidity:
+                truth_ax.set_xlabel(r"$\eta$ - pseudo rapidity")
+            else:
+                truth_ax.set_xlabel(r"Rapidity")
+            truth_ax.set_title("Ideal allocation")
+            truth_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
 
-        # plot the distances spectrum
-        crossings = truth.reshape((1, -1)) != truth.reshape((-1, 1))
-        triangle = np.tril_indices_from(crossings, -1)
-        crossings = crossings[triangle]
-        all_distance = self._distances2[triangle]
-        distances_ax.hist([all_distance[crossings], all_distance[~crossings]],
-                          histtype='step',
-                          label=[ "Crossing jets", "Inside jets"], density=True)
-        distances_ax.set_xlabel("Distance in embedding space")
-        distances_ax.set_title("Distances at start, not updated")
-        distances_ax.legend()
+        if not simple:
+            # plot the distances spectrum
+            crossings = truth.reshape((1, -1)) != truth.reshape((-1, 1))
+            triangle = np.tril_indices_from(crossings, -1)
+            crossings = crossings[triangle]
+            all_distance = self._distances2[triangle]
+            mean_distance = np.nanmean(np.sqrt(all_distance))
+            print(f"mean distance = {mean_distance:.2f}")
+            distances_ax.hist([all_distance[crossings],
+                               all_distance[~crossings]],
+                              histtype='step',
+                              label=["Crossing jets", "Inside jets"], density=True)
+            distances_ax.set_xlabel("Distance in embedding space")
+            distances_ax.set_title("Distances at start, not updated")
+            distances_ax.legend()
 
-        
         # set up some colours
         #cmap = matplotlib.cm.get_cmap('gist_rainbow')
-        cmap = matplotlib.cm.get_cmap('tab10')
-        jet_colours = {i: cmap(x) for i, x in
-                       zip(self.InputIdx[truth_order], np.linspace(0, 1, self.currently_avalible))}
-
+        cmap = matplotlib.cm.get_cmap('Paired')
+        if simple:
+            jet_colours = {i: cmap(x) for i, x in
+                           enumerate(truth/np.max(truth))}
+        else:
+            jet_colours = {i: cmap(x) for i, x in
+                           zip(self.InputIdx[truth_order],
+                               np.linspace(0, 1, self.currently_avalible))}
 
         # draw the real axis
-        colours_now = [jet_colours[i] for i  in self.InputIdx]
-        colours_now = [cmap(c) for c in truth/max(truth)]
+        if False:
+            colours_now = [cmap(c) for c in truth/max(truth)]
+        else:
+            colours_now = [jet_colours[i] for i in self.InputIdx]
         real_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
-        real_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler, c=colours_now)
+        real_ax.scatter(self.Rapidity, self.Phi,
+                        self.Size*size_multipler, c=colours_now)
         real_ax.set_ylabel(r"$\phi$ - barrel angle")
         if self.from_PseudoRapidity:
             real_ax.set_xlabel(r"$\eta$ - pseudo rapidity")
         else:
             real_ax.set_xlabel(r"Rapidity")
         real_ax.set_title("Real space")
-        # reshape the figure
-        fig.set_size_inches(18, 8)
-        fig.tight_layout()
         real_ax.set_facecolor('lightgray')
         # draw each eigen axis:
-        # check the mean distance
-        mean_distance = np.nanmean(np.sqrt(all_distance))
-        ax_limits = []
         for ax, dim1, dim2 in eig_ax:
             avali = self.currently_avalible  # excludes beam particle
-            ax.scatter(self._eigenspace[:avali, dim1], self._eigenspace[:avali, dim2],
+            ax.scatter(self._eigenspace[:avali, dim1],
+                       self._eigenspace[:avali, dim2],
                        self.Size*size_multipler,
                        c=colours_now)
-            ax.set_xlabel(f"dim {dim1}")
-            ax.set_ylabel(f"dim {dim2}")
-            ax.axis('equal')
-            limits = [*ax.get_xlim(), *ax.get_ylim()]
-            limits[0] = min(limits[0], -1)
-            limits[2] = min(limits[2], -1)
-            limits[1] = max(limits[1], 1)
-            limits[3] = max(limits[3], 1)
-            ax_limits.append(limits)
-        ax.set_title(f"Num eigenvectors = {self.NumEigenvectors}")
-        eig_ax[0][0].set_title(f"mean distance = {mean_distance:.2f}")
-        print(f"mean distance = {mean_distance:.2f}")
-        plt.pause(0.05)#
+            ax.set_xlabel(f"dimension {dim1 + 1}")
+            ax.set_ylabel(f"dimension {dim2 + 1}")
+            ax.xaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
+            ax.yaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
+            scaling_params = dict(equal=False, symmetric=True)
+            PlottingTools.fix_axis_scaling(ax, min_x_lim=(-1, 1),
+                                           min_y_lim=(-1, 1), **scaling_params)
+        if not simple:
+            ax.set_title(f"Num eigenvectors = {self.NumEigenvectors}")
+            eig_ax[0][0].set_title(f"mean distance = {mean_distance:.2f}")
+        plt.pause(0.05)
         input("Press enter to start pseudojeting")
         step = 0
         previously_avalible = self.currently_avalible
@@ -2405,15 +2435,17 @@ class Spectral(PseudoJet):
                         # maek the parent match
                         jet_colours[i] = jet_colours[c1] = colour
                         # fix the colour of the other sibiling
-                        for i in self.get_decendants(lastOnly=False, jetInputIdx=c2):
+                        for i in self.get_decendants(lastOnly=False,
+                                                     jetInputIdx=c2):
                             jet_colours[i] = colour
                 for i, p in zip(self.InputIdx, self.Parent):
                     jet_colours[p] = jet_colours[i]
-                colours_now = [jet_colours[i] for i  in self.InputIdx]
+                colours_now = [jet_colours[i] for i in self.InputIdx]
                 # draw over the real axis
                 real_ax.clear()
                 real_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
-                real_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler,
+                real_ax.scatter(self.Rapidity, self.Phi,
+                                self.Size*size_multipler,
                                 c=colours_now[:n_entries])
                 real_ax.set_ylabel(r"$\phi$ - barrel angle")
                 if self.from_PseudoRapidity:
@@ -2424,38 +2456,41 @@ class Spectral(PseudoJet):
                 # check the mean distance
                 if len(self._distances2) > 1:
                     mean_distance = np.nanmean(np.sqrt(
-                        self._distances2[np.tril_indices_from(self._distances2, -1)]))
+                        self._distances2[
+                            np.tril_indices_from(self._distances2, -1)]))
                 # delete items in the eigenspace axis
                 identities = self.InputIdx[:self.currently_avalible]
                 embedding_space = np.array(self._eigenspace)
                 if previous_embedding_space is not None:
                     try:
-                        par = parity(previous_identities, previous_embedding_space,
+                        par = parity(previous_identities,
+                                     previous_embedding_space,
                                      identities, embedding_space)
                         embedding_space *= par
                     except IndexError:
                         pass
-                for (ax, dim1, dim2), limits in zip(eig_ax, ax_limits):
+                    except Exception as e:
+                        print("Exception when calculating parity;")
+                        print(e)
+                for ax, dim1, dim2 in eig_ax:
                     ax.clear()
                     try:
-                        ax.scatter(embedding_space[:avali, dim1], embedding_space[:avali, dim2],
-                            self.Size[:avali]*size_multipler,
+                        ax.scatter(embedding_space[:avali, dim1],
+                                   embedding_space[:avali, dim2],
+                                   self.Size[:avali]*size_multipler,
                                    c=colours_now[:avali])
                     except IndexError:
                         pass
-                    ax.set_xlabel(f"dim {dim1}")
-                    ax.set_ylabel(f"dim {dim2}")
-                    #limits[0] = min(limits[0], ax.get_xlim()[0])
-                    #limits[1] = max(limits[1], ax.get_xlim()[1])
-                    #limits[2] = min(limits[2], ax.get_ylim()[0])
-                    #limits[3] = max(limits[3], ax.get_ylim()[1])
-                    #ax.axis(limits)
+                    ax.set_xlabel(f"dimension {dim1 + 1}")
+                    ax.set_ylabel(f"dimension {dim2 + 1}")
+                    ax.xaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
+                    ax.yaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
                 previous_embedding_space = embedding_space
                 previous_identities = identities
-                eig_ax[-1][0].set_title(f"Num eigenvectors = {self.NumEigenvectors}")
-                eig_ax[0][0].set_title(f"mean distance = {mean_distance:.2f}")
-                print(f"mean distance = {mean_distance:.2f}")
-                existing_scatters = []
+                if not simple:
+                    eig_ax[-1][0].set_title(f"Num eigenvectors = {self.NumEigenvectors}")
+                    eig_ax[0][0].set_title(f"mean distance = {mean_distance:.2f}")
+                    print(f"mean distance = {mean_distance:.2f}")
                 plt.pause(0.01)
         input("Press enter to continue")
 
@@ -2477,18 +2512,18 @@ class Indicator(Spectral):
     """ An extention of Spectral jets to cluster the jets in a divisive, simpler manner """
     # list the params with default values
     default_params = {'NumEigenvectors': np.inf,
-                       'EigenvalueLimit': np.inf, 
-                  'ExpofPTFormat': 'min',
-                  'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
-                  'AffinityType': 'exponent',
-                  'AffinityExp': 1.,
-                  'CutoffKNN': None,
-                  'CutoffDistance': None,
-                  'Laplacien': 'unnormalised',
-                  'CombineSize': 'recalculate',
-                  'Sigma': 1.,
-                  'PhyDistance': 'angular',
-                  'BaseJump': 0.2, 'JumpEigenFactor': 10}
+                      'EigenvalueLimit': np.inf, 
+                      'ExpofPTFormat': 'min',
+                      'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
+                      'AffinityType': 'exponent',
+                      'AffinityExp': 1.,
+                      'CutoffKNN': None,
+                      'CutoffDistance': None,
+                      'Laplacien': 'unnormalised',
+                      'CombineSize': 'recalculate',
+                      'Sigma': 1.,
+                      'PhyDistance': 'angular',
+                      'BaseJump': 0.2, 'JumpEigenFactor': 10}
     permited_values = {'NumEigenvectors': [Constants.numeric_classes['nn'], np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
@@ -4497,6 +4532,6 @@ if __name__ == '__main__':
         checkpoint_content = {}
         eventWise.selected_index = event_num
         jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
-        jets.plt_assign_parents()
+        jets.plt_assign_parents(simple=True)
         #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf, checkpoint_hyper=checkpoint_hyper, checkpoint_content=checkpoint_content)
         #eventWise.append(**checkpoint_content)

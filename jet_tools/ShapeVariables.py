@@ -303,7 +303,7 @@ def shape(energies, pxs, pys, pzs):
     
     """
     if len(energies) > 1 and len(energies) < 5:
-        return stefano.shape(energies, pxs, pys, pzs, my_dir="./src/stefano_shapes/")
+        return stefano.shape(energies, pxs, pys, pzs, my_dir="./jet_tools/stefano_shapes/")
     return None
 
 
