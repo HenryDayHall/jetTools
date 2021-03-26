@@ -873,8 +873,13 @@ class PseudoJet:
                 int_values.append(np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
             ints = np.hstack(int_values)
             float_values = []
+            unfound = np.full((len(getattr(eventWise, float_columns[0])[i]), 1), np.nan)
             for name in float_columns:
-                float_values.append(np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
+                try:
+                    float_values.append(np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
+                except AttributeError:
+                    print(f"{eventWise.save_name} lacks {name}")
+                    float_values.append(unfound)
             floats = np.hstack(float_values)
             # it is needed to copy the eventWise to prevent it from being altered
             new_jet = cls(eventWise=eventWise,
@@ -1960,7 +1965,7 @@ class Spectral(PseudoJet):
                 return affinity
         else:
             raise ValueError(f"affinity type {self.AffinityType} unknown")
-        # this is make into a class fuction becuase it will b needed elsewhere
+        # this is make into a class fuction becuase it will be needed elsewhere
         self.calculate_affinity = calculate_affinity
 
     def _define_eigenspace_distance(self):
@@ -2281,7 +2286,7 @@ class Spectral(PseudoJet):
             self._merge_pseudojets(row, column, self._distances2[row, column])
         return removed
 
-    def plt_assign_parents(self):
+    def plt_assign_parents(self, simple=False):
         """ Join pseudojets until all avalible psseudojets are taken.
         Also plot the process
         """
@@ -2290,89 +2295,121 @@ class Spectral(PseudoJet):
         plt.rc('text', usetex=True)
         plt.rc('font', family='serif')
 
-        num_eigdims = min(6, self._NumEigenvectors)
-        fig, ax_arr = plt.subplots(2, int(np.ceil(num_eigdims/2)))
+        if simple:
+            num_eigdims = 4
+            single_width = 2
+            single_height = 2
+            spacing = 0.7
+            fig_width = single_width*0.5*num_eigdims + spacing*(0.5*num_eigdims + 1)
+            fig_height = single_height*2 + spacing*3
+            single_width /= fig_width
+            single_height /= fig_height
+            horizonal_space = spacing/fig_width
+            vertical_space = spacing/fig_height
+            fig = plt.figure(figsize=(fig_width, fig_height))
+            real_ax = fig.add_axes([(3*horizonal_space+single_width)/2,
+                                    2*vertical_space+single_height,
+                                    single_width, single_height])
+            eig_1 = fig.add_axes([horizonal_space, vertical_space,
+                                  single_width, single_height])
+            eig_2 = fig.add_axes([horizonal_space*2+single_width,
+                                  vertical_space,
+                                  single_width, single_height])
+            eig_ax = [(eig_1, 0, 1), (eig_2, 2, 3)]
+        else:
+            num_eigdims = min(6, self._NumEigenvectors)
+            fig, ax_arr = plt.subplots(2, int(np.ceil(num_eigdims/2)))
+            # reshape the figure
+            fig.set_size_inches(18, 8)
+            fig.tight_layout()
+            real_ax = ax_arr[0, 0]
+            truth_ax = ax_arr[0, 1]
+            distances_ax = ax_arr[0, 2]
+            eig_ax = [(ax, 2*i, (2*i+1) % num_eigdims)
+                      for i, ax in enumerate(ax_arr[1])]
         plt.ion()
         plt.show()
-        real_ax = ax_arr[0, 0]
-        truth_ax = ax_arr[0, 1]
-        distances_ax = ax_arr[0, 2]
 
-        eig_ax = [(ax, 2*i, (2*i+1)%num_eigdims) for i, ax in enumerate(ax_arr[1])]
-
-        # plot the truth
+        # find the truth
         solution = self.eventWise.Solution
         source = self.eventWise.JetInputs_SourceIdx
         truth = np.fromiter((next(j for j, jet in enumerate(solution) if i in jet)
                              for i in source), dtype=int)
 
         truth_order = np.argsort(truth)
-        size_multipler = 8/np.mean(self.Size)
-        truth_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler,
-                         c=truth, cmap='gist_rainbow')
-        truth_ax.set_ylabel(r"$\phi$ - barrel angle")
-        if self.from_PseudoRapidity:
-            truth_ax.set_xlabel(r"$\eta$ - pseudo rapidity")
-        else:
-            truth_ax.set_xlabel(r"Rapidity")
-        truth_ax.set_title("Ideal allocation")
-        truth_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
+        size_multipler = 15/np.mean(self.Size)
+        if not simple:
+            # plot the truth
+            truth_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler,
+                             c=truth, cmap='gist_rainbow')
+            truth_ax.set_ylabel(r"$\phi$ - barrel angle")
+            if self.from_PseudoRapidity:
+                truth_ax.set_xlabel(r"$\eta$ - pseudo rapidity")
+            else:
+                truth_ax.set_xlabel(r"Rapidity")
+            truth_ax.set_title("Ideal allocation")
+            truth_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
 
-        # plot the distances spectrum
-        crossings = truth.reshape((1, -1)) != truth.reshape((-1, 1))
-        triangle = np.tril_indices_from(crossings, -1)
-        crossings = crossings[triangle]
-        all_distance = self._distances2[triangle]
-        distances_ax.hist([all_distance[crossings], all_distance[~crossings]],
-                          histtype='step',
-                          label=[ "Crossing jets", "Inside jets"], density=True)
-        distances_ax.set_xlabel("Distance in embedding space")
-        distances_ax.set_title("Distances at start, not updated")
-        distances_ax.legend()
+        if not simple:
+            # plot the distances spectrum
+            crossings = truth.reshape((1, -1)) != truth.reshape((-1, 1))
+            triangle = np.tril_indices_from(crossings, -1)
+            crossings = crossings[triangle]
+            all_distance = self._distances2[triangle]
+            mean_distance = np.nanmean(np.sqrt(all_distance))
+            print(f"mean distance = {mean_distance:.2f}")
+            distances_ax.hist([all_distance[crossings],
+                               all_distance[~crossings]],
+                              histtype='step',
+                              label=["Crossing jets", "Inside jets"], density=True)
+            distances_ax.set_xlabel("Distance in embedding space")
+            distances_ax.set_title("Distances at start, not updated")
+            distances_ax.legend()
 
-        
         # set up some colours
-        cmap = matplotlib.cm.get_cmap('gist_rainbow')
-        jet_colours = {i: cmap(x) for i, x in
-                       zip(self.InputIdx[truth_order], np.linspace(0, 1, self.currently_avalible))}
-
+        #cmap = matplotlib.cm.get_cmap('gist_rainbow')
+        cmap = matplotlib.cm.get_cmap('Paired')
+        if simple:
+            jet_colours = {i: cmap(x) for i, x in
+                           enumerate(truth/np.max(truth))}
+        else:
+            jet_colours = {i: cmap(x) for i, x in
+                           zip(self.InputIdx[truth_order],
+                               np.linspace(0, 1, self.currently_avalible))}
 
         # draw the real axis
-        colours_now = [jet_colours[i] for i  in self.InputIdx]
+        if False:
+            colours_now = [cmap(c) for c in truth/max(truth)]
+        else:
+            colours_now = [jet_colours[i] for i in self.InputIdx]
         real_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
-        real_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler, c=colours_now)
+        real_ax.scatter(self.Rapidity, self.Phi,
+                        self.Size*size_multipler, c=colours_now)
         real_ax.set_ylabel(r"$\phi$ - barrel angle")
         if self.from_PseudoRapidity:
             real_ax.set_xlabel(r"$\eta$ - pseudo rapidity")
         else:
             real_ax.set_xlabel(r"Rapidity")
         real_ax.set_title("Real space")
-        # reshape the figure
-        fig.set_size_inches(18, 8)
-        fig.tight_layout()
-        real_ax.set_facecolor('gray')
+        real_ax.set_facecolor('lightgray')
         # draw each eigen axis:
-        # check the mean distance
-        mean_distance = np.nanmean(np.sqrt(all_distance))
-        ax_limits = []
         for ax, dim1, dim2 in eig_ax:
             avali = self.currently_avalible  # excludes beam particle
-            ax.scatter(self._eigenspace[:avali, dim1], self._eigenspace[:avali, dim2],
+            ax.scatter(self._eigenspace[:avali, dim1],
+                       self._eigenspace[:avali, dim2],
                        self.Size*size_multipler,
                        c=colours_now)
-            ax.set_xlabel(f"dim {dim1}")
-            ax.set_ylabel(f"dim {dim2}")
-            ax.axis('equal')
-            limits = [*ax.get_xlim(), *ax.get_ylim()]
-            limits[0] = min(limits[0], -1)
-            limits[2] = min(limits[2], -1)
-            limits[1] = max(limits[1], 1)
-            limits[3] = max(limits[3], 1)
-            ax_limits.append(limits)
-        ax.set_title(f"Num eigenvectors = {self.NumEigenvectors}")
-        eig_ax[0][0].set_title(f"mean distance = {mean_distance:.2f}")
-        print(f"mean distance = {mean_distance:.2f}")
-        plt.pause(0.05)#
+            ax.set_xlabel(f"dimension {dim1 + 1}")
+            ax.set_ylabel(f"dimension {dim2 + 1}")
+            ax.xaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
+            ax.yaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
+            scaling_params = dict(equal=False, symmetric=True)
+            PlottingTools.fix_axis_scaling(ax, min_x_lim=(-1, 1),
+                                           min_y_lim=(-1, 1), **scaling_params)
+        if not simple:
+            ax.set_title(f"Num eigenvectors = {self.NumEigenvectors}")
+            eig_ax[0][0].set_title(f"mean distance = {mean_distance:.2f}")
+        plt.pause(0.05)
         input("Press enter to start pseudojeting")
         step = 0
         previously_avalible = self.currently_avalible
@@ -2398,15 +2435,17 @@ class Spectral(PseudoJet):
                         # maek the parent match
                         jet_colours[i] = jet_colours[c1] = colour
                         # fix the colour of the other sibiling
-                        for i in self.get_decendants(lastOnly=False, jetInputIdx=c2):
+                        for i in self.get_decendants(lastOnly=False,
+                                                     jetInputIdx=c2):
                             jet_colours[i] = colour
                 for i, p in zip(self.InputIdx, self.Parent):
                     jet_colours[p] = jet_colours[i]
-                colours_now = [jet_colours[i] for i  in self.InputIdx]
+                colours_now = [jet_colours[i] for i in self.InputIdx]
                 # draw over the real axis
                 real_ax.clear()
                 real_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
-                real_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler,
+                real_ax.scatter(self.Rapidity, self.Phi,
+                                self.Size*size_multipler,
                                 c=colours_now[:n_entries])
                 real_ax.set_ylabel(r"$\phi$ - barrel angle")
                 if self.from_PseudoRapidity:
@@ -2417,38 +2456,41 @@ class Spectral(PseudoJet):
                 # check the mean distance
                 if len(self._distances2) > 1:
                     mean_distance = np.nanmean(np.sqrt(
-                        self._distances2[np.tril_indices_from(self._distances2, -1)]))
+                        self._distances2[
+                            np.tril_indices_from(self._distances2, -1)]))
                 # delete items in the eigenspace axis
                 identities = self.InputIdx[:self.currently_avalible]
                 embedding_space = np.array(self._eigenspace)
                 if previous_embedding_space is not None:
                     try:
-                        par = parity(previous_identities, previous_embedding_space,
+                        par = parity(previous_identities,
+                                     previous_embedding_space,
                                      identities, embedding_space)
                         embedding_space *= par
                     except IndexError:
                         pass
-                for (ax, dim1, dim2), limits in zip(eig_ax, ax_limits):
+                    except Exception as e:
+                        print("Exception when calculating parity;")
+                        print(e)
+                for ax, dim1, dim2 in eig_ax:
                     ax.clear()
                     try:
-                        ax.scatter(embedding_space[:avali, dim1], embedding_space[:avali, dim2],
-                            self.Size[:avali]*size_multipler,
+                        ax.scatter(embedding_space[:avali, dim1],
+                                   embedding_space[:avali, dim2],
+                                   self.Size[:avali]*size_multipler,
                                    c=colours_now[:avali])
                     except IndexError:
                         pass
-                    ax.set_xlabel(f"dim {dim1}")
-                    ax.set_ylabel(f"dim {dim2}")
-                    #limits[0] = min(limits[0], ax.get_xlim()[0])
-                    #limits[1] = max(limits[1], ax.get_xlim()[1])
-                    #limits[2] = min(limits[2], ax.get_ylim()[0])
-                    #limits[3] = max(limits[3], ax.get_ylim()[1])
-                    #ax.axis(limits)
+                    ax.set_xlabel(f"dimension {dim1 + 1}")
+                    ax.set_ylabel(f"dimension {dim2 + 1}")
+                    ax.xaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
+                    ax.yaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
                 previous_embedding_space = embedding_space
                 previous_identities = identities
-                eig_ax[-1][0].set_title(f"Num eigenvectors = {self.NumEigenvectors}")
-                eig_ax[0][0].set_title(f"mean distance = {mean_distance:.2f}")
-                print(f"mean distance = {mean_distance:.2f}")
-                existing_scatters = []
+                if not simple:
+                    eig_ax[-1][0].set_title(f"Num eigenvectors = {self.NumEigenvectors}")
+                    eig_ax[0][0].set_title(f"mean distance = {mean_distance:.2f}")
+                    print(f"mean distance = {mean_distance:.2f}")
                 plt.pause(0.01)
         input("Press enter to continue")
 
@@ -2470,18 +2512,18 @@ class Indicator(Spectral):
     """ An extention of Spectral jets to cluster the jets in a divisive, simpler manner """
     # list the params with default values
     default_params = {'NumEigenvectors': np.inf,
-                       'EigenvalueLimit': np.inf, 
-                  'ExpofPTFormat': 'min',
-                  'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
-                  'AffinityType': 'exponent',
-                  'AffinityExp': 1.,
-                  'CutoffKNN': None,
-                  'CutoffDistance': None,
-                  'Laplacien': 'unnormalised',
-                  'CombineSize': 'recalculate',
-                  'Sigma': 1.,
-                  'PhyDistance': 'angular',
-                  'BaseJump': 0.2, 'JumpEigenFactor': 10}
+                      'EigenvalueLimit': np.inf, 
+                      'ExpofPTFormat': 'min',
+                      'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
+                      'AffinityType': 'exponent',
+                      'AffinityExp': 1.,
+                      'CutoffKNN': None,
+                      'CutoffDistance': None,
+                      'Laplacien': 'unnormalised',
+                      'CombineSize': 'recalculate',
+                      'Sigma': 1.,
+                      'PhyDistance': 'angular',
+                      'BaseJump': 0.2, 'JumpEigenFactor': 10}
     permited_values = {'NumEigenvectors': [Constants.numeric_classes['nn'], np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
@@ -2690,14 +2732,14 @@ class Indicator(Spectral):
         num_eigs = eigenspace.shape[1]
         shapes = ['v', 's', '*', 'D', 'P', 'X']
         eig_shape = [shapes[i%len(shapes)] for i in range(num_eigs)]
-        # work out which points are b decendants
-        b_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
-                                                              *self.eventWise.BQuarkIdx),
+        # work out which points are tag decendants
+        tag_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
+                                                              *self.eventWise.TagIndex),
                                    dtype=int)
-        is_decendant = np.fromiter((idx in b_decendants for
+        is_decendant = np.fromiter((idx in tag_decendants for
                                     idx in self.eventWise.JetInputs_SourceIdx),
                                    dtype=bool)
-        b_mask = np.fromiter((is_decendant[idx] for
+        tag_mask = np.fromiter((is_decendant[idx] for
                               idx in self.InputIdx[:self.currently_avalible]), dtype=bool)
         pts = np.fromiter((row[self._PT_col] for
                            row in self._floats[:self.currently_avalible]), dtype=float)
@@ -2728,13 +2770,13 @@ class Indicator(Spectral):
         ordered_pts = pts[order]
         pt_colour_args = {'vmax':np.max(pts), 'vmin':np.min(pts), 'cmap': 'plasma'}
         # scatter plots show disagreement here between thsi and plot_tags
-        ordered_b_mask = b_mask[order]
+        ordered_tag_mask = tag_mask[order]
         # the -1 is for zero indexing, the -0.5 is for ebing between second to last and last
         # plot pts at top
         along_top = np.full(previously_avalible, 0.5)
         points = ax1.scatter(np.arange(previously_avalible), along_top,
                              c=ordered_pts, marker='o', **pt_colour_args)
-        ax1.scatter(np.where(ordered_b_mask)[0], along_top[ordered_b_mask],
+        ax1.scatter(np.where(ordered_tag_mask)[0], along_top[ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         ax1.imshow(self._encoding[order].T, cmap='summer', aspect='equal',
                    interpolation='none', extent=(-0.5, previously_avalible-0.5, 1, num_eigs+2),
@@ -2750,7 +2792,7 @@ class Indicator(Spectral):
             label = f"$\\lambda_{i} = {eigenvalues[i]:.3e}$"
             ax3.scatter(range(previously_avalible), eigenspace[order, i],
                         c=order_jet_colours, marker=eig_shape[i], label=label)
-        ax3.scatter(np.where(ordered_b_mask)[0], eigenspace[order, -1][ordered_b_mask],
+        ax3.scatter(np.where(ordered_tag_mask)[0], eigenspace[order, -1][ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         ax3.legend()
         min_eig, max_eig = np.min(eigenspace), np.max(eigenspace)
@@ -2949,14 +2991,14 @@ class Splitting(Indicator):
         previously_avalible = self.currently_avalible
         eigenspace = np.copy(self._eigenspace)
         eigenvalues = np.copy(self.eigenvalues[0])
-        # work out which points are b decendants
-        b_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
-                                                              *self.eventWise.BQuarkIdx),
+        # work out which points are tag decendants
+        tag_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
+                                                              *self.eventWise.TagIndex),
                                    dtype=int)
-        is_decendant = np.fromiter((idx in b_decendants for
+        is_decendant = np.fromiter((idx in tag_decendants for
                                     idx in self.eventWise.JetInputs_SourceIdx),
                                    dtype=bool)
-        b_mask = np.fromiter((is_decendant[idx] for
+        tag_mask = np.fromiter((is_decendant[idx] for
                               idx in self.InputIdx[:self.currently_avalible]), dtype=bool)
         pts = np.fromiter((row[self._PT_col] for
                            row in self._floats[:self.currently_avalible]), dtype=float)
@@ -2985,7 +3027,7 @@ class Splitting(Indicator):
         ordered_pts = pts[self._order]
         colour_args = {'vmax':np.max(pts), 'vmin':np.min(pts), 'cmap': 'plasma'}
         # scatter plots show disagreement here between thsi and plot_tags
-        ordered_b_mask = b_mask[self._order]
+        ordered_tag_mask = tag_mask[self._order]
         # the -1 is for zero indexing, the -0.5 is for ebing between second to last and last
         split_colour = np.array([1., 0., 0., 0.5])
         flip_colour = np.array([0., 0., 1., 0.5])
@@ -3006,7 +3048,7 @@ class Splitting(Indicator):
                 filled_outcomes[i] = out
         ax1.scatter(np.arange(previously_avalible), filled_outcomes,
                     c=ordered_pts, **colour_args)
-        ax1.scatter(np.where(ordered_b_mask)[0], filled_outcomes[ordered_b_mask],
+        ax1.scatter(np.where(ordered_tag_mask)[0], filled_outcomes[ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         # plot the max cut score
         ax1.hlines(self.MaxCutScore, 0, previously_avalible)
@@ -3036,7 +3078,7 @@ class Splitting(Indicator):
         # plot the focal ones in colour
         points = ax3.scatter(range(previously_avalible), eigenspace[self._order, -1],
                              c=ordered_pts, **colour_args, label=self._NumEigenvectors)
-        ax3.scatter(np.where(ordered_b_mask)[0], eigenspace[self._order, -1][ordered_b_mask],
+        ax3.scatter(np.where(ordered_tag_mask)[0], eigenspace[self._order, -1][ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         ax3.legend()
         min_eig, max_eig = np.min(eigenspace), np.max(eigenspace)
@@ -4150,7 +4192,7 @@ def plot_spider(ax, colour, body, body_size, leg_ends, leg_size):
     #ax.scatter([body[0]], [body[1]], c='black', marker='o', s=body_size+1)
     #ax.scatter([body[0]], [body[1]], c=[colour], marker='o', s=body_size)
 
-def plot_tags(eventWise, b_decendants=True, ax=None, detectables=True):
+def plot_tags(eventWise, tag_decendants=True, ax=None, detectables=True):
     """
     Plot the location of taggin particles and their decendants
 
@@ -4158,7 +4200,7 @@ def plot_tags(eventWise, b_decendants=True, ax=None, detectables=True):
     ----------
     eventWise : EventWise
         data file with informaton about tags
-    b_decendants : bool
+    tag_decendants : bool
         show location of decendants
          (Default value = True)
     ax : pyplot axis
@@ -4181,18 +4223,18 @@ def plot_tags(eventWise, b_decendants=True, ax=None, detectables=True):
             plot_spider(ax, TRUTH_COLOUR,
                         [rapidity, phi], energy,
                         leg_ends, eventWise.Energy[leaves])
-    if b_decendants:
-        b_decendants = np.fromiter(FormShower.descendant_idxs(eventWise, *eventWise.BQuarkIdx),
+    if tag_decendants:
+        tag_decendants = np.fromiter(FormShower.descendant_idxs(eventWise, *eventWise.TagIndex),
                                    dtype=int)
-        included = np.fromiter((idx in eventWise.JetInputs_SourceIdx for idx in b_decendants),
+        included = np.fromiter((idx in eventWise.JetInputs_SourceIdx for idx in tag_decendants),
                                dtype=bool)
-        ax.scatter(eventWise.Rapidity[b_decendants[included].tolist()],
-                   eventWise.Phi[b_decendants[included].tolist()],
+        ax.scatter(eventWise.Rapidity[tag_decendants[included].tolist()],
+                   eventWise.Phi[tag_decendants[included].tolist()],
                    c=[(0., 0., 0., 0.),], edgecolors=TRUTH_COLOUR,
                    linewidths=TRUTH_LINEWIDTH, s=TRUTH_SIZE, marker='o')
         # plot the others invisibly so as to set the rapidity axis with them
-        ax.scatter(eventWise.Rapidity[b_decendants[~included]],
-                   eventWise.Phi[b_decendants[~included]],
+        ax.scatter(eventWise.Rapidity[tag_decendants[~included]],
+                   eventWise.Phi[tag_decendants[~included]],
                    c='black', alpha=0.,#TRUTH_COLOUR,
                    s=TRUTH_LINEWIDTH, marker='x')
 
@@ -4278,17 +4320,17 @@ def plot_eigenspace(eventWise, event_n, spectral_jet_params, eigendim1, eigendim
     if "JetInputs_Energy" not in eventWise.columns:
         filter_funcs = [filter_ends, filter_pt_eta]
         create_jetInputs(eventWise, filter_funcs)
-    # get the b_decendants
-    b_decendants = FormShower.descendant_idxs(eventWise, *eventWise.BQuarkIdx)
+    # get the tag_decendants
+    tag_decendants = FormShower.descendant_idxs(eventWise, *eventWise.TagIndex)
     # make the spectral jet and get transformed coordinates
     pseudojet_spectral = spectral_class(eventWise, **spectral_jet_params)
     eigenspace = pseudojet_spectral._eigenspace
     input_idx = list(pseudojet_spectral.InputIdx)
     energies = np.fromiter((row[pseudojet_spectral._Energy_col] for row in pseudojet_spectral._floats),
                            dtype=float)
-    # find out which are the b_decendants
+    # find out which are the tag_decendants
     source_idx = eventWise.JetInputs_SourceIdx[input_idx]
-    is_decendant = np.fromiter((idx in b_decendants for idx in source_idx), dtype=bool)
+    is_decendant = np.fromiter((idx in tag_decendants for idx in source_idx), dtype=bool)
     if spiders:
         # cluster the psudojets and get the end loactions
         pseudojet_spectral.assign_parents()
@@ -4361,7 +4403,7 @@ def plot_realspace(eventWise, event_n, list_jets, list_jet_classes=None, list_je
     if "TagIndex" not in eventWise.columns:
         TrueTag.add_tag_particles(eventWise)
     # plot the location of the tag particles
-    plot_tags(eventWise, ax=ax, b_decendants=True, detectables=False)
+    plot_tags(eventWise, ax=ax, tag_decendants=True, detectables=False)
     # go through the list of jets either reading or creating them
     n_jets = len(list_jets)
     if list_jet_classes is None:
@@ -4435,7 +4477,7 @@ def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_clas
         axarry[0, 1].scatter([], [], label="b decendant",
                              c=(0., 0., 0., 0.), edgecolors=TRUTH_COLOUR,
                              linewidths=TRUTH_LINEWIDTH, s=TRUTH_SIZE, marker='o')
-        #axarry[0, 1].scatter([], [], label="unseen b decendant",
+        #axarry[0, 1].scatter([], [], label="unseen tag decendant",
         #                     c=TRUTH_COLOUR, s=TRUTH_LINEWIDTH, marker='x')
         axarry[0, 1].legend()
     if n_cols > 2:
@@ -4453,7 +4495,8 @@ def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_clas
 
 if __name__ == '__main__':
     #InputTools.pre_selections = InputTools.PreSelections(
-    eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.awkd').strip()
+    #eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.awkd').strip()
+    eventWise_path = "../megaIgnore/basis_2k.awkd"
     if eventWise_path:
         eventWise = Components.EventWise.from_file(eventWise_path)
         event_num = InputTools.get_literal("Event number? ", int)
@@ -4470,25 +4513,25 @@ if __name__ == '__main__':
                                    ExpofPTFormat='Luclus',
                                    NumEigenvectors=np.inf,
                                    #StoppingCondition='meandistance',
-                                   EigNormFactor=1.5,
+                                   EigNormFactor=1.4,
+                                   EigenvalueLimit=0.4,
                                    #BaseJump=0.05,
                                    #JumpEigenFactor=10,
                                    #MaxCutScore=0.2, 
                                    Laplacien='symmetric',
-                                   #DeltaR=3.2,
+                                   DeltaR=1.26,
                                    AffinityType='exponent',
-                                   AffinityExp=1.,
-                                   Sigma=.6,
+                                   AffinityExp=2.,
+                                   Sigma=.15,
                                    #CombineSize='sum',
                                    EigDistance='abscos',
-                                   CutoffKNN=None,
+                                   CutoffKNN=5,
                                    CutoffDistance=None,
                                    PhyDistance='angular')
         checkpoint_hyper = {}
         checkpoint_content = {}
-        for i in range(event_num):
-            eventWise.selected_index = i
-            jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
-            jets.plt_assign_parents()
+        eventWise.selected_index = event_num
+        jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
+        jets.plt_assign_parents(simple=True)
         #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf, checkpoint_hyper=checkpoint_hyper, checkpoint_content=checkpoint_content)
         #eventWise.append(**checkpoint_content)

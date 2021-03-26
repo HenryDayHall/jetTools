@@ -70,7 +70,6 @@ class Identities:
         neg_antiNames = {-key: name for key, name in _antiNames.items()}
         return {**_antiNames, **neg_antiNames}
 
-
     def __getitem__(self, idx):
         antiparticle = idx < 0
         pid = abs(idx)

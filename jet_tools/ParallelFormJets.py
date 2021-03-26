@@ -423,23 +423,32 @@ def recombine_eventWise(eventWise_path):
 # include MeanStopSigp6ENorp8DR1p28Jet ----
 
 scan_include = dict(
-                 DeltaR=[1.20, 1.22, 1.24, 1.26, 1.28, 1.3],
-                 EigenvalueLimit=[0.2, 0.4, 0.5, 0.6, 1., np.inf],
+                 #EigenvalueLimit=[0.2, 0.3, 0.4, 0.5, 0.6],
+                 DeltaR=[1.22, 1.24, 1.26, 1.28, 1.30],
+                 #CutoffKNN=[2, 3, 4, 5, 6, None],
+                 EigNormFactor=[0., 0.2, 0.4, 0.6, 0.8, 1., 1.2, 1.4],
+                 #AffinityExp=[1.8, 2.0, 2.2, 2.4],
+                 #Sigma=[0.1, 0.15, 0.2, 0.3],
                  )
-fix_include = {'CombineSize': 'sum',
-               'DeltaR': 1.28,
-               'EigDistance': 'abscos',
-               'EigNormFactor': 1.5000000000000004,
-               'ExpofPTFormat': 'Luclus',
-               'ExpofPTMultiplier': 0,
-               'ExpofPTPosition': 'input',
-               'Laplacien': 'symmetric',
-               'NumEigenvectors': np.inf,
-               'PhyDistance': 'angular',
-               'Sigma': 0.2,
-               'StoppingCondition': 'meandistance',
+fix_include = {
                'AffinityExp': 2.0,
-               'AffinityType': 'exponent'}
+               'AffinityType': 'exponent', # noscan
+               'CombineSize': 'sum', # noscan
+               'CutoffDistance': None, # noscan
+               'CutoffKNN': 5,
+               #'DeltaR': 1.26, # noscan?
+               'EigDistance': 'abscos', # noscan
+               #'EigNormFactor': 1.4,
+               'EigenvalueLimit': 0.4,
+               'ExpofPTFormat': 'Luclus', # noscan
+               'ExpofPTMultiplier': 0, # noscan
+               'ExpofPTPosition': 'input', # noscan
+               'Laplacien': 'symmetric', # noscan
+               'NumEigenvectors': np.inf,
+               'PhyDistance': 'angular', # noscan
+               'Sigma': 0.15,  # settled
+               'StoppingCondition': 'meandistance', # noscan?
+               }
 
 
 # spectral ------------------------
@@ -493,6 +502,64 @@ scan_Traditional = dict(DeltaR=np.linspace(0.2, 1.5, 10),
                         ExpofPTMultiplier=np.linspace(-1, 1, 5))
 
 fix_Traditional = dict(PhyDistance='angular')
+
+
+scan_neatTraditional = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
+                        ExpofPTMultiplier=np.linspace(-1, 1, 5))
+
+
+def complete_2d_list(list_of_eventWise, fixed_point, variables_scanned=None, jet_name_start="SpectralFull"):
+    all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores(list_of_eventWise)
+    if jet_name_start is not None:
+        name_col = all_cols.index("jet_name")
+        mask = np.fromiter((n.startswith(jet_name_start) for n in table[:, name_col]),
+                           dtype=bool)
+        table = table[mask]
+
+    if variables_scanned is None:
+        variables_scanned = variable_cols
+    # nan values don't always equal each other
+    # so making a set of items that may inlcude nan is more complicated
+    param_ranges = {}
+    for name in variables_scanned:
+        param_ranges[name] = set()
+        has_nan = False
+        for val in table[:, all_cols.index(name)]:
+            try:
+                if np.isnan(val):
+                    has_nan = True
+                else:
+                    param_ranges[name].add(val)
+            except TypeError:
+                param_ranges[name].add(val)
+        if has_nan:
+            param_ranges[name].add(np.nan)
+    
+    param_list = []
+    for pair in itertools.combinations(variables_scanned, 2):
+        indices = [all_cols.index(n) for n in pair]
+        # get what matches the other requirments
+        fixed_here = {k: v for k, v in fixed_point.items() if k not in pair}
+        possible_match_mask = CompareClusters.filter_matching(all_cols, table,
+                                                              approx=fixed_here)
+        # work out which combinations havent been done
+        for values in itertools.product(param_ranges[pair[0]],
+                                        param_ranges[pair[1]]):
+            for i in np.where(possible_match_mask)[0]:
+                found = table[i][indices]
+                if (CompareClusters.soft_equality(found[0], values[0])
+                     and CompareClusters.soft_equality(found[1], values[1])):
+                    # this si a match,
+                    # prevent checking this row again
+                    possible_match_mask[i] = False
+                    break
+            else:
+                # we never found a match
+                to_scan = dict(zip(pair, values))
+                to_scan.update(fixed_here)
+                param_list.append(to_scan)
+    return param_list
+
 
 def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters=None, dijet_mass=None, irc_prep=False, add_benchmarks=True):
     """
@@ -568,7 +635,7 @@ def run_list(eventWise_path, end_time, class_list, param_list, name_list):
         # check if it's been done
         parameters = param_list[i]
         if jet_name in existing_names:
-            print(f"Already done {jet_class}, {parameters}\n")
+            print(f"Already done {jet_name}, {parameters}\n")
             continue
         # getting here means it hasn't been done
         print(f"{i/num_combinations:.1%} {jet_name}", flush=True)
@@ -595,8 +662,14 @@ def list_scan_parameters(scan_parameters, fix_parameters=None):
     print(f"This scan contains {num_combinations} combinations to test.")
     if fix_parameters is None:
         fix_parameters = {}
-    scan_list = [{pname: pval for pname, pval in zip(key_order, values)}
-                 for values in itertools.product(*ordered_values)]
+    else:
+        for name in fix_parameters:
+            assert name not in scan_parameters
+    scan_list = []
+    for values in itertools.product(*ordered_values):
+        scan = dict(zip(key_order, values))
+        scan.update(fix_parameters)
+        scan_list.append(scan)
     return scan_list
 
 

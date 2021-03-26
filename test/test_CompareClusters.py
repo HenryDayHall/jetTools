@@ -10,6 +10,28 @@ from jet_tools import Components, CompareClusters, Constants, JetQuality, TrueTa
 import unittest.mock
 
 
+def test_is_non_str_iterable():
+    assert CompareClusters.is_non_str_iterable([])
+    assert CompareClusters.is_non_str_iterable([2])
+    assert CompareClusters.is_non_str_iterable(np.ones(3))
+    assert CompareClusters.is_non_str_iterable({4, 5})
+    assert not CompareClusters.is_non_str_iterable("{4, 5}")
+    assert not CompareClusters.is_non_str_iterable(4)
+
+
+def test_soft_equality():
+    assert CompareClusters.soft_equality(1, 1.)
+    assert CompareClusters.soft_equality("dog", "dog")
+    assert not CompareClusters.soft_equality("apples", "oranges")
+    assert not CompareClusters.soft_equality(1., 2.)
+    assert np.all(CompareClusters.soft_equality([1, 2], [1, 2]))
+    assert np.all(CompareClusters.soft_equality(np.array([1., 2.]), [1, 2]))
+    tst.assert_allclose(CompareClusters.soft_equality([1, 2], 1),
+                        [True, False])
+    tst.assert_allclose(CompareClusters.soft_equality(1, [1, 2]),
+                        [True, False])
+
+
 def test_get_best():
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
@@ -36,12 +58,40 @@ def test_get_best():
         assert found == "DogJet2"
 
 
+def test_get_particle_jet_labels():
+    # will need JetInputs_Px jetName_InputIdx
+    jet_name = "GoodDog"
+    params = {}
+    # an empty event will have no labels
+    params["JetInputs_Px"] = [[]]
+    params[jet_name + "_InputIdx"] = [[]]
+    expected = [[]]
+    # an event with one object and one jet
+    params["JetInputs_Px"] += [[0.]]
+    params[jet_name + "_InputIdx"] += [[[0]]]
+    expected += [[0]]
+    # an event with two jets
+    params["JetInputs_Px"] += [[0., 0.5, 0.1]]
+    params[jet_name + "_InputIdx"] += [[[2], [0, 1]]]
+    expected += [[1, 1, 0]]
+    params = {key: awkward.fromiter(value) for key, value in params.items()}
+    with TempTestDir("tst") as dir_name:
+        # this will raise a value error if given an empty eventWise
+        save_name = "test.awkd"
+        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        ew.append(**params)
+        labels = CompareClusters.get_particle_jet_labels(ew, jet_name)
+        assert len(labels) == len(expected)
+        for l, e in zip(labels, expected):
+            tst.assert_allclose(l, e)
+
+
 def test_add_bg_mass():
-    # will need BQuarkIdx JetInputs_SourceIdx, DetectableTag_Leaves, 
+    # will need TagIndex JetInputs_SourceIdx, DetectableTag_Leaves, 
     # Energy Px Py Pz
     params = {}
     # an empty event should have 0 mass
-    params["BQuarkIdx"] = [awkward.fromiter([3,4])]
+    params["TagIndex"] = [awkward.fromiter([3,4])]
     params["JetInputs_SourceIdx"] = [awkward.fromiter([])]
     params["DetectableTag_Leaves"] = [awkward.fromiter([])]
     params["Energy"] = [awkward.fromiter([])]
@@ -49,7 +99,7 @@ def test_add_bg_mass():
     params["Py"] = [awkward.fromiter([])]
     params["Pz"] = [awkward.fromiter([])]
     # an event with no jet_inputs should also have no mass
-    params["BQuarkIdx"] += [awkward.fromiter([1,2,3,4])]
+    params["TagIndex"] += [awkward.fromiter([1,2,3,4])]
     params["JetInputs_SourceIdx"] += [awkward.fromiter([])]
     params["DetectableTag_Leaves"] += [awkward.fromiter([[5, 6], [7,8]])]
     params["Energy"] += [awkward.fromiter([0, 0, 3, 0, 0, 0, 1, 10, 9])]
@@ -57,7 +107,7 @@ def test_add_bg_mass():
     params["Py"] += [awkward.fromiter([0, 0, 1, 1, 0, 0, -1, 0, 3])]
     params["Pz"] += [awkward.fromiter([0, 0, 0, 0, 0, 0, 1, 1, 3])]
     # a standard event can have mass
-    params["BQuarkIdx"] += [awkward.fromiter([1,2,3,4])]
+    params["TagIndex"] += [awkward.fromiter([1,2,3,4])]
     params["JetInputs_SourceIdx"] += [awkward.fromiter([2, 6, 7])]
     params["DetectableTag_Leaves"] += [awkward.fromiter([[5, 6], [7,8]])]
     params["Energy"] += [awkward.fromiter([0, 0, 3, 0, 0, 0, 1, 10, 9])]
@@ -78,7 +128,7 @@ def test_add_bg_mass():
 
 
 def test_get_detectable_comparisons():
-    # will need BQuarkIdx JetInputs_SourceIdx, DetectableTag_Leaves, DetectableTag_Roots
+    # will need TagIndex JetInputs_SourceIdx, DetectableTag_Leaves, DetectableTag_Roots
     # DetectableTag_Energy, DetectableTag_Px, DetectableTag_Py, DetectableTag_Pz
     # Energy Px Py Pz
     # Jet_Parent, Jet_TagMass, Jet_InputIdx
@@ -88,7 +138,7 @@ def test_get_detectable_comparisons():
     # Jet_SignalMassRatio Jet_BGMassRatio Jet_PercentFound
     # an empty event should be nan
     params = {}
-    params["BQuarkIdx"] = [awkward.fromiter([])]
+    params["TagIndex"] = [awkward.fromiter([])]
     params["JetInputs_SourceIdx"] = [awkward.fromiter([])]
     params["DetectableTag_Roots"] = [awkward.fromiter([])]
     params["DetectableTag_Leaves"] = [awkward.fromiter([])]
@@ -113,7 +163,7 @@ def test_get_detectable_comparisons():
     expected_bg = [[]]
     expected_percent = [np.nan]
     # an event with tags but no jets
-    params["BQuarkIdx"] += [awkward.fromiter([3, 4])]
+    params["TagIndex"] += [awkward.fromiter([3, 4])]
     params["JetInputs_SourceIdx"] += [awkward.fromiter([])]
     params["DetectableTag_Roots"] += [awkward.fromiter([[3], [4]])]
     params["DetectableTag_Leaves"] += [awkward.fromiter([[], []])]
@@ -139,7 +189,7 @@ def test_get_detectable_comparisons():
     expected_percent += [0.]
     # the only thing that changes in the next 3 events is the tags
     repeat = 4
-    params["BQuarkIdx"] += [awkward.fromiter([3,4])] * repeat
+    params["TagIndex"] += [awkward.fromiter([3,4])] * repeat
     params["JetInputs_SourceIdx"] += [awkward.fromiter([1, 2, 4, 5, 6, 8])] * repeat
     params["DetectableTag_Roots"] += [awkward.fromiter([[3], [4]])] * repeat
     params["DetectableTag_Leaves"] += [awkward.fromiter([[2, 4], [5]])] * repeat
@@ -257,7 +307,7 @@ def test_append_scores():
     params['Parents'] = [awkward.fromiter([])]
     params['MCPID'] = [awkward.fromiter([])]
     params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['BQuarkIdx'] = [awkward.fromiter([])]
+    params['TagIndex'] = [awkward.fromiter([])]
     # event 1
     params['Jet_InputIdx'] = [awkward.fromiter([[0], [1, 2, 3, 4, 5]])]
     params['Jet_Parent'] += [awkward.fromiter([[-1], [-1, 1, 1, 2, 2]])]
@@ -271,7 +321,7 @@ def test_append_scores():
     params['Children'] += [awkward.fromiter([[], [3], [],  [5], [], [],  [2, 7, 8, 9], [], [], [], []])]
     params['Parents'] +=  [awkward.fromiter([[], [],  [6], [1], [], [3], [],           [6],[6],[6],[]])]
     params['MCPID'] +=    [awkward.fromiter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
-    params['BQuarkIdx'] += [awkward.fromiter([1, 6])]
+    params['TagIndex'] += [awkward.fromiter([1, 6])]
     # event 2
     params['Jet_InputIdx'] = [awkward.fromiter([[0], [1, 2, 3]])]
     params['Jet_Parent'] += [awkward.fromiter([[-1], [-1, 1, 1]])]
@@ -285,7 +335,7 @@ def test_append_scores():
     params['Children'] += [awkward.fromiter([[], [3], [],  [5], [], [],  [2, 7, 8, 9], [], [], [], []])]
     params['Parents'] +=  [awkward.fromiter([[], [],  [6], [1], [], [3], [],           [6],[6],[6],[]])]
     params['MCPID'] +=    [awkward.fromiter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
-    params['BQuarkIdx'] += [awkward.fromiter([1, 6])]
+    params['TagIndex'] += [awkward.fromiter([1, 6])]
     params = {key: awkward.fromiter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
