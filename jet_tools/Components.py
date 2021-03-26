@@ -8,6 +8,7 @@ import uproot
 import numpy as np
 #from jet_tools import Constants, InputTools
 from jet_tools import Constants, InputTools
+import jet_tools
 import pygit2
 
 def flatten(nested):
@@ -1130,6 +1131,7 @@ class EventWise:
         return new_eventWise
 
 
+
 def event_matcher(eventWise1, eventWise2):
     """
     Find the indices required to match two eventWise objects.
@@ -1260,30 +1262,22 @@ def add_rapidity(eventWise, base_name=None):
         pt_cols = [c[:-3] for c in eventWise.columns if c.endswith("PT")]
         pz_cols = [c[:-3] for c in pt_cols if c+"Pz" in eventWise.columns]
         all_cols = [c[:-3] for c in pz_cols if c+"Energy" in eventWise.columns]
-        base_names = [c for c in all_cols if (c+"Rapidity") not in eventWise.columns]
-    else:
-        if not base_name.endswith('_'):
-            base_name += '_'
-        base_names = [base_name]
+        base_name = [c for c in all_cols if (c+"Rapidity") not in eventWise.columns]
+    elif not isinstance(base_name, list):
+        base_name = [base_name]
+    for i in range(len(base_name)):
+        # a zero length basname does not need an underscore
+        if base_name[i] and not base_name[i].endswith('_'):
+            base_name[i] += '_'
     new_content = {}
-    for base_name in base_names:
-        pts = getattr(eventWise, base_name+"PT")
-        pzs = getattr(eventWise, base_name+"Pz")
-        es = getattr(eventWise, base_name+"Energy")
-        n_events = len(getattr(eventWise, base_name+"PT"))
-        rapidities = []
-        for event_n in range(n_events):
-            if event_n % 10 == 0:
-                print(f"{event_n/n_events:.1%}", end='\r')
-            rap_here = []
-            eventWise.selected_index = event_n
-            pts = getattr(eventWise, base_name+"PT")
-            pzs = getattr(eventWise, base_name+"Pz")
-            es = getattr(eventWise, base_name+"Energy")
-            rap_here = ptpze_to_rapidity(pts, pzs, es)
-            rapidities.append(awkward.fromiter(rap_here))
+    for name in base_name:
+        #n_events = len(getattr(eventWise, base_name+"PT"))
+        pts = getattr(eventWise, name+"PT")
+        pzs = getattr(eventWise, name+"Pz")
+        es = getattr(eventWise, name+"Energy")
+        rapidities = apply_array_func(ptpze_to_rapidity, pts, pzs, es)
         rapidities = awkward.fromiter(rapidities)
-        new_content[base_name+"Rapidity"] = rapidities
+        new_content[name+"Rapidity"] = rapidities
     eventWise.selected_index = None
     eventWise.append(**new_content)
 

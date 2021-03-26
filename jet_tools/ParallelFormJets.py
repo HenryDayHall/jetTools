@@ -1,4 +1,5 @@
 from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets
+import jet_tools
 import time
 import csv
 import cProfile
@@ -174,7 +175,7 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
         #print("This awkd has already been split into fragments")
         eventWise_path = eventWise_path[:-5]+"_fragment"
     if not eventWise_path.endswith('.awkd'):  # this is probably a dir name
-        if '.' in eventWise_path:
+        if not os.path.isdir(eventWise_path):
             raise FileNotFoundError(f"eventWise_path {eventWise_path} is neither a directory name not the path to an eventWise")
         # remove a joined component if it exists
         in_eventWise_path = os.listdir(eventWise_path)
@@ -357,6 +358,7 @@ def generate_pool(eventWise_path, jet_class, jet_params, jet_name, leave_one_fre
     print("All processes ended")
     return True
 
+
 # prevents stalled jets from causing issues
 def remove_partial(all_paths, expected_length=None):
     """
@@ -416,36 +418,54 @@ def recombine_eventWise(eventWise_path):
     new_eventWise = Components.EventWise.combine(split_dir, base_name)
     return new_eventWise
 
-# cheating kmeans ----------------
-scan_cheat = dict(
-                 Sigma=[0.6, 0.8, 1., 1.2, 1.6],
-                 EigNormFactor=[0.1, 0.3, 0.5, 0.7, 0.9],
-                 )
-fix_cheat = dict(ExpofPTMultiplier=0,
-                 ExpofPTPosition='input',
-                 ExpofPTFormat='Luclus',
-                 NumEigenvectors=np.inf,
-                 Laplacien='symmetric',
-                 AffinityType='exponent',
-                 AffinityExp=1.,
-                 CutoffKNN=None,
-                 CutoffDistance=None,
-                 PhyDistance='angular')
 
-# hacky ------------------------
-scan_hacky = dict(
-                 DeltaR=[1.26, 1.28, 1.3],
-                 Sigma=[0.1, 0.2, 0.3],
-                 EigNormFactor=[1.2, 1.5, 1.8],
+
+# include MeanStopSigp6ENorp8DR1p28Jet ----
+
+scan_include = dict(
+                 #EigenvalueLimit=[0.2, 0.3, 0.4, 0.5, 0.6],
+                 DeltaR=[1.22, 1.24, 1.26, 1.28, 1.30],
+                 #CutoffKNN=[2, 3, 4, 5, 6, None],
+                 EigNormFactor=[0., 0.2, 0.4, 0.6, 0.8, 1., 1.2, 1.4],
+                 #AffinityExp=[1.8, 2.0, 2.2, 2.4],
+                 #Sigma=[0.1, 0.15, 0.2, 0.3],
                  )
-fix_hacky = dict(ExpofPTMultiplier=0,
+fix_include = {
+               'AffinityExp': 2.0,
+               'AffinityType': 'exponent', # noscan
+               'CombineSize': 'sum', # noscan
+               'CutoffDistance': None, # noscan
+               'CutoffKNN': 5,
+               #'DeltaR': 1.26, # noscan?
+               'EigDistance': 'abscos', # noscan
+               #'EigNormFactor': 1.4,
+               'EigenvalueLimit': 0.4,
+               'ExpofPTFormat': 'Luclus', # noscan
+               'ExpofPTMultiplier': 0, # noscan
+               'ExpofPTPosition': 'input', # noscan
+               'Laplacien': 'symmetric', # noscan
+               'NumEigenvectors': np.inf,
+               'PhyDistance': 'angular', # noscan
+               'Sigma': 0.15,  # settled
+               'StoppingCondition': 'meandistance', # noscan?
+               }
+
+
+# spectral ------------------------
+scan_spectral = dict(
+                 DeltaR=[1.24, 1.26, 1.28, 1.3, 1.32],
+                 Sigma=[0.1, 0.2, 0.3],
+                 AffinityExp=[0.5, 1., 1.5],
+                 EigNormFactor=[1.8, 2.],
+                 CutoffKNN=[3, None],
+                 )
+fix_spectral = dict(ExpofPTMultiplier=0,
+                 EigenvalueLimit=0.5,
                  AffinityType='exponent',
-                 AffinityExp=2.,
-                 CutoffKNN=None,
                  CutoffDistance=None,
                  ExpofPTPosition='input',
                  ExpofPTFormat='Luclus',
-                 NumEigenvectors=np.inf,
+                 NumEigenvectors=6,
                  StoppingCondition='meandistance',
                  Laplacien='symmetric',
                  CombineSize='sum',
@@ -479,15 +499,69 @@ fix_checkpoint_final = dict(ExpofPTPosition='eigenspace',
 # Traditional -----------------------------
 
 scan_Traditional = dict(DeltaR=np.linspace(0.2, 1.5, 10),
-                        ExpofPTMultiplier=np.linspace(-1, 1, 5),
-                        PhyDistance=['taxicab', 'angular'])
-
-scan_Traditional1 = dict(DeltaR=np.linspace(0.2, 1.5, 10),
                         ExpofPTMultiplier=np.linspace(-1, 1, 5))
 
-fix_Traditional1 = dict(PhyDistance='taxicab')
+fix_Traditional = dict(PhyDistance='angular')
 
-def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters=None, dijet_mass=None, irc_prep=False):
+
+scan_neatTraditional = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
+                        ExpofPTMultiplier=np.linspace(-1, 1, 5))
+
+
+def complete_2d_list(list_of_eventWise, fixed_point, variables_scanned=None, jet_name_start="SpectralFull"):
+    all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores(list_of_eventWise)
+    if jet_name_start is not None:
+        name_col = all_cols.index("jet_name")
+        mask = np.fromiter((n.startswith(jet_name_start) for n in table[:, name_col]),
+                           dtype=bool)
+        table = table[mask]
+
+    if variables_scanned is None:
+        variables_scanned = variable_cols
+    # nan values don't always equal each other
+    # so making a set of items that may inlcude nan is more complicated
+    param_ranges = {}
+    for name in variables_scanned:
+        param_ranges[name] = set()
+        has_nan = False
+        for val in table[:, all_cols.index(name)]:
+            try:
+                if np.isnan(val):
+                    has_nan = True
+                else:
+                    param_ranges[name].add(val)
+            except TypeError:
+                param_ranges[name].add(val)
+        if has_nan:
+            param_ranges[name].add(np.nan)
+    
+    param_list = []
+    for pair in itertools.combinations(variables_scanned, 2):
+        indices = [all_cols.index(n) for n in pair]
+        # get what matches the other requirments
+        fixed_here = {k: v for k, v in fixed_point.items() if k not in pair}
+        possible_match_mask = CompareClusters.filter_matching(all_cols, table,
+                                                              approx=fixed_here)
+        # work out which combinations havent been done
+        for values in itertools.product(param_ranges[pair[0]],
+                                        param_ranges[pair[1]]):
+            for i in np.where(possible_match_mask)[0]:
+                found = table[i][indices]
+                if (CompareClusters.soft_equality(found[0], values[0])
+                     and CompareClusters.soft_equality(found[1], values[1])):
+                    # this si a match,
+                    # prevent checking this row again
+                    possible_match_mask[i] = False
+                    break
+            else:
+                # we never found a match
+                to_scan = dict(zip(pair, values))
+                to_scan.update(fixed_here)
+                param_list.append(to_scan)
+    return param_list
+
+
+def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters=None, dijet_mass=None, irc_prep=False, add_benchmarks=True):
     """
     Scan over all combinations of a range of options. then score the result
 
@@ -498,7 +572,7 @@ def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_paramet
     jet_class : str
     end_time : int
         time to stop scanning.
-    scan_parameters : dict
+    scan_parameters : dict or str
     fix_parameters : dict
     dijet_mass : float
         mass of the dijets for scoring
@@ -512,7 +586,20 @@ def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_paramet
         estimate for how long it would take to finish this scan.
     
     """
-    scan(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters)
+    if isinstance(scan_parameters, str):
+        # then the scan should be coppied from another eventWise
+        eventWise_to_copy = scan_parameters
+        name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
+    else:
+        name_list, class_list, param_list = scan_inputs(jet_class, scan_parameters, fix_parameters)
+    if add_benchmarks:
+        b_name, b_class, b_param = benchmark_inputs()
+        name_list += b_name
+        class_list += b_class
+        param_list += b_param
+    assert len(name_list) == len(param_list)
+    assert len(class_list) == len(param_list)
+    run_list(eventWise_path, end_time, class_list, param_list, name_list)
     if time.time() > end_time:
         return
     fragment_path = eventWise_path.replace(".awkd", "_fragment")
@@ -520,7 +607,7 @@ def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_paramet
     average_columns = []
     if dijet_mass is not None:
         CompareClusters.multiprocess_append_scores(fragments, dijet_mass, end_time)
-        hyper_columns = EventWise.from_file(fragments[0]).hyperparameter_columns
+        hyper_columns = Components.EventWise.from_file(fragments[0]).hyperparameter_columns
         average_columns = [name for name in hyper_columns
                            if name.split('_', 1)[1] in CompareClusters.SCORE_COLS]
     if time.time() > end_time:
@@ -537,53 +624,23 @@ def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_paramet
         CompareDatasets.append_all(eventWise_path, end_time)
 
 
-def scan(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters=None):
-    """
-    Scan over all combinations of a range of options.
-
-    Parameters
-    ----------
-    eventWise_path : str
-        Path to the dataset used for input and writing outputs.
-    jet_class : str
-    end_time : int
-        time to stop scanning.
-    scan_parameters : dict
-    fix_parameters : dict
-
-    Returns
-    -------
-    time_remaining : float
-        estimate for how long it would take to finish this scan.
-    
-    """
+def run_list(eventWise_path, end_time, class_list, param_list, name_list):
     start_time = time.time()
-    # get the current jets
     eventWise = Components.EventWise.from_file(eventWise_path)
-    existing_jets = [name for name in FormJets.get_jet_names(eventWise) if name.startswith(jet_class)]
-    name_gen = name_generator(jet_class, existing_jets)
-    # put the things to be iterated over into a fixed order
-    key_order = list(scan_parameters.keys())
-    ordered_values = [scan_parameters[key] for key in key_order]
-    num_combinations = np.product([len(vals) for vals in ordered_values])
-    print(f"This scan contains {num_combinations} combinations to test.")
-    if existing_jets:
-        complete = num_combinations/len(existing_jets)
-        print(f"Assuming all existing jets are from this scan it is {complete:.1%} complete")
+    num_combinations = len(param_list)
+    existing_names = FormJets.get_jet_names(eventWise)
     finished = 0
-    if fix_parameters is None:
-        fix_parameters = {}
-    for i, combination in enumerate(itertools.product(*ordered_values)):
-        print(f"{i/num_combinations:.1%}", end='\r', flush=True)
+    i = 0
+    for i, jet_name in enumerate(name_list):
         # check if it's been done
-        parameters = {**dict(zip(key_order, combination)), **fix_parameters}
-        if FormJets.check_for_jet(eventWise, parameters, pottentials=existing_jets):
-            print(f"Already done {jet_class}, {parameters}\n")
-        else:
-            jet_name = next(name_gen)
-            print(f"{i/num_combinations:.2%} {jet_name}", flush=True)
-            generate_pool(eventWise_path, jet_class, parameters, jet_name, True)
-            finished += 1
+        parameters = param_list[i]
+        if jet_name in existing_names:
+            print(f"Already done {jet_name}, {parameters}\n")
+            continue
+        # getting here means it hasn't been done
+        print(f"{i/num_combinations:.1%} {jet_name}", flush=True)
+        generate_pool(eventWise_path, class_list[i], parameters, jet_name, True)
+        finished += 1
         if time.time() > end_time:
             break
     time_elapsed = time.time() - start_time
@@ -597,85 +654,109 @@ def scan(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters=No
         print(f"Estimate {time_needed:.1f} additional minutes needed to complete")
 
 
-def parameter_step(eventWise, jet_class, ignore_parameteres=None, current_best=None):
-    """
-    Select a varient of the best jet in class that has not yet been tried
+def list_scan_parameters(scan_parameters, fix_parameters=None):
+    # put the things to be iterated over into a fixed order
+    key_order = list(scan_parameters.keys())
+    ordered_values = [scan_parameters[key] for key in key_order]
+    num_combinations = np.product([len(vals) for vals in ordered_values])
+    print(f"This scan contains {num_combinations} combinations to test.")
+    if fix_parameters is None:
+        fix_parameters = {}
+    else:
+        for name in fix_parameters:
+            assert name not in scan_parameters
+    scan_list = []
+    for values in itertools.product(*ordered_values):
+        scan = dict(zip(key_order, values))
+        scan.update(fix_parameters)
+        scan_list.append(scan)
+    return scan_list
 
-    Parameters
-    ----------
-    records :
-        param jet_class:
-    ignore_parameteres :
-        Default value = None)
-    jet_class :
-        
 
-    Returns
-    -------
+def scan_inputs(jet_class, scan_parameters, fix_parameters=None):
+    param_list = list_scan_parameters(scan_parameters, fix_parameters)
+    num_combinations = len(param_list)
+    # make a list of names
+    if isinstance(jet_class, str):
+        jet_class_name = jet_class
+    else:
+        jet_class_name = jet_class.__name__
+    if not jet_class_name.endswith("Jet"):
+        jet_class_name += "Jet"
+    name_gen = name_generator(jet_class_name, existing_names=[])
+    name_list = [next(name_gen) for _ in range(num_combinations)]
+    class_list = [jet_class]*num_combinations
+    return name_list, class_list, param_list
 
-    
-    """
-    # get the best jet of this class
-    if current_best is None:
-        current_best = CompareClusters.get_best(eventWise, jet_class)
-    if ignore_parameteres is None:
-        ignore_parameteres = []
-    # use the name of the best and get its parameters
-    best_parameters = FormJets.get_jet_params(eventWise, current_best, True)
-    new_parameters = {k: v for k, v in best_parameters.items()}
-    tries = 0
-    stopping_point = 100
-    while True:
-        tries += 1
-        # pick one at random and change it
-        to_change = np.random.choice(best_parameters)
-        new_parameters[to_change] = random_parameters(jet_class, [to_change])
-        possibles = FormJets.check_for_jet(eventWise, new_parameters, jet_class)
-        if not possibles:
-            yield new_parameters
-        # reset that variable
-        new_parameters[to_change] = best_parameters[to_change]
-        if tries > stopping_point:
-            raise StopIteration
 
-#def iterate(eventWise_path, jet_class):
-#    """
-#    
-#
-#    Parameters
-#    ----------
-#    eventWise_path :
-#        param jet_class:
-#    jet_class :
-#        
-#
-#    Returns
-#    -------
-#
-#    
-#    """
-#    eventWise = Components.EventWise.from_file(eventWise_path)
-#    record_path = "records.csv"
-#    records = CompareClusters.Records(record_path)
-#    print("Delete the continue file when you want to stop")
-#    if not os.path.exists('continue'):
-#        open('continue', 'a').close()
-#    count = 0
-#    while os.path.exists('continue'):
-#        if count % 10 == 0:
-#            print("Rescoring")
-#            combined = recombine_eventWise(eventWise_path)
-#            records.score(combined)
-#        next_best = CompareClusters.parameter_step(records, jet_class)
-#        if next_best is None:
-#            print("Couldn't find new target, exiting")
-#            return
-#        print(f"Next best is {next_best}")
-#        jet_id = records.append(jet_class, next_best)
-#        jet_name = make_jet_name(jet_class, jet_id)
-#        generate_pool(eventWise_path, jet_class, next_best, jet_name, True)
-#        records.write()
-#        count += 1
+def benchmark_inputs():
+    name_list = []
+    param_list = []
+    class_list = []
+    # antikt jets
+    name_list.append("AntiKTp4Jet")
+    params = {"DeltaR": .4, "ExpofPTMultiplier": -1, 
+              "ExpofPTFormat": "min", "PhyDistance": "angular"}
+    param_list.append(params)
+    class_list.append(FormJets.Traditional)
+    name_list.append("AntiKTp8Jet")
+    params = {"DeltaR": .8, "ExpofPTMultiplier": -1, 
+              "ExpofPTFormat": "min", "PhyDistance": "angular"}
+    param_list.append(params)
+    class_list.append(FormJets.Traditional)
+    # show spectral
+    params = {'CombineSize': 'sum',
+              'DeltaR': 1.28,
+              'EigDistance': 'abscos',
+              'EigNormFactor': 1.5000000000000004,
+              'ExpofPTFormat': 'Luclus',
+              'ExpofPTMultiplier': 0,
+              'ExpofPTPosition': 'input',
+              'Laplacien': 'symmetric',
+              'NumEigenvectors': np.inf,
+              'PhyDistance': 'angular',
+              'Sigma': 0.2,
+              'StoppingCondition': 'meandistance',
+              'AffinityExp': 2.0,
+              'AffinityType': 'exponent',
+              'EigenvalueLimit': np.inf}
+    name_list.append("ShowSpectralJet")
+    param_list.append(param_list)
+    class_list.append(FormJets.SpectralFull)
+    return name_list, class_list, param_list
+
+
+def copy_inputs(eventWise_path_to_cluster, eventWise_path_to_copy, end_time, jet_class=None):
+    eventWise_to_copy = Components.EventWise.from_file(eventWise_path_to_copy)
+    unprocessed_name_list = FormJets.get_jet_names(eventWise_to_copy)
+    name_keys = {name:name for name in FormJets.cluster_classes}
+    if jet_class is None:
+        class_list = []
+        name_list = []
+        while unprocessed_name_list:
+            name = unprocessed_name_list.pop()
+            for key in name_keys:
+                if key in name:
+                    class_list.append(name_keys[key])
+                    break
+            else:
+                print(f"Can't tell what jet class {name} is")
+                c_name = InputTools.list_complete("Name the jet class (blank to skip); ",
+                                                  FormJets.cluster_classes).strip()
+                if not c_name:
+                    continue
+                class_list.append(c_name)
+                # assume everything up to the word "Jet" could be a key
+                name_keys[name.split("Jet", 1)[0]] = c_name
+            name_list.append(name)
+    else:
+        name_list = unprocessed_name_list
+        class_list = [jet_class]*len(name_list)
+    print(f"Found {len(name_list)} jets to copy")
+    param_list = [FormJets.get_jet_params(eventWise_to_copy, name) for name in name_list]
+    assert len(param_list) == len(name_list)
+    assert len(class_list) == len(name_list)
+    return name_list, class_list, param_list
 
 
 def random_parameters(jet_class=None, desired_parameters=None, omit_parameters=None):

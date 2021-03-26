@@ -185,5 +185,30 @@ def label_scatter(x, y, labels, s=None, c=None, **kwargs):
         ax.scatter(x, y, s=s, c=c, **kwargs)
 
 
+def fix_axis_scaling(ax, symmetric=False, equal=False,
+                     min_x_lim=None, min_y_lim=None):
+    x_lim = list(ax.get_xlim())
+    y_lim = list(ax.get_ylim())
+    if min_x_lim is not None:
+        if x_lim[0] > min_x_lim[0]:
+            x_lim[0] = min_x_lim[0]
+        if x_lim[1] < min_x_lim[1]:
+            x_lim[1] = min_x_lim[1]
+    if min_y_lim is not None:
+        if y_lim[0] > min_y_lim[0]:
+            y_lim[0] = min_y_lim[0]
+        if y_lim[1] < min_y_lim[1]:
+            y_lim[1] = min_y_lim[1]
+    if symmetric:
+        x_abs = max(-x_lim[0], x_lim[1])
+        x_lim = [-x_abs, x_abs]
+        y_abs = max(-y_lim[0], y_lim[1])
+        y_lim = [-y_abs, y_abs]
+    ax.set_xlim(*x_lim)
+    ax.set_ylim(*y_lim)
+    if equal:
+        ax.axis('equal')
+    return x_lim, y_lim
 
+    
 
