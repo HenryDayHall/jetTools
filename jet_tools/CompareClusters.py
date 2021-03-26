@@ -644,50 +644,58 @@ def get_detectable_comparisons(eventWise, jet_name, jet_idxs, append=False):
 
 def remove_scores(eventWise):
     """
-    
+    Remove score information saved in the eventWise.
 
     Parameters
     ----------
-    eventWise :
-        
-
-    Returns
-    -------
+    eventWise : EventWise
+        datafile containing particle data and scores
 
     """
-    suffixes_to_remove = ["DistancePT", "DistancePhi", "DistanceRapidity", "QualityWidth",
-                          "QualityFraction", "PercentFound", "BGMassRatio", "SignalMassRatio"]
+    suffixes_to_remove = ["DistancePT", "DistancePhi", "DistanceRapidity",
+                          "PercentFound", "BGMassRatio", "SignalMassRatio"]
+    suffixes_to_remove += SCORE_COLS
     if isinstance(eventWise, str):
         eventWise = Components.EventWise.from_file(eventWise)
-    remove_cols = [name for name in eventWise.columns + eventWise.hyperparameter_columns
-                   if np.any([name.endswith(suf) for suf in suffixes_to_remove])]
+    remove_cols = [name for name in
+                   eventWise.columns + eventWise.hyperparameter_columns
+                   if np.any([name.endswith(suf) for suf
+                              in suffixes_to_remove])]
     if remove_cols:
         for name in remove_cols:
             eventWise.remove(name)
         eventWise.write()
 
 
-def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf, overwrite=True, silent=False):
+def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
+                  overwrite=True, silent=False):
     """
+    Calculate scores (as in get_detectable_comparisons) and 
+    averages for all jet clustering algorithms in datafile.
+    Save in the data file.
     
 
     Parameters
     ----------
-    eventWise :
+    eventWise : EventWise
+        data file with the particle data
         
-    dijet_mass :
+    dijet_mass : float
+        mass of the dijet object (peak quality scores use this)
+        defaults to 40GeV
          (Default value = None)
-    end_time :
+    end_time : float
+        unicode time to stop calculating scores regardless of state reached
          (Default value = None)
-    duration :
+    duration : float
+        time duration limit for calculating scores regardless of state reached
          (Default value = np.inf)
-    overwrite :
+    overwrite : bool
+        should old scores be recalculated?
          (Default value = True)
-    silent :
+    silent : bool
+        suppress progress prints?
          (Default value = False)
-
-    Returns
-    -------
 
     """
     if isinstance(eventWise, str):
@@ -807,23 +815,34 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf, ov
 
 def multiprocess_append_scores(eventWise_paths, dijet_mass, end_time, overwrite=False, leave_one_free=True):
     """
+    Works on difereent threads on multiple data files.
+    Calculate scores (as in get_detectable_comparisons) and
+    averages for all jet clustering algorithms in datafiles.
+    Save in the data files.
     
 
     Parameters
     ----------
-    eventWise_paths :
-        
-    dijet_mass :
-        
-    end_time :
-        
-    overwrite :
-         (Default value = False)
-    leave_one_free :
+    eventWise_paths : list of string
+        paths to the data files with the particle data
+    dijet_mass : float
+        mass of the dijet object (peak quality scores use this)
+        defaults to 40GeV
+         (Default value = None)
+    end_time : float
+        unicode time to stop calculating scores regardless of state reached
+         (Default value = None)
+    overwrite : bool
+        should old scores be recalculated?
+         (Default value = True)
+    leave_one_free : bool
+        should one core be left unused?
          (Default value = True)
 
     Returns
     -------
+    : bool
+        did all threads close cleanly?
 
     """
     n_paths = len(eventWise_paths)
@@ -876,19 +895,31 @@ def multiprocess_append_scores(eventWise_paths, dijet_mass, end_time, overwrite=
 
 def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
     """
-    
+    Make an awkward array of the hyperparameters assocated with each jet,
+    one jet per row.
 
     Parameters
     ----------
-    eventWise_paths :
-        
-    variable_cols :
+    eventWise_paths : list of string
+        paths to the data files with the particle data
+    variable_cols : list of string
+        names of the hyperparameters to use as variables
          (Default value = None)
-    score_cols :
+    score_cols : list of string
+        names of the hyperparameters to use as scores
          (Default value = None)
 
     Returns
     -------
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
 
     """
     if not isinstance(eventWise_paths, list):
@@ -922,15 +953,34 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
 
 def filter_table(*args):
     """
+    Apply filters to table to select only SpectralMean jets and 
+    remove jets with nan values
     
 
     Parameters
     ----------
-    *args :
-        
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
+    
 
     Returns
     -------
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
 
     """
     args = nan_filter_table(*args)
@@ -948,22 +998,31 @@ def filter_table(*args):
 
 def nan_filter_table(all_cols, variable_cols, score_cols, table):
     """
-    
+    Remove rows from the table containing nan.
 
     Parameters
     ----------
-    all_cols :
-        
-    variable_cols :
-        
-    score_cols :
-        
-    table :
-        
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
 
     Returns
     -------
-
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
     """
     # make a mask marking the location of nan
     nan_mask = []
@@ -998,21 +1057,31 @@ def nan_filter_table(all_cols, variable_cols, score_cols, table):
 
 def quality_filter_table(all_cols, variable_cols, score_cols, table):
     """
-    
+    Remove rows from the table where the score is too low.
 
     Parameters
     ----------
-    all_cols :
-        
-    variable_cols :
-        
-    score_cols :
-        
-    table :
-        
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
 
     Returns
     -------
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
 
     """
     signal_gap = table[:, all_cols.index("AveDistanceSignal")]
@@ -1024,21 +1093,32 @@ def quality_filter_table(all_cols, variable_cols, score_cols, table):
 
 def filter_standard_akt(all_cols, variable_cols, score_cols, table):
     """
+    Remove rows from table that don't match standard Anti-kt jets
     
-
     Parameters
     ----------
-    all_cols :
-        
-    variable_cols :
-        
-    score_cols :
-        
-    table :
-        
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
 
     Returns
     -------
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
+
 
     """
     exact = {"ExpofPTFormat": "min", "PhyDistance": "angular", }
@@ -1048,22 +1128,31 @@ def filter_standard_akt(all_cols, variable_cols, score_cols, table):
 
 def filter_traditional(all_cols, variable_cols, score_cols, table):
     """
+    Remove all rows but traditional jets
     
-
     Parameters
     ----------
-    all_cols :
-        
-    variable_cols :
-        
-    score_cols :
-        
-    table :
-        
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
 
     Returns
     -------
-
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
     """
     exact = {"jet_class": "Traditional"}
     return filter_matching(all_cols, table, exact)
@@ -1071,22 +1160,21 @@ def filter_traditional(all_cols, variable_cols, score_cols, table):
 
 def filter_matching(all_cols, table, exact=None, approx=None):
     """
+    Construct a mask that selects rows of the table
+    which match the exact and approimate equality requirements.
     
-
     Parameters
     ----------
-    all_cols :
-        
-    table :
-        
-    exact :
-         (Default value = None)
-    approx :
-         (Default value = None)
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
 
     Returns
     -------
-
+    mask : array of bool
+        rows to keep
     """
     mask = np.full(len(table), True, dtype=bool)
     if exact is not None:
@@ -1104,23 +1192,27 @@ def plot_mass_gaps(eventWise_paths, jet_name=None,
                    highlight_fn=filter_traditional,
                    zoom=False, labels=True):
     """
-    
+    Plot the background contaminationa nd signal mass lost as
+    a scatter, with multiplicity as a colour.
 
     Parameters
     ----------
-    eventWise_paths :
-        
-    jet_name :
+    eventWise_paths : list of string, or string
+        path or paths to the data files
+        if a list of string, assume we are comaring average values for
+        jet clusters, if just one string assume we are comparing events
+    jet_name : string
+        if comparing events, name the jet culstering algorithm to be compared
          (Default value = None)
-    highlight_fn :
+    highlight_fn : callable
+        function that selects the type of clusters we are intresetd in
          (Default value = filter_traditional)
-    zoom :
+    zoom : bool
+        should the graph be focased on the highest scores
          (Default value = False)
-    labels :
+    labels : bool
+        should the names of the jet clustering algoithms be written on the graph?
          (Default value = True)
-
-    Returns
-    -------
 
     """
     ax = plt.gca()
@@ -1171,20 +1263,6 @@ def plot_mass_gaps(eventWise_paths, jet_name=None,
 
 
 def plot_class_bests(eventWise_paths, save_prefix=None):
-    """
-    
-
-    Parameters
-    ----------
-    eventWise_paths :
-        
-    save_prefix :
-         (Default value = None)
-
-    Returns
-    -------
-
-    """
     all_cols, variable_cols, score_cols, table = filter_table(*tabulate_scores(eventWise_paths))
     variable_cols = ['jet_class'] + variable_cols
     class_col = all_cols.index("jet_class")
@@ -1262,24 +1340,6 @@ def plot_class_bests(eventWise_paths, save_prefix=None):
 
 
 def plot_grid(all_cols, plot_column_names, plot_row_names, table):
-    """
-    
-
-    Parameters
-    ----------
-    all_cols :
-        
-    plot_column_names :
-        
-    plot_row_names :
-        
-    table :
-        
-
-    Returns
-    -------
-
-    """
     # a list of cols where the axis should be inverted so that up is still better
     inverted_names = ["AveBGMassRatio"] + [name for name in all_cols
                                            if "Distance" in name or "Quality" in name]
@@ -1366,20 +1426,6 @@ def plot_grid(all_cols, plot_column_names, plot_row_names, table):
 
 
 def plot_scores(eventWise_paths, save_prefix=None):
-    """
-    
-
-    Parameters
-    ----------
-    eventWise_paths :
-        
-    save_prefix :
-         (Default value = None)
-
-    Returns
-    -------
-
-    """
     all_cols, variable_cols, score_cols, table = filter_table(*tabulate_scores(eventWise_paths))
     variable_cols = ['jet_class'] + variable_cols
     # if there are oo many variabel run them in smaller batches
@@ -1410,20 +1456,6 @@ def plot_scores(eventWise_paths, save_prefix=None):
 
 
 def score_corrilation(eventWise_paths, save_prefix=None):
-    """
-    
-
-    Parameters
-    ----------
-    eventWise_paths :
-        
-    save_prefix :
-         (Default value = None)
-
-    Returns
-    -------
-
-    """
     all_cols, variable_cols, score_cols, table = filter_table(*tabulate_scores(eventWise_paths))
     fig, ax_arr = plot_grid(all_cols, score_cols, score_cols, table)
     title = "Score corrilations"
@@ -1438,20 +1470,6 @@ def score_corrilation(eventWise_paths, save_prefix=None):
 
 
 def input_corrilation(eventWise_paths, save_prefix=None):
-    """
-    
-
-    Parameters
-    ----------
-    eventWise_paths :
-        
-    save_prefix :
-         (Default value = None)
-
-    Returns
-    -------
-
-    """
     all_cols, variable_cols, score_cols, table = filter_table(*tabulate_scores(eventWise_paths))
     fig, ax_arr = plot_grid(all_cols, variable_cols, variable_cols, table)
     title = "Input corrilations"
@@ -1467,15 +1485,22 @@ def input_corrilation(eventWise_paths, save_prefix=None):
 
 def make_scale(content):
     """
-    
+    Make a scale sutable for displaying the provided content
+    including the locations of the content on that scale.
 
     Parameters
     ----------
-    content :
-        
+    content : iterable of objects
+        content to be plotted on scale
 
     Returns
     -------
+    positions : array of float
+        locations for the content on the scale
+    scale_positions : list of float
+        locations for the ticks on the scale
+    scale_labels : list of string
+        labels for the ticks on the scale
 
     """
     for val in content:
@@ -1501,19 +1526,25 @@ def make_scale(content):
 
 def make_float_scale(content, num_increments=11):
     """
-    
+    Make a sutable scale for a set of floats,
+    possibly including inf, -inf and nan.
 
     Parameters
     ----------
-    col_content :
-        
-    content :
-        
-    num_increments :
+    content : iterable of objects
+        content to be plotted on scale
+    num_increments : int
+        number of ticks
          (Default value = 11)
 
     Returns
     -------
+    positions : array of float
+        locations for the content on the scale
+    scale_positions : list of float
+        locations for the ticks on the scale
+    scale_labels : list of string
+        labels for the ticks on the scale
 
     
     """
@@ -1554,27 +1585,35 @@ def make_float_scale(content, num_increments=11):
     return positions, scale_positions, scale_labels
 
 
-def make_ordinal_scale(col_content, max_entries=14):
+def make_ordinal_scale(content, max_entries=14):
     """
-    
+    Make a sutable scale for a set of items that are not floats.
+    Inequality comparisons may be possible.
 
     Parameters
     ----------
-    col_content :
-        
-    max_entries :
+    content : iterable of objects
+        content to be plotted on scale
+    max_entries : int
+        max number of ticks
          (Default value = 14)
 
     Returns
     -------
+    positions : array of float
+        locations for the content on the scale
+    scale_positions : list of float
+        locations for the ticks on the scale
+    scale_labels : list of string
+        labels for the ticks on the scale
 
     
     """
-    # occasionaly equality comparison on the col_content is not possible
+    # occasionaly equality comparison on the content is not possible
     # make a translation to names
     content_names = []
     # if the points need thinning divide into sets
-    for con in col_content:
+    for con in content:
         if isinstance(con, tuple):
             name = ', '.join((con[0], f"{con[1]:.3g}"))
         else:
@@ -1588,7 +1627,7 @@ def make_ordinal_scale(col_content, max_entries=14):
     if len(scale_positions) > max_entries:  # thin it out
         scale_catigories = []
         for label in scale_labels:
-            example = col_content[content_names.index(label)]
+            example = content[content_names.index(label)]
             if isinstance(example, tuple):
                 # if there are tuples, consider the type to be the first entry
                 scale_catigories.append(example[0])
@@ -1614,27 +1653,46 @@ def make_ordinal_scale(col_content, max_entries=14):
 
 def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table, print_best=True):
     """
+    Give the loss values along a 2d slice in two input parameters.
+    Location of the slices can be preset or 
     
 
     Parameters
     ----------
-    show_params :
-        
-    best_slice :
-        
-    all_cols :
-        
-    variable_cols :
-        
-    score_cols :
-        
-    table :
-        
-    print_best :
+    show_params : list of 2 strings
+        the input parameters that will vary in this slice.
+    best_slice : bool or int
+        if an int is given the 2d slice containing the table row
+        row at that index is used (other variables are fixed at values in that row).
+        if True is given the 2d slice containing the table row
+        with the lowest loss is used (other variables are fixed at optimum values).
+        if False is given the 2d slice is a mean of all
+        other parameter choices (the other variables are integrated out).
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
+    print_best : bool
+        print the lowest loss in the slice and assocated parameter choices
          (Default value = True)
 
     Returns
     -------
+    image_sg : array of floats
+        signal mass lost values in the slice
+    image_bg : array of floats
+        background contamination values in the slice
+    combined : array of floats
+        combined loss value sin the slice
+    show_params : list of 2 strings
+        params chosen to vary in the slice
+    show_mappings : list of two dict
+        values of show params for each index of the slice
 
     """
     variable_idxs = [all_cols.index(name) for name in variable_cols]
@@ -1705,15 +1763,17 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
 
 def make_label(content):
     """
-    
+    Make an axis label of the input.
 
     Parameters
     ----------
-    content :
-        
+    content : object
+        thing to meake label of
 
     Returns
     -------
+    : string
+        label
 
     """
     if isinstance(content, str):
@@ -1728,29 +1788,35 @@ def make_label(content):
 def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
                  x_mapping=None, y_mapping=None):
     """
-    
+    Plot a 2d slice of loss.
 
     Parameters
     ----------
-    ax :
-        
-    image :
-        
-    vmin :
-        
-    vmax :
-        
-    x_name :
+    ax : matplotlib.pyplot.Axis
+        axis on which to plot
+    image : array of floats
+        values to plot
+    vmin : float
+        minimum for colourbar
+    vmax : float
+        maximum for colourbar
+    x_name : string
+        label for the x axis
          (Default value = None)
-    y_name :
+    y_name : sting
+        label for the y axis
          (Default value = None)
-    x_mapping :
+    x_mapping : dict
+        tick labels for the x axis
          (Default value = None)
-    y_mapping :
+    y_mapping : dict
+        tick labels for the y axis
          (Default value = None)
 
     Returns
     -------
+    img : mapable image object
+        the plotted heatmap for constructing colourbars
 
     """
     img = ax.imshow(image.T, aspect='auto', origin='lower', vmin=vmin, vmax=vmax)
@@ -1777,17 +1843,27 @@ def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
 
 def tabulate_matching_scores(eventWise, jet_name_base):
     """
-    
+    Make a table consisting of jet clustering configurations whose
+    name starts with jet_name_base.
 
     Parameters
     ----------
-    eventWise :
-        
-    jet_name_base :
-        
+    eventWise : EventWise
+        data file containng particle data
+    jet_name_base : string
+        start of the jet names to be selected
 
     Returns
     -------
+    all_cols : list of string
+        names of the columns of table in the order found in table
+    variable_cols : list of string
+        names of the variable columns of table
+    score_cols : list of string
+        names of the score columns of table
+    table : awkward array in 2d
+        awkward array where each row represents a jet
+        and each column is a hyperparameter
 
     """
     all_cols, variable_cols, score_cols, table = tabulate_scores(eventWise)
@@ -1800,23 +1876,28 @@ def tabulate_matching_scores(eventWise, jet_name_base):
 
 def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=None):
     """
-    
+    Plot a 2d slice of the loss values
 
     Parameters
     ----------
-    eventWise :
-        
-    jet_name_base :
-        
-    show_params :
+    eventWise : EventWise
+        data file containng particle data
+    jet_name_base : string
+        start of the jet names to be used for loss values
+    show_params : list of 2 strings
+        names of the parameters that vary in the 2d slice
          (Default value = None)
-    best_slice :
+    best_slice : bool or int
+        if an int is given the 2d slice containing the table row
+        row at that index is used (other variables are fixed at values in that row).
+        if True is given the 2d slice containing the table row
+        with the lowest loss is used (other variables are fixed at optimum values).
+        if False is given the 2d slice is a mean of all
+        other parameter choices (the other variables are integrated out).
          (Default value = True)
-    ax_arr :
+    ax_arr : array of matplotlib.pyplot.Axes 
+        will be created if not given
          (Default value = None)
-
-    Returns
-    -------
 
     """
     all_cols, variable_cols, score_cols, table =\
@@ -1842,23 +1923,31 @@ def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=
 def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
                        best_slice=True, name_dict=None):
     """
-    
+    Plot a triangle of 2d slices, displaying variation in 
+    pairs of input parameters.
+    Includes signal mass lost, background contamination
+    and combined loss.
 
     Parameters
     ----------
-    eventWise :
-        
-    jet_name_base :
-        
-    show_names :
+    eventWise : EventWise
+        data file containng particle data
+    jet_name_base : string
+        start of the jet names to be used for loss values
+    show_names : list of strings
+        names of the parameters that should be varied
          (Default value = None)
-    best_slice :
+    best_slice : bool or int
+        if an int is given the 2d slice containing the table row
+        row at that index is used (other variables are fixed at values in that row).
+        if True is given the 2d slice containing the table row
+        with the lowest loss is used (other variables are fixed at optimum values).
+        if False is given the 2d slice is a mean of all
+        other parameter choices (the other variables are integrated out).
          (Default value = True)
-    name_dict :
+    ax_arr : array of matplotlib.pyplot.Axes 
+        will be created if not given
          (Default value = None)
-
-    Returns
-    -------
 
     """
     all_cols, variable_cols, score_cols, table =\
@@ -2017,23 +2106,30 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
 def plot_scan_triangle(eventWise, jet_name_base, show_names=None,
                        best_slice=True, name_dict=None):
     """
-    
+    Plot a triangle of 2d slices, displaying variation in 
+    pairs of input parameters.
+    Only combined loss.
 
     Parameters
     ----------
-    eventWise :
-        
-    jet_name_base :
-        
-    show_names :
+    eventWise : EventWise
+        data file containng particle data
+    jet_name_base : string
+        start of the jet names to be used for loss values
+    show_names : list of strings
+        names of the parameters that should be varied
          (Default value = None)
-    best_slice :
+    best_slice : bool or int
+        if an int is given the 2d slice containing the table row
+        row at that index is used (other variables are fixed at values in that row).
+        if True is given the 2d slice containing the table row
+        with the lowest loss is used (other variables are fixed at optimum values).
+        if False is given the 2d slice is a mean of all
+        other parameter choices (the other variables are integrated out).
          (Default value = True)
-    name_dict :
+    ax_arr : array of matplotlib.pyplot.Axes 
+        will be created if not given
          (Default value = None)
-
-    Returns
-    -------
 
     """
     all_cols, variable_cols, score_cols, table =\
