@@ -7,7 +7,7 @@ import os
 import collections
 from matplotlib import pyplot as plt
 import numpy as np
-import awkward
+import awkward as ak
 import scipy.spatial, scipy.stats
 
 
@@ -205,7 +205,7 @@ def get_low_pt_mask(eventWise, jet_name=None, low_pt=10.):
         # no idea why this won't work
         #low_pt_mask = getattr(eventWise, jet_name + "_PT")[jet_roots] < low_pt
         jet_pt = getattr(eventWise, jet_name + "_PT")
-        root_pt = awkward.fromiter([pt[root] for pt, root in zip(jet_pt, jet_roots)])
+        root_pt = ak.from_iter([pt[root] for pt, root in zip(jet_pt, jet_roots)])
         low_pt_mask = root_pt < low_pt
     return low_pt_mask, jet_roots, root_pt
 
@@ -219,11 +219,11 @@ def append_flat_IRC_variables(eventWise, jet_name=None, append=False):
     new_content = {}
     eventWise.selected_index = None
     jet_roots = getattr(eventWise, jet_name + "_Parent") == -1
-    pts = awkward.fromiter([p[r] for p, r in 
+    pts = ak.from_iter([p[r] for p, r in 
                             zip(getattr(eventWise, jet_name + "_PT"), jet_roots)]).flatten()
-    pzs = awkward.fromiter([p[r] for p, r in 
+    pzs = ak.from_iter([p[r] for p, r in 
                             zip(getattr(eventWise, jet_name + "_Pz"), jet_roots)]).flatten()
-    es = awkward.fromiter([e[r] for e, r in 
+    es = ak.from_iter([e[r] for e, r in 
                            zip(getattr(eventWise, jet_name + "_Energy"), jet_roots)]).flatten()
     values = np.sqrt(es**2 - pts**2 - pzs**2)
     new_content[jet_str + "IRC_JetMass"] = values
@@ -253,7 +253,7 @@ def append_pairwise_IRC_variables(eventWise, jet_name=None, append=False):
         angles = [1-scipy.spatial.distance.pdist(np.stack((px, py)).T, metric='cosine')
                   for px, py in
                   zip(eventWise.Px[eventWise.Is_leaf], eventWise.Py[eventWise.Is_leaf])]
-        values = awkward.fromiter([angle*pt for angle, pt in zip(angles, pts)])
+        values = ak.from_iter([angle*pt for angle, pt in zip(angles, pts)])
     else:
         jet_pxs = getattr(eventWise, jet_name + "_Px")
         jet_pys = getattr(eventWise, jet_name + "_Py")
@@ -263,8 +263,8 @@ def append_pairwise_IRC_variables(eventWise, jet_name=None, append=False):
         angles = [1-scipy.spatial.distance.pdist(np.stack((px.flatten(), py.flatten())).T,
                                                  metric='cosine')
                   for px, py in zip(jet_pxs, jet_pys)]
-        values = awkward.fromiter([angle*pt for angle, pt in zip(angles, pts)])
-    values = awkward.fromiter(values).flatten().tolist()
+        values = ak.from_iter([angle*pt for angle, pt in zip(angles, pts)])
+    values = ak.from_iter(values).flatten().tolist()
     new_content[jet_str + "IRC_relativePT"] = values
     # delta R
     if jet_name is None:
@@ -274,7 +274,7 @@ def append_pairwise_IRC_variables(eventWise, jet_name=None, append=False):
         jet_rapidity = getattr(eventWise, jet_name + "_Rapidity")
         rapidity = [scipy.spatial.distance.pdist(awkward_to_2d(rap[root])) for rap, root in
                     zip(jet_rapidity, jet_roots)]
-    rapidity = awkward.fromiter(rapidity)
+    rapidity = ak.from_iter(rapidity)
     if jet_name is None:
         phi = [scipy.spatial.distance.pdist(awkward_to_2d(event), metric=Components.angular_distance)
                for event in
@@ -284,8 +284,8 @@ def append_pairwise_IRC_variables(eventWise, jet_name=None, append=False):
         phi = [scipy.spatial.distance.pdist(awkward_to_2d(ph[root]), metric=Components.angular_distance)
                for ph, root in
                zip(jet_phi, jet_roots)]
-    phi = awkward.fromiter(phi)
-    values = np.sqrt(awkward.fromiter(rapidity)**2 + awkward.fromiter(phi)**2)
+    phi = ak.from_iter(phi)
+    values = np.sqrt(ak.from_iter(rapidity)**2 + ak.from_iter(phi)**2)
     values = values.flatten().tolist()
     new_content[jet_str + "IRC_DeltaR"] = values
     if append:
@@ -307,7 +307,7 @@ def append_all(path, end_time, overwrite=False):
         if found and not overwrite:
             continue
         if (i+1) % 10 == 0:  # reload to preserve ram
-            new_content = {key: awkward.fromiter(value) for key, value in new_content.items()}
+            new_content = {key: ak.from_iter(value) for key, value in new_content.items()}
             eventWise.append(**new_content)
             new_content = {}
             eventWise = Components.EventWise.from_file(path)
@@ -318,7 +318,7 @@ def append_all(path, end_time, overwrite=False):
         #new_content.update(new_c)
         new_c = append_flat_IRC_variables(eventWise, jet_name)
         new_content.update(new_c)
-    new_content = {key: awkward.fromiter(value) for key, value in new_content.items()}
+    new_content = {key: ak.from_iter(value) for key, value in new_content.items()}
     eventWise.append(**new_content)
     print(f"\nDone {eventWise.save_name}\n", flush=True)
 
@@ -388,7 +388,7 @@ def plot_catagory(eventWises, jet_name, ax_arr=None):
         variable_name = end[4:]
         values = [getattr(eventWise, name).flatten().tolist() for eventWise in eventWises]
         if end == "IRC_relativePT":
-            values = np.log(np.abs(awkward.fromiter(values)))
+            values = np.log(np.abs(ak.from_iter(values)))
             variable_name = "log(|relativePT|)"
         ax = ax_list.pop()
         bins = 30

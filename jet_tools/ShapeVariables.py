@@ -6,7 +6,7 @@ import numpy as np
 #from ipdb import set_trace as st
 from jet_tools.stefano_shapes import shape as stefano
 from jet_tools import TrueTag, Constants, PlottingTools, Components
-import awkward
+import awkward as ak
 from matplotlib import pyplot as plt
 
 
@@ -402,7 +402,7 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
         else:
             for name in content:
                 content[name].append(np.nan)
-    content = {name: awkward.fromiter(content[name]) for name in content}
+    content = {name: ak.from_iter(content[name]) for name in content}
     eventWise.append(**content)
     #with open("jet_thrust_problems.dat", 'w') as out_file:
     #    out_file.writelines(thrust_issues)
@@ -493,7 +493,7 @@ def append_tagshapes(eventWise, batch_length=100, silent=False, jet_pt_cut='defa
         #    hjm_issues.append(report)
         for name in shape_dict:
             content[append_names[name]].append(shape_dict[name])
-    content = {name: awkward.fromiter(content[name]) for name in content}
+    content = {name: ak.from_iter(content[name]) for name in content}
     eventWise.append(**content)
     #with open("tag_thrust_problems.dat", 'w') as out_file:
     #    out_file.writelines(thrust_issues)

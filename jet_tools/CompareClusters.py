@@ -3,7 +3,7 @@ import multiprocessing
 import time
 import os
 import matplotlib
-import awkward
+import awkward as ak
 import sklearn.metrics
 import sklearn.preprocessing
 from matplotlib import pyplot as plt
@@ -225,8 +225,8 @@ def plot_comparison(base_eventWise=None, comparison_eventWise=None, jet_name=Non
         jet_names = FormJets.get_jet_names(base_eventWise)
         jet_name = InputTools.list_complete("Which jet? ", jet_names).strip()
     cmap = matplotlib.cm.get_cmap('gist_rainbow')
-    base_labels = awkward.fromiter(get_particle_jet_labels(base_eventWise,  jet_name))
-    comparison_labels = awkward.fromiter(get_particle_jet_labels(comparison_eventWise,  jet_name))
+    base_labels = ak.from_iter(get_particle_jet_labels(base_eventWise,  jet_name))
+    comparison_labels = ak.from_iter(get_particle_jet_labels(comparison_eventWise,  jet_name))
     scores = get_rand_scores(base_eventWise, [comparison_eventWise], jet_name)[0]
     i = 0
     while True:
@@ -293,7 +293,7 @@ def add_bg_mass(eventWise):
         all_bg_mass[event_n] = np.sum(eventWise.Energy[bg])**2 - np.sum(eventWise.Px[bg])**2 -\
                                np.sum(eventWise.Py[bg])**2 - np.sum(eventWise.Pz[bg])**2
     all_bg_mass = np.sqrt(all_bg_mass)
-    eventWise.append(DetectableBG_Mass=awkward.fromiter(all_bg_mass))
+    eventWise.append(DetectableBG_Mass=ak.from_iter(all_bg_mass))
 
 
 def match_jets(tag_idxs, event_jet_tags, event_tags, tag_mass, jet_idxs):
@@ -621,22 +621,22 @@ def get_detectable_comparisons(eventWise, jet_name, jet_idxs, append=False):
             _, _, _, percent_found, seperate_jets, \
             = per_event_detectables(eventWise, jet_name, jet_idxs)
     content = {}
-    rapidity_distance = awkward.fromiter(rapidity_in) - eventWise.DetectableTag_Rapidity
-    pt_distance = awkward.fromiter(pt_in) - eventWise.DetectableTag_PT
-    phi_distance = awkward.fromiter(phi_in) - eventWise.DetectableTag_Phi
+    rapidity_distance = ak.from_iter(rapidity_in) - eventWise.DetectableTag_Rapidity
+    pt_distance = ak.from_iter(pt_in) - eventWise.DetectableTag_PT
+    phi_distance = ak.from_iter(phi_in) - eventWise.DetectableTag_Phi
     content[jet_name + "_DistanceRapidity"] = np.abs(rapidity_distance)
     content[jet_name + "_DistancePT"] = np.abs(pt_distance)
     content[jet_name + "_DistancePhi"] = np.abs(phi_distance)
-    tag_mass_in = np.sqrt(awkward.fromiter(tag_mass2_in))
+    tag_mass_in = np.sqrt(ak.from_iter(tag_mass2_in))
     content[jet_name + "_SignalMassRatio"] = tag_mass_in/eventWise.DetectableTag_Mass
-    bg_mass_in = np.sqrt(awkward.fromiter(bg_mass2_in))
+    bg_mass_in = np.sqrt(ak.from_iter(bg_mass2_in))
     content[jet_name + "_BGMassRatio"] = bg_mass_in/eventWise.DetectableBG_Mass
-    content[jet_name + "_PercentFound"] = awkward.fromiter(percent_found)
+    content[jet_name + "_PercentFound"] = ak.from_iter(percent_found)
     signal_distance = np.abs(tag_mass_in - eventWise.DetectableTag_Mass)
     content[jet_name + "_DistanceSignal"] = signal_distance
     content[jet_name + "_DistanceBG"] = bg_mass_in
-    content[jet_name + "_SeperateJets"] = awkward.fromiter(seperate_jets)
-    content[jet_name + "_SeperateMask"] = awkward.fromiter(mask)
+    content[jet_name + "_SeperateJets"] = ak.from_iter(seperate_jets)
+    content[jet_name + "_SeperateMask"] = ak.from_iter(mask)
     if append:
         eventWise.append(**content)
     return content
@@ -947,7 +947,7 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
             row += [getattr(eventWise, name+'_'+var, np.nan) for var in variable_cols]
             row += [getattr(eventWise, name+'_'+sco, np.nan) for sco in score_cols]
             table.append(row)
-    table = awkward.fromiter(table)
+    table = ak.from_iter(table)
     return all_cols, variable_cols, score_cols, table
 
 
@@ -1051,7 +1051,7 @@ def nan_filter_table(all_cols, variable_cols, score_cols, table):
                 del variable_cols[variable_cols.index(name)]
             elif name in score_cols:
                 del score_cols[score_cols.index(name)]
-        table = awkward.fromiter([row[~drop_cols] for row in table])
+        table = ak.from_iter([row[~drop_cols] for row in table])
     return all_cols, variable_cols, score_cols, table
 
 

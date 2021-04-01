@@ -5,7 +5,7 @@ from jet_tools import PDGNames, DrawTrees, Components
 import itertools
 from matplotlib import pyplot as plt
 import numpy as np
-import awkward
+import awkward as ak
 
 
 def descendant_idxs(eventWise, *start_idxs):
@@ -75,7 +75,7 @@ def append_b_idxs(eventWise, silent=True, append=True):
         no_b_children = [len(set(children).intersection(b_idxs)) == 0
                          for children in eventWise.Children[b_idxs]]
         bidxs.append(b_idxs[no_b_children])
-    bidxs = awkward.fromiter(bidxs)
+    bidxs = ak.from_iter(bidxs)
     content = {name: bidxs}
     if append:
         eventWise.append(**content)
@@ -98,10 +98,10 @@ class Shower:
     """
     def __init__(self, particle_idxs, parents, children, labels, amalgam=False):
         self.amalgam = amalgam
-        self.particle_idxs = awkward.fromiter(particle_idxs)
-        self.parents = awkward.fromiter(parents)
-        self.children = awkward.fromiter(children)
-        self.labels = awkward.fromiter(labels)
+        self.particle_idxs = ak.from_iter(particle_idxs)
+        self.parents = ak.from_iter(parents)
+        self.children = ak.from_iter(children)
+        self.labels = ak.from_iter(labels)
         self.ranks = None  # exspensive, create as needed with find_ranks()
         self._find_roots()
 

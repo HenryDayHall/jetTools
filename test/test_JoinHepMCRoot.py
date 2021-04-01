@@ -17,11 +17,11 @@ def test_marry():
         # create a cut down verson of the root file
         contents = {name: getattr(rootreadout, name)[:n_events] for name in rootreadout.columns}
         columns = list(contents.keys())
-        restricted = Components.EventWise(os.path.join(dir_name, "restricted.awkd"), columns=columns, contents=contents)
+        restricted = Components.EventWise(os.path.join(dir_name, "restricted.parquet"), columns=columns, contents=contents)
         hepmc_file = os.path.join(data_dir, "mini.hepmc")
         hepmc = ReadHepmc.Hepmc(hepmc_file, 0, n_events)
         JoinHepMCRoot.marry(hepmc, restricted)
-        married_name = 'restricted_particles.awkd'
+        married_name = 'restricted_particles.parquet'
         married = Components.EventWise.from_file(os.path.join(dir_name, married_name))
         # check that the married file contains the columns of the components
         for column in married.columns:

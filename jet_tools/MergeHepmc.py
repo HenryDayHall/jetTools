@@ -1,5 +1,5 @@
 from jet_tools import ReadHepmc, Components
-import awkward
+import awkward as ak
 ##from ipdb import set_trace as st
 import os
 import numpy as np
@@ -134,12 +134,12 @@ def zip_eventWises(main_eventWise, inserted_eventWise, same_beamparticles=False)
         print("Warning eventWise objects differ in length")
     n_events = min(len(main_eventWise.Vertex_barcode), len(inserted_eventWise.Vertex_barcode))
     # we need to change the particle and vertex barcodes in the insert
-    free_vertex_barcode = awkward.fromiter([np.min(event)-1 for event in
+    free_vertex_barcode = ak.from_iter([np.min(event)-1 for event in
                                             main_eventWise.Vertex_barcode])
     new_vertex_barcode = inserted_eventWise.Vertex_barcode - free_vertex_barcode
     new_end_barcode = inserted_eventWise.End_vertex_barcode - free_vertex_barcode
     new_start_barcode = inserted_eventWise.Start_vertex_barcode - free_vertex_barcode
-    free_particle_barcode = awkward.fromiter([np.max(event)+1 for event in
+    free_particle_barcode = ak.from_iter([np.max(event)+1 for event in
                                               main_eventWise.Particle_barcode])
     new_particle_barcode = inserted_eventWise.Particle_barcode + free_particle_barcode
     inserted_eventWise.append(Vertex_barcode = new_vertex_barcode,
@@ -153,7 +153,7 @@ def zip_eventWises(main_eventWise, inserted_eventWise, same_beamparticles=False)
         main = getattr(main_eventWise, column)
         insert = getattr(inserted_eventWise, column)
         new_column = [a.tolist() + b.tolist() for a, b in zip(main, insert)]
-        new_content[column] = awkward.fromiter(new_column)
+        new_content[column] = ak.from_iter(new_column)
     main_eventWise.append(**new_content)
         
 

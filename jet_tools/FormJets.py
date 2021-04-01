@@ -7,7 +7,7 @@ import csv
 import scipy
 import scipy.spatial
 import sklearn.cluster
-import awkward
+import awkward as ak
 from matplotlib import pyplot as plt
 import matplotlib
 ##from ipdb import set_trace as st
@@ -717,12 +717,12 @@ class PseudoJet:
                 arrays[name].append([])
         for jet in pseudojets:
             assert jet.eventWise == pseudojets[0].eventWise
-            arrays[jet_name + "_RootInputIdx"][event_index].append(awkward.fromiter(jet.root_jetInputIdxs))
+            arrays[jet_name + "_RootInputIdx"][event_index].append(ak.from_iter(jet.root_jetInputIdxs))
             # if an array is deep it needs converting to an awkward array
-            ints = awkward.fromiter(jet._ints)
+            ints = ak.from_iter(jet._ints)
             for col_num, name in enumerate(jet.int_columns):
                 arrays[name.replace('PseudoJet', jet_name)][event_index].append(ints[:, col_num])
-            floats = awkward.fromiter(jet._floats)
+            floats = ak.from_iter(jet._floats)
             for col_num, name in enumerate(jet.float_columns):
                 if "_PerfectDenominator" in name:
                     continue
@@ -773,7 +773,7 @@ class PseudoJet:
         if event_index is None:
             event_index = eventWise.selected_index
         arrays = cls.create_updated_dict(pseudojets, jet_name, event_index, eventWise)
-        arrays = {name: awkward.fromiter(arrays[name]) for name in arrays}
+        arrays = {name: ak.from_iter(arrays[name]) for name in arrays}
         eventWise.append(**arrays)
 
     def check_params(self, eventWise, jet_name=None):
@@ -1216,7 +1216,7 @@ class PseudoJet:
         list_input_indices : list of list of int
             input indices idntifying the pseudojets to merge, sorted by pseudojet to be formed
         """
-        array_input_indices = awkward.fromiter(self._jets)
+        array_input_indices = ak.from_iter(self._jets)
         for input_indices in array_input_indices:
             self._merge_complete_jet(input_indices)
             # no need to move the other indices, they are inputidxs, they are not order sensative
@@ -3554,12 +3554,12 @@ def create_jetInputs(eventWise, filter_functions=[filter_obs, filter_pt_eta], ba
         contents["JetInputs_SourceIdx"].append(idx_selection)
         mask_here = np.full_like(eventWise.PT, False, dtype=bool)
         mask_here[idx_selection] = True
-        mask.append(awkward.fromiter(mask_here))
-    mask = awkward.fromiter(mask).astype(bool)
+        mask.append(ak.from_iter(mask_here))
+    mask = ak.from_iter(mask).astype(bool)
     eventWise.selected_index = None
     for name, source_name in zip(columns, sources):
         contents[name] += list(getattr(eventWise, source_name)[start_point:end_point][mask])
-    contents = {k:awkward.fromiter(v) for k, v in contents.items()}
+    contents = {k:ak.from_iter(v) for k, v in contents.items()}
     eventWise.append(**contents)
     return end_point == n_events
 
@@ -3910,18 +3910,18 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
         new_checkpoints += update_checkpoint_dict(checkpoint_content, checkpoint_hyper,
                                                   jets, check_here)
         if has_eigenvalues:
-            eigenvalues.append(awkward.fromiter(jets.eigenvalues))
+            eigenvalues.append(ak.from_iter(jets.eigenvalues))
         jets = jets.split()
         if not checked and len(jets) > 0:
             assert jets[0].check_params(eventWise), f"Jet parameters don't match recorded parameters for {jet_name}"
             checked = True
         updated_dict = jet_class.create_updated_dict(jets, jet_name, event_n, eventWise, updated_dict)
-    updated_dict = {name: awkward.fromiter(updated_dict[name]) for name in updated_dict}
+    updated_dict = {name: ak.from_iter(updated_dict[name]) for name in updated_dict}
     if new_checkpoints:
-        checkpoint_content = {k: awkward.fromiter(v) for k, v in checkpoint_content.items()}
+        checkpoint_content = {k: ak.from_iter(v) for k, v in checkpoint_content.items()}
         updated_dict.update(checkpoint_content)
     if has_eigenvalues:
-        updated_dict[jet_name + "_Eigenvalues"] = awkward.fromiter(eigenvalues)
+        updated_dict[jet_name + "_Eigenvalues"] = ak.from_iter(eigenvalues)
     eventWise.append(**updated_dict)
     return end_point == n_events
 
@@ -4078,9 +4078,9 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
         jet_pt = []
         for i, j_pt in enumerate(all_jet_pt):
             jet_pt.append(j_pt[jet_parent[i] == -1])
-        jet_pt = awkward.fromiter(jet_pt)
+        jet_pt = ak.from_iter(jet_pt)
     jet_child1 = getattr(eventWise, jet_name + "_Child1")
-    empty = awkward.fromiter([])
+    empty = ak.from_iter([])
     for pts, child1s in zip(jet_pt, jet_child1):
         pts = pts.flatten()
         try:
@@ -4093,10 +4093,10 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
         else:
             jet_idxs.append(empty)
             continue
-        long_enough = awkward.fromiter((i for i, children in zip(pt_passes, child1s[pt_passes])
+        long_enough = ak.from_iter((i for i, children in zip(pt_passes, child1s[pt_passes])
                                         if sum(children == -1) >= min_ntracks))
         jet_idxs.append(long_enough)
-    return awkward.fromiter(jet_idxs)
+    return ak.from_iter(jet_idxs)
 
 
 def check_for_jet(eventWise, parameters, name_start=None, pottentials=None):
@@ -4496,7 +4496,8 @@ def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_clas
 if __name__ == '__main__':
     #InputTools.pre_selections = InputTools.PreSelections(
     #eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.awkd').strip()
-    eventWise_path = "../megaIgnore/basis_2k.awkd"
+    #eventWise_path = "../megaIgnore/basis_2k.awkd"
+    eventWise_path = "./mini_data/mini.hepmc.awkd"
     if eventWise_path:
         eventWise = Components.EventWise.from_file(eventWise_path)
         event_num = InputTools.get_literal("Event number? ", int)

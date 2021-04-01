@@ -3,7 +3,7 @@ from jet_tools import FormJets, CompareClusters, Components, InputTools,\
                         PlottingTools, AreaMeasures, MassPeaks
 from matplotlib import pyplot as plt
 #from ipdb import set_trace as st
-import awkward
+import awkward as ak
 import numpy as np
 import scipy.stats
 
@@ -21,9 +21,9 @@ def plot_rapidity_phi_offset(jet_name, eventWise,
     # zeroth axis has the full jet kinematics
     ax = ax_arr[0]
     ax.set_title("Entire jets")
-    rapidity_distance = (awkward.fromiter(rapidity_in)
+    rapidity_distance = (ak.from_iter(rapidity_in)
                          - eventWise.DetectableTag_Rapidity).flatten()
-    phi_distance = (awkward.fromiter(phi_in) - eventWise.DetectableTag_Phi).flatten()
+    phi_distance = (ak.from_iter(phi_in) - eventWise.DetectableTag_Phi).flatten()
     phi_distance = Components.raw_to_angular_distance(phi_distance)
     # print the mean distance
     ax.scatter([0], [0], s=5, c='k', marker='o')
@@ -42,9 +42,9 @@ def plot_rapidity_phi_offset(jet_name, eventWise,
     # the first axis has only the signal content of the jet
     ax = ax_arr[1]
     ax.set_title("Signal content of jets")
-    tag_rapidity_distance = (awkward.fromiter(tag_rapidity_in)
+    tag_rapidity_distance = (ak.from_iter(tag_rapidity_in)
                              - eventWise.DetectableTag_Rapidity).flatten()
-    tag_phi_distance = (awkward.fromiter(tag_phi_in) - eventWise.DetectableTag_Phi).flatten()
+    tag_phi_distance = (ak.from_iter(tag_phi_in) - eventWise.DetectableTag_Phi).flatten()
     tag_phi_distance = Components.raw_to_angular_distance(tag_phi_distance)
     # print the mean distance
     tag_mean_distance = np.nanmean(np.sqrt(tag_rapidity_distance**2 + tag_phi_distance**2))
@@ -78,8 +78,8 @@ def plot_PT(jet_name, eventWise, pt_in, tag_pt_in, ax_arr=None):
         fig, ax_arr = plt.subplots(1, 3)
         fig.suptitle(jet_name)
     # flatten both
-    pt_in = awkward.fromiter(pt_in).flatten()
-    tag_pt_in = awkward.fromiter(tag_pt_in).flatten()
+    pt_in = ak.from_iter(pt_in).flatten()
+    tag_pt_in = ak.from_iter(tag_pt_in).flatten()
     pt_detectable = eventWise.DetectableTag_PT.flatten()
     # set up
     colour = eventWise.DetectableTag_Mass.flatten()

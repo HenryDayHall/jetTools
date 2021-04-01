@@ -6,7 +6,7 @@ import pytest
 import numpy as np
 import numpy.testing as tst
 from test.tools import TempTestDir
-import awkward
+import awkward as ak
 from jet_tools import MassPeaks, Components, Constants
 
 # WARNING; this was not written with consistent angular/linear momentums
@@ -23,9 +23,9 @@ def test_order_tagged_jets():
     params['Jet_Tags'] = []
     params['Jet_PT'] = []
     params['Jet_Child1'] = []
-    params = {key: [awkward.fromiter(v)] for key, v in params.items()}
+    params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         eventWise.selected_index = 0
         filtered_event_idxs = []
@@ -39,9 +39,9 @@ def test_order_tagged_jets():
     params['Jet_PT'] = [[60, 10, 40], [100, 40, 50], [40, 40, 40]]
     params['Jet_Bobble'] = [[-5, 1, 1], [0, 0, -10], [12, 20, 40]]
     params['Jet_Child1'] = [[1, -1, -1], [-1, 5, -1], [-1, -1, 7]]
-    params = {key: [awkward.fromiter(v)] for key, v in params.items()}
+    params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         eventWise.selected_index = 0
         filtered_event_idxs = [0, 1]
@@ -61,9 +61,9 @@ def test_combined_jet_mass():
     params['Jet_Py'] = []
     params['Jet_Pz'] = []
     params['Jet_Energy'] = []
-    params = {key: [awkward.fromiter(v)] for key, v in params.items()}
+    params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         eventWise.selected_index = 0
         found = MassPeaks.combined_jet_mass(eventWise, jet_name, [])
@@ -76,9 +76,9 @@ def test_combined_jet_mass():
     params['Jet_Py'] = [[0, 0, 0], [100, 0, 50], [70, 0, 0], [0]]
     params['Jet_Pz'] = [[0, 0, 0], [100, 0, 50], [1, 0, 0], [0]]
     params['Jet_Energy'] = [[0, 0, 0], [10, 40, 10], [400, 40, 40], [10]]
-    params = {key: [awkward.fromiter(v)] for key, v in params.items()}
+    params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         eventWise.selected_index = 0
         for i, expected in enumerate([0, 40, np.sqrt(400**2 - 1 - 70**2 - 40**2), np.sqrt(99)]):
@@ -96,9 +96,9 @@ def test_cluster_mass():
     params['Py'] = []
     params['Pz'] = []
     params['Energy'] = []
-    params = {key: [awkward.fromiter(v)] for key, v in params.items()}
+    params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         eventWise.selected_index = 0
         found = MassPeaks.cluster_mass(eventWise, [])
@@ -109,9 +109,9 @@ def test_cluster_mass():
     params['Py'] = [0, 0, -70, 0]
     params['Pz'] = [0, 0, 1, 0]
     params['Energy'] = [0, 40, 400, 10]
-    params = {key: [awkward.fromiter(v)] for key, v in params.items()}
+    params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         eventWise.selected_index = 0
         for i, expected in enumerate([0, 40, np.sqrt(400**2 - 1 - 70**2 - 40**2), np.sqrt(99)]):
@@ -141,9 +141,9 @@ def test_smallest_angle_parings():
     params['Jet_Tags'] = []
     params['Jet_Energy'] = []
     params['Jet_Child1'] = []
-    params = {key: [awkward.fromiter(v)] for key, v in params.items()}
+    params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         eventWise.selected_index = 0
         found = MassPeaks.smallest_angle_parings(eventWise, jet_name, [])
@@ -157,9 +157,9 @@ def test_smallest_angle_parings():
     params['Jet_Rapidity'] = [[0, 0, 0], [100, 0, 50], [70, 0, 0], [0, 5]]
     params['Jet_Child1'] = [[1, -1, -1], [-1, 5, -1], [-1, -1, 7], [-1, -1]]
     params['Jet_Tags'] = [[0], [], [1], []]
-    params = {key: [awkward.fromiter(v)] for key, v in params.items()}
+    params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         eventWise.selected_index = 0
         found = MassPeaks.smallest_angle_parings(eventWise, jet_name, [0, 1, 2])
@@ -167,9 +167,9 @@ def test_smallest_angle_parings():
         assert set(found[0]) == {0, 2}
         found = MassPeaks.smallest_angle_parings(eventWise, jet_name, [1, 2])
         assert len(found) == 0
-    params['Jet_Tags'] = [awkward.fromiter([[0], [5], [1], [7]])]
+    params['Jet_Tags'] = [ak.from_iter([[0], [5], [1], [7]])]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         eventWise.selected_index = 0
         found = MassPeaks.smallest_angle_parings(eventWise, jet_name, [0, 1, 2, 3])
@@ -221,10 +221,10 @@ def test_all_smallest_angles():
     params['Jet_Tags'] += [[[1], []]]
     params['Jet_Child1'] += [[[1, -1, -1], [4, -1, -1]]]
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3]]]
-    prep_params = {key: awkward.fromiter([awkward.fromiter(e) for e in v])for key, v in params.items()}
+    prep_params = {key: ak.from_iter([ak.from_iter(e) for e in v])for key, v in params.items()}
     # check this results in no masses
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**prep_params)
         found = MassPeaks.all_smallest_angles(eventWise, jet_name, 0)
         assert len(found) == 0
@@ -271,10 +271,10 @@ def test_all_smallest_angles():
     params['Jet_Child1'] += [[[1, -1, -1], [4, -1, -1], [-1, 8, -1], [10, -1, -1], [13, -1, -1]]]
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3], [7, -1, 7], [-1, 9, 9], [12, -1, 12]]]
     expected_masses += [np.sqrt(20**2 - 3*4), np.sqrt(11**2 - 3*4)]
-    prep_params = {key: awkward.fromiter([awkward.fromiter(e) for e in v])for key, v in params.items()}
+    prep_params = {key: ak.from_iter([ak.from_iter(e) for e in v])for key, v in params.items()}
     # check this results in the predicted masses
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**prep_params)
         found = MassPeaks.all_smallest_angles(eventWise, jet_name, 0)
         tst.assert_allclose(sorted(found), sorted(expected_masses))
@@ -352,11 +352,11 @@ def test_all_jet_masses():
     params['Jet_Tags'] += [[[1], [], [4]]]
     params['Jet_Child1'] += [[[1, -1, -1], [4, -1, -1], [-1, 8, -1]]]
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3], [7, -1, 7]]]
-    prep_params = {key: awkward.fromiter([awkward.fromiter(e) for e in v])for key, v in params.items()}
+    prep_params = {key: ak.from_iter([ak.from_iter(e) for e in v])for key, v in params.items()}
     expected_masses += [15.]
     # check this results in the predicted masses
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**prep_params)
         found = MassPeaks.all_jet_masses(eventWise, jet_name, 0)
         tst.assert_allclose(found, expected_masses)
@@ -433,10 +433,10 @@ def test_all_PT_pairs():
     expected[expected_order.index((1, 3))].append(mass)
     mass = np.sqrt(16**2 - 4**2 - 1)
     expected[expected_order.index((2, 3))].append(mass)
-    prep_params = {key: awkward.fromiter([awkward.fromiter(e) for e in v])for key, v in params.items()}
+    prep_params = {key: ak.from_iter([ak.from_iter(e) for e in v])for key, v in params.items()}
     # check this results in the predicted masses
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**prep_params)
         _, pairs, pair_masses = MassPeaks.all_PT_pairs(eventWise, jet_name, jet_pt_cut=0)
         err_start = f"All expected = {list(zip(expected_order, expected))}\n"
@@ -491,10 +491,10 @@ def test_all_doubleTagged_jets():
     params['Jet_Child1'] += [[[1, -1, -1], [4, -1, -1], [-1, 8, -1], [11, -1, -1]]]
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3], [7, -1, 7], [-1, 9, 9]]]
     expected = sorted([np.sqrt(10**2 - 3), np.sqrt(5**2 - 3)])
-    prep_params = {key: awkward.fromiter([awkward.fromiter(e) for e in v])for key, v in params.items()}
+    prep_params = {key: ak.from_iter([ak.from_iter(e) for e in v])for key, v in params.items()}
     # check this results in the predicted masses
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**prep_params)
         masses = MassPeaks.all_doubleTagged_jets(eventWise, jet_name, 2)
         tst.assert_allclose(sorted(masses), expected)
@@ -571,10 +571,10 @@ def test_link_tags_to_hard():
     hard += [[10]]
     expected_hard += [[[1]]]
     expected_created += [[[[2]]]]
-    contents = {k: awkward.fromiter(v) for k, v in contents.items()}
+    contents = {k: ak.from_iter(v) for k, v in contents.items()}
     n_events = len(hard)
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
         for i in range(n_events):
             eventWise.selected_index = i
@@ -627,10 +627,10 @@ def test_find_additional_decay_product():
     contents["MCPID"] += [[10, -5, 7, 7]]
     wanted = [7]
     expected += [[[2, 3]]]
-    contents = {k: awkward.fromiter(v) for k, v in contents.items()}
+    contents = {k: ak.from_iter(v) for k, v in contents.items()}
     n_events = len(wanted)
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
         for i in range(n_events):
             eventWise.selected_index = i
@@ -732,10 +732,10 @@ def test_descendants_masses():
     expected_mass_ad[10] += [[np.sqrt(100 - 3)]]
     expected_tags_jiad[10] += [[{1, 2}]]
     expected_mass_jiad[10] += [[np.sqrt(100 - 3)]]
-    contents = {k: awkward.fromiter(v) for k, v in contents.items()}
+    contents = {k: ak.from_iter(v) for k, v in contents.items()}
     n_events = len(hard)
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
         found_tags_ji, found_mass_ji = MassPeaks.descendants_masses(eventWise, hard,
                                                       additional_decay_pid=None,
@@ -753,7 +753,7 @@ def test_descendants_masses():
                             f"found mass = {mass}\n"
                     tst.assert_allclose(expected_mass_ji[pid][i][pos], mass,
                                         err_msg=err_message)
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
         found_tags_ad, found_mass_ad = MassPeaks.descendants_masses(eventWise, hard,
                                                       additional_decay_pid=3,
@@ -771,7 +771,7 @@ def test_descendants_masses():
                             f"found mass = {mass}\n"
                     tst.assert_allclose(expected_mass_ad[pid][i][pos], mass,
                                         err_msg=err_message)
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
         found_tags_jiad, found_mass_jiad = MassPeaks.descendants_masses(eventWise, hard,
                                                       additional_decay_pid=3,

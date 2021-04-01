@@ -3,13 +3,14 @@ import pickle
 import warnings
 import os
 ##from ipdb import set_trace as st
-import awkward
+import awkward as ak
 import uproot
 import numpy as np
 #from jet_tools import Constants, InputTools
 from jet_tools import Constants, InputTools
 import jet_tools
 import pygit2
+
 
 def flatten(nested):
     """
@@ -128,7 +129,7 @@ def _apply_array_func(func, depth, *nested):
         for parts in zip(*nested):
             out.append(_apply_array_func(func, depth-1, *parts))
     try:
-        return awkward.fromiter(out)
+        return ak.from_iter(out)
     except TypeError:
         return out
 
@@ -274,6 +275,34 @@ class git_properties:
         return string
 
 
+def update_awkward0_to_1(old_path, new_path=None, delete_old=True):
+    try:
+        import awkward0
+    except ModuleNotFoundError:
+        message = "Updating an awkward v0 data file requires the awkward0 package\n" +\
+                  "If you use conda install it with;\n" + \
+                  "conda install -c conda-forge awkward0"
+        raise ModuleNotFoundError(message)
+    old_data = awkward0.load(old_path)
+    if isinstance(old_data, awkward0.AwkwardArray):
+        new_data = ak.from_awkward0(old_data)
+    else:
+        new_data = {}
+        for key, value in old_data.items():
+            try:
+                updated = ak.from_awkward0(value)[np.newaxis]
+            except TypeError:
+                updated = ak.from_iter([value])
+            new_data[key] = updated
+        new_data = ak.zip(new_data, depth_limit=1)
+    if new_path is not None:
+        ak.to_parquet(new_data, new_path)
+        if delete_old:
+            os.remove(old_path)
+    return new_data
+
+
+
 class EventWise:
     """The most basic properties of collections that exist in an eventwise sense"""
     selected_index = None
@@ -298,7 +327,8 @@ class EventWise:
             this length beign the number of events
         hyperparameter_columns : list
             members of the contents that should be accessable as attributes
-            but may not be iterable and will not be equal to the number of events
+            but may not be iterable and will
+            not be equal to the number of events
 
         """
         self._loaded_contents = {}  # keep columns that have been accessed in ram
@@ -314,12 +344,16 @@ class EventWise:
             self.hyperparameter_columns = hyperparameter_columns
         else:
             self.hyperparameter_columns = []
+        self._column_contents = {}
         if contents is not None:
-            # maintain lazy loading
-            self._column_contents = contents
-        else:
-            self._column_contents = {}
-        assert len(set(self.columns)) == len(self.columns), f"Duplicates in columns; {self.columns}"
+            for key, value in contents.items():
+                try:
+                    value = ak.from_awkward0(value)[np.newaxis]
+                except TypeError:
+                    value = ak.from_iter([value])
+                self._column_contents[key] = value
+        assert len(set(self.columns)) == len(self.columns),\
+            f"Duplicates in columns; {self.columns}"
         self._alias_dict = self._gen_alias()
         self.hyperparameters = {}
         self.git_properties = git_properties(gitdict)
@@ -337,15 +371,15 @@ class EventWise:
         """
         alias_dict = {}
         if 'alias' in self._column_contents:
-            for row in self._column_contents['alias']:
+            for row in self._column_contents['alias'][0]:
                 alias_dict[row[0]] = row[1]
                 self.columns.append(row[0])
         else:
             try:
-                self._column_contents['alias'] = awkward.fromiter([])
+                self._column_contents['alias'] = ak.from_iter([[]])
             except TypeError:
-                self._column_contents = {k:v for k, v in self._column_contents.items()}
-                self._column_contents['alias'] = awkward.fromiter([])
+                self._column_contents = {k: v for k, v in self._column_contents.items()}
+                self._column_contents['alias'] = ak.from_iter([[]])
         return alias_dict
 
     def _remove_alias(self, to_remove):
@@ -359,13 +393,13 @@ class EventWise:
             alisas name to remove
 
         """
-        alias_keys = list(self._column_contents['alias'][:, 0])
-        alias_list = list(self._column_contents['alias'])
+        alias_keys = list(self._column_contents['alias'][0, :, 0])
+        alias_list = list(self._column_contents['alias'][0])
         alias_idx = alias_keys.index(to_remove)
         # if to_remove is not infact an alias the line above will throw an error
         del self._alias_dict[to_remove]
         del alias_list[alias_idx]
-        self._column_contents = {**self._column_contents, 'alias': awkward.fromiter(alias_list)}
+        self._column_contents['alias'] = ak.from_iter([alias_list])
         self.columns.remove(to_remove)
 
     def add_alias(self, name, target):
@@ -381,9 +415,9 @@ class EventWise:
         """
         assert target in self.columns
         assert name not in self.columns
-        alias_list = self._column_contents['alias'].tolist()
+        alias_list = self._column_contents['alias'][0].tolist()
         alias_list.append([name, target])
-        self._column_contents = {**self._column_contents, 'alias': awkward.fromiter(alias_list)}
+        self._column_contents['alias'] = ak.from_iter([alias_list])
         self._alias_dict[name] = target
         self.columns.append(name)
 
@@ -412,16 +446,18 @@ class EventWise:
                     return self._loaded_contents[attr_name][self.selected_index]
                 return self._loaded_contents[attr_name]
             except KeyError:  # it hasn't been loaded
-                try:
-                    self._loaded_contents[attr_name] = self._column_contents[attr_name][:]
-                except TypeError:  # cannot be indexed
-                    self._loaded_contents[attr_name] = self._column_contents[attr_name]
+                #try:
+                self._loaded_contents[attr_name] =\
+                    self._column_contents[attr_name][0]
+                #except TypeError:  # cannot be indexed
+                #    self._loaded_contents[attr_name] =\
+                #        self._column_contents[attr_name]
                 return getattr(self, attr_name)
-            except AttributeError: # we dont have a loaded dict yet
-                self._loaded_contents = {}
-                return getattr(self, attr_name)
+            #except AttributeError:  # we dont have a loaded dict yet
+            #    self._loaded_contents = {}
+            #    return getattr(self, attr_name)
         if attr_name in self.hyperparameter_columns:
-            return self._column_contents[attr_name]
+            return self._column_contents[attr_name][0]
         raise AttributeError(f"{self.__class__.__name__} does not have {attr_name}")
 
     def match_indices(self, attr_name, match_from, match_to=None, event_n=None):
@@ -479,7 +515,7 @@ class EventWise:
                 out = [row[m] for m, row in zip(mask, attr)]
         else:
             out = [row[m] for m, row in zip(match_from, attr)]
-        return awkward.fromiter(out)
+        return ak.from_iter(out)
 
     def __dir__(self):
         """Overiding the __dir__ to add the columns and hyperparameter_columns """
@@ -487,27 +523,30 @@ class EventWise:
         return sorted(new_attrs)
 
     def __str__(self):
-        """ Overrridign the string conversion with a simple description """
+        """ Overridign the string conversion with a simple description """
         msg = f"<EventWise with {len(self.columns)} columns;" +\
               f" {os.path.join(self.dir_name, self.save_name)}>"
         return msg
 
     def __eq__(self, other):
         """ Assumeing two eventwise objects saved in the same place are the same object """
-        return self.save_name == other.save_name and self.dir_name == other.dir_name
+        return self.save_name == other.save_name and\
+                self.dir_name == other.dir_name
 
     def write(self, update_git_properties=False):
         """Write to disk"""  # TODO, could append mode speed this up?
         path = os.path.join(self.dir_name, self.save_name)
-        assert len(self.columns) == len(set(self.columns)), "Columns contains duplicates"
+        assert len(self.columns) == len(set(self.columns)),\
+                "Columns contains duplicates"
         non_alias_cols = [c for c in self.columns if c not in self._alias_dict]
-        column_order = awkward.fromiter(non_alias_cols)
+        column_order = ak.from_iter(non_alias_cols)
         #try:
         #    del self._column_contents['column_order']
         #except KeyError:
         #    pass
-        non_alias_hcols = [c for c in self.hyperparameter_columns if c not in self._alias_dict]
-        hyperparameter_column_order = awkward.fromiter(non_alias_hcols)
+        non_alias_hcols = [c for c in self.hyperparameter_columns
+                           if c not in self._alias_dict]
+        hyperparameter_column_order = ak.from_iter(non_alias_hcols)
         #try:
         #    del self._column_contents['hyperparameter_column_order']
         #except KeyError:
@@ -518,17 +557,38 @@ class EventWise:
         all_content = {}
         # must happen in this order so the new column order overwrites the old
         all_content.update(self._column_contents)
-        all_content['column_order'] = column_order
-        all_content['hyperparameter_column_order'] = hyperparameter_column_order
+        all_content['column_order'] = column_order[np.newaxis]
+        all_content['hyperparameter_column_order'] =\
+            hyperparameter_column_order[np.newaxis]
         if update_git_properties:
             self.git_properties.update_latest()
+        # as the gitdict has varing types, it is easiest
+        # to treat it in the same manner as the hyper parameters
+        for key, value in self.git_properties.gitdict.items():
+            all_content["gitdict_" + key] = ak.from_iter([value])
         # turn the gitdict into a list of tuples
         # this prevents clashes with other parts of the code that assume everhting is
         # basically an awkward array
-        gittuples = awkward.fromiter([(key, value) for key, value
-                                      in self.git_properties.gitdict.items()])
-        all_content['gitdict'] = gittuples
-        awkward.save(path, all_content, mode='w')
+        #gittuples = ak.from_iter([(key, value) for key, value
+        #                          in self.git_properties.gitdict.items()])
+        #all_content['gitdict'] = gittuples[np.newaxis]
+        try:
+            zipped_content = ak.zip(all_content, depth_limit=1)
+            ak.to_parquet(zipped_content, path)
+        except Exception as ambiguous:
+            for key in all_content:
+                subset = {key: all_content[key]}
+                try:
+                    zipped_content = ak.zip(subset, depth_limit=1)
+                    ak.to_parquet(zipped_content, path)
+                except Exception as e:
+                    msg = f"{type(e)} encountered when writing {key}"
+                    jet_tools.st()
+                    raise Exception(msg)
+            jet_tools.st()
+            raise Exception("No single key causing write error" + str(ambiguous))
+            
+                
 
     @classmethod
     def from_file(cls, path):
@@ -546,16 +606,31 @@ class EventWise:
             loaded eventWise object
         
         """
-        contents = awkward.load(path)
-        columns = list(contents['column_order'])
-        hyperparameter_columns = list(contents['hyperparameter_column_order'])
-        if 'gitdict' in contents:  # it will appear as a list of tuples
-            gitdict = {key: value for key, value in contents['gitdict']}
-        else:  # the file format is outdated
+        if path.endswith(".awkd"):
+            new_path = path[-5:] + ".parquet"
+            print("Old style data file," +
+                  f"will attempt to update {path} to {new_path}")
+            update_awkward0_to_1(path, new_path)
+            path = new_path
+        contents = ak.from_parquet(path)
+        columns = list(contents['column_order'][0])
+        hyperparameter_columns =\
+            list(contents['hyperparameter_column_order'][0])
+        gitdict_prefix = "gitdict_"
+        len_prefix = len(gitdict_prefix)
+        gitdict = {key[len_prefix:]: contents[key][0]
+                   for key in ak.fields(contents)
+                   if key.startswith(gitdict_prefix)}
+        #if 'gitdict' in contents:  # it will appear as a list of tuples
+        #    gitdict = {key: value for key, value in contents['gitdict'][0]}
+        if not gitdict:  # the file format is outdated
             gitdict = 'old'
+        # the contents have the one dim 0th axis, so add them later
         new_eventWise = cls(path, columns=columns,
                             hyperparameter_columns=hyperparameter_columns,
-                            contents=contents, gitdict=gitdict)
+                            gitdict=gitdict)
+        new_eventWise._column_contents = contents
+        new_eventWise._alias_dict = new_eventWise._gen_alias()
         return new_eventWise
 
     def append(self, **new_content):
@@ -584,7 +659,8 @@ class EventWise:
                 if name in self.columns:
                     self.remove(name)
             self.columns += New_columns
-            self._column_contents = {**self._column_contents, **new_content}
+            for key in new_content:
+                self._column_contents[key] = new_content[key][np.newaxis]
             self.write(update_git_properties=True)
 
     def append_hyperparameters(self, **new_content):
@@ -613,7 +689,8 @@ class EventWise:
                 if name in self.hyperparameter_columns:
                     self.remove(name)
             self.hyperparameter_columns += New_columns
-            self._column_contents = {**self._column_contents, **new_content}
+            for key in new_content:
+                self._column_contents[key] = ak.from_iter([new_content[key]])
             self.write(update_git_properties=True)
 
     def remove(self, col_name):
@@ -683,9 +760,12 @@ class EventWise:
             else:
                 raise KeyError(f"Don't have a column called {old_name}")
             if not isinstance(self._column_contents, dict):
-                self._column_contents = {k:v for k, v in self._column_contents.items()}
+                self._column_contents = {k: v for k, v in self._column_contents.items()}
             self._column_contents[new_name] = self._column_contents[old_name]
             del self._column_contents[old_name]
+        if name in self._loaded_contents:
+            self._loaded_contents[new_name] = self._loaded_contents[old_name]
+            del self._loaded_contents[old_name]
 
     def rename_prefix(self, old_prefix, new_prefix):
         """
@@ -863,11 +943,11 @@ class EventWise:
         # not thread safe....
         self.selected_index = None
         # decide where the fragments will go
-        name_format = self.save_name.split('.', 1)[0] + "_" + part_name + "{}.awkd"
+        name_format = self.save_name.split('.', 1)[0] + "_" + part_name + "{}.parquet"
         if 'dir_name' in kwargs:
             save_dir = kwargs['dir_name']
         else:
-            save_dir = os.path.join(self.dir_name, name_format.replace('{}.awkd', ''))
+            save_dir = os.path.join(self.dir_name, name_format.replace('{}.parquet', ''))
         try:
             os.mkdir(save_dir)
         except FileExistsError:
@@ -894,7 +974,8 @@ class EventWise:
                     # append none as a placeholder
                     new_contents.append(None)
                 else:
-                    new_content = {k: self._column_contents[k][index_list] for k in per_event_cols}
+                    new_content = {k: self._column_contents[k][:, index_list]
+                                   for k in per_event_cols}
                     new_contents.append(new_content)
         else:
             for lower, upper in zip(lower_bounds, upper_bounds):
@@ -904,7 +985,8 @@ class EventWise:
                     # append none as a placeholder
                     new_contents.append(None)
                 else:
-                    new_content = {k: self._column_contents[k][lower:upper] for k in per_event_cols}
+                    new_content = {k: self._column_contents[k][:, lower:upper]
+                                   for k in per_event_cols}
                     new_contents.append(new_content)
         # if no dupes only put the unchanged content in the first event
         no_dups = kwargs.get('no_dups', True)
@@ -914,8 +996,10 @@ class EventWise:
         # add the hyperparameters to all things...
         hyper_param_dict = {name: self._column_contents[name] for
                             name in self.hyperparameter_columns}
-        unchanged_parts = {k: self._column_contents[k][:] for k in self._column_contents.keys()
-                           if k not in per_event_cols and k not in hyper_param_dict}
+        unchanged_parts = {k: self._column_contents[k][:] for k in
+                           self._column_contents.keys()
+                           if k not in per_event_cols and
+                           k not in hyper_param_dict}
         for new_content in new_contents:
             if new_content is None:
                 all_paths.append(None)
@@ -974,14 +1058,19 @@ class EventWise:
         root_dir = '/'.join(dir_name.split('/')[:-1])
         save_base = dir_name.split('/')[-1].split('_', 1)[0]
         for name in os.listdir(dir_name):
-            if not name.endswith('.awkd'):
+            if not name.endswith('.awkd') and not name.endswith(".parquet"):
                 subdir_name = os.path.join(dir_name, name)
-                merged_name = cls.recursive_combine(subdir_name, check_for_dups, del_fragments)
-                os.rename(merged_name, subdir_name + ".awkd")
-        fragments = [n for n in os.listdir(dir_name) if n.endswith('.awkd')]
-        combined_eventWise = cls.combine(dir_name, save_base, fragments, check_for_dups, del_fragments=True)
-        joined_name = os.path.join(root_dir, save_base+".awkd")
-        os.rename(os.path.join(combined_eventWise.dir_name, combined_eventWise.save_name),
+                merged_name = cls.recursive_combine(subdir_name,
+                                                    check_for_dups,
+                                                    del_fragments)
+                os.rename(merged_name, subdir_name + ".parquet")
+        fragments = [n for n in os.listdir(dir_name) if
+                     n.endswith('.awkd') or n.endswith(".parquet")]
+        combined_eventWise = cls.combine(dir_name, save_base, fragments,
+                                         check_for_dups, del_fragments=True)
+        joined_name = os.path.join(root_dir, save_base+".parquet")
+        os.rename(os.path.join(combined_eventWise.dir_name,
+                               combined_eventWise.save_name),
                   joined_name)
         if del_fragments:
             os.rmdir(dir_name)
@@ -1031,8 +1120,8 @@ class EventWise:
         in_dir = os.listdir(dir_name)
         if fragments is None:
             fragments = [name for name in in_dir
-                         if name.startswith(save_base)
-                         and name.endswith(".awkd")]
+                         if name.startswith(save_base) and
+                         (name.endswith(".awkd") or name.endswith(".parquet"))]
         columns = []
         hyperparameter_columns = set()
         contents = {}
@@ -1042,38 +1131,42 @@ class EventWise:
         for fragment_n, fragment in enumerate(fragments):
             path = os.path.join(dir_name, fragment)
             try:
-                content_here = awkward.load(path)
+                if path.endwith('.awkd'):
+                    content_here = update_awkward0_to_1(path)
+                else:
+                    content_here = ak.from_parquet(path)
             except Exception:
                 print(f"Problem in {path}, skipping")
                 continue
             # check hyperparameters match and add as needed
-            found_hcols = set(content_here.get("hyperparameter_column_order", []))
+            found_hcols = set(content_here.get("hyperparameter_column_order", [[]]))[0]
             # if we cannot find a column order try Event_n
-            column_name = getattr(content_here, "column_order", ["Event_n"])[0]
+            column_name = getattr(content_here, "column_order", [["Event_n"]])[0][0]
             # if we cannot fnd the column return 1
-            segment_length = len(content_here.get(column_name, [None]))
+            segment_length = len(content_here.get(column_name, [[None]])[0])
             if found_hcols:  # check they are the same here
                 for name in found_hcols:
                     if name not in hyperparameter_columns:
                         # it is a new hyperparameter
                         hyperparameter_columns.add(name)
                         if name in weighted_average:
-                            hyperparameter_to_average[name] = [content_here[name]], [segment_length]
+                            hyperparameter_to_average[name] =\
+                                [content_here[name][0]], [segment_length]
                         else:
-                            contents[name] = content_here[name]
+                            contents[name] = content_here[name][0]
                     elif name in weighted_average:
                         # it is not a new hyper parameter and take an average
-                        hyperparameter_to_average[name][0].append(content_here[name])
+                        hyperparameter_to_average[name][0].append(content_here[name][0])
                         hyperparameter_to_average[name][1].append(segment_length)
                     else:  # we have seen it before, check for match
                         error_msg = f"Missmatch in hyperparameter {name}"
                         try:
-                            np.testing.assert_allclose(content_here[name], contents[name],
+                            np.testing.assert_allclose(content_here[name][0], contents[name],
                                                        err_msg=error_msg)
                         except TypeError:
-                            assert content_here[name] == contents[name], error_msg
+                            assert content_here[name][0] == contents[name], error_msg
             # update columns
-            for name in content_here['column_order']:
+            for name in content_here['column_order'][0]:
                 if name not in columns:
                     columns.append(name)
                     # add padding
@@ -1081,34 +1174,35 @@ class EventWise:
             # then go through the contents adding what is foud, but do not flatten
             for key in columns:
                 if key not in content_here:
-                    contents[key].append([]) # placeholder
+                    contents[key].append([])  # placeholder
                 elif check_for_dups:
                     if key not in pickle_strs:
-                        pickle_strs[key] = pickle.dumps(content_here[key])
-                        contents[key].append(content_here[key])
-                    elif pickle_strs[key] != pickle.dumps(content_here[key]):
-                        contents[key].append(content_here[key])
+                        pickle_strs[key] = pickle.dumps(content_here[key][0])
+                        contents[key].append(content_here[key][0])
+                    elif pickle_strs[key] !=\
+                            pickle.dumps(content_here[key][0]):
+                        contents[key].append(content_here[key][0])
                     else:  # need to add a placeholder
                         contents[key].append([])
                 else:
-                    contents[key].append(content_here[key])
+                    contents[key].append(content_here[key][0])
             # anythign else should be the sma ein all instances,
             # or only be found once
             for key in content_here:
                 if key in hyperparameter_columns or key in columns:
                     continue  # already been delt with
                 if key not in contents:
-                    contents[key] = content_here[key]
-                    pickle_strs[key] = pickle.dumps(content_here[key])
+                    contents[key] = content_here[key][0]
+                    pickle_strs[key] = pickle.dumps(content_here[key][0])
                 else:
-                    pickle_strs[key] == pickle.dumps(content_here[key]), f"What is {key}?"
+                    pickle_strs[key] == pickle.dumps(content_here[key][0]), f"What is {key}?"
         # sort out the columns that should be averaged
         for name, (values, lengths) in hyperparameter_to_average.items():
             contents[name] = np.average(values, weights=lengths)
         # make all non hyperparameters into awkward arrays
         for key in contents:
             if key not in hyperparameter_columns:
-                contents[key] = awkward.fromiter(contents[key])
+                contents[key] = ak.from_iter(contents[key])
         # if it's possible to order the contents correctly, do so
         if "Event_n" in contents:
             # assume that each fragment contains a continuous set of events
@@ -1121,7 +1215,7 @@ class EventWise:
                 contents[key] = contents[key].flatten()
             lengths = {len(contents[key]) for key in columns}
             assert len(lengths) == 1, "Columns with differing length, but no Event_n"
-        new_eventWise = cls(os.path.join(dir_name, save_base+"_joined.awkd"),
+        new_eventWise = cls(os.path.join(dir_name, save_base+"_joined.parquet"),
                             columns=columns, contents=contents,
                             hyperparameter_columns=hyperparameter_columns)
         new_eventWise.write()
@@ -1276,7 +1370,7 @@ def add_rapidity(eventWise, base_name=None):
         pzs = getattr(eventWise, name+"Pz")
         es = getattr(eventWise, name+"Energy")
         rapidities = apply_array_func(ptpze_to_rapidity, pts, pzs, es)
-        rapidities = awkward.fromiter(rapidities)
+        rapidities = ak.from_iter(rapidities)
         new_content[name+"Rapidity"] = rapidities
     eventWise.selected_index = None
     eventWise.append(**new_content)
@@ -1773,18 +1867,18 @@ class RootReadout(EventWise):
         for name in self.columns:
             is_tRef, converted = self._recursive_to_id(self._column_contents[name])
             if is_tRef:
-                converted = awkward.fromiter(converted)
+                converted = ak.from_iter(converted)
                 self._column_contents[name] = converted
             #  the Tower_Particles column is infact a tref array,
             # but due to indiosyncracys will be converted to an object array by uproot
             if isinstance(self._column_contents[name],
-                          awkward.array.objects.ObjectArray):
+                          ak.array.objects.ObjectArray):
                 if name == "Tower_Particles":
                     new_tower_refs = []
                     for event in self._column_contents[name]:
                         event = [[idx-1 for idx in tower] for tower in event]
-                        new_tower_refs.append(awkward.fromiter(event))
-                    self._column_contents[name] = awkward.fromiter(new_tower_refs)
+                        new_tower_refs.append(ak.from_iter(event))
+                    self._column_contents[name] = ak.from_iter(new_tower_refs)
                 else:
                     msg = f"{name} is an Object array " +\
                           "Only expected Tower_Particles to be an object array"
@@ -1874,7 +1968,7 @@ class RootReadout(EventWise):
             else:
                 raise NotImplementedError
             reflection.append(event_reflection)
-        reflection = awkward.fromiter(reflection)
+        reflection = ak.from_iter(reflection)
         return reflection
 
     def _fix_Birr(self):
@@ -2143,7 +2237,7 @@ def find_eventWise_in_dir(dir_name):
     eventWises = []
     content = os.listdir(dir_name)
     for name in content:
-        if name.endswith('awkd'):
+        if name.endswith('parquet') or name.endswith('awkd'):
             path = os.path.join(dir_name, name)
             try:
                 eventWise = EventWise.from_file(path)

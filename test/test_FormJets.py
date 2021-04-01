@@ -7,7 +7,7 @@ import numpy as np
 from jet_tools import Components, FormJets
 from test.tools import TempTestDir
 from test.test_Components import AwkdArrays
-import awkward
+import awkward as ak
 import itertools
 import scipy.spatial
 
@@ -239,11 +239,11 @@ def set_JetInputs(eventWise, floats):
     columns = [name.replace("Pseudojet", "JetInputs") for name in FormJets.PseudoJet.float_columns
                if "Distance" not in name]
     if len(floats):
-        contents = {name: awkward.fromiter([floats[:, i]]) for i, name in enumerate(columns)}
+        contents = {name: ak.from_iter([floats[:, i]]) for i, name in enumerate(columns)}
     else:
-        contents = {name: awkward.fromiter([[]]) for i, name in enumerate(columns)}
+        contents = {name: ak.from_iter([[]]) for i, name in enumerate(columns)}
     columns.append("JetInputs_SourceIdx")
-    contents["JetInputs_SourceIdx"] = awkward.fromiter([np.arange(len(floats))])
+    contents["JetInputs_SourceIdx"] = ak.from_iter([np.arange(len(floats))])
     eventWise.append(**contents)
 
 
@@ -382,7 +382,7 @@ def test_Traditional():
         # 1. telling it ints and floats as constructor arguments
         # 2. letting it read ints and floats from an eventwise object
         # We start with the first method and do checks on the behavior of pseudojet
-        empty_name = "empty.awkd"
+        empty_name = "empty.parquet"
         empty_path = os.path.join(dir_name, empty_name)
         empty_ew = Components.EventWise(os.path.join(dir_name, empty_name))
         empty_ew.selected_index = 0
@@ -439,7 +439,7 @@ def test_Traditional():
 # setup and test indervidual methods inside the jet classes
 def make_simple_jets(floats, jet_params={}, jet_class=FormJets.PseudoJet, assign=False, **kwargs):
     with TempTestDir("tst") as dir_name:
-        ew = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        ew = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(ew, floats)
         ew.selected_index = 0
     with warnings.catch_warnings():
@@ -962,7 +962,7 @@ def test_write_event():
         jet_params = {'DeltaR': 0.4, 'ExpofPTPosition': 'input', 'CutoffKNN': 3}
         ints = SimpleClusterSamples.close_join['ints']
         floats = SimpleClusterSamples.close_join['floats']
-        ew = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        ew = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(ew, floats)
         ew.selected_index = 0
         jets = FormJets.Spectral(ew, dict_jet_params=jet_params, assign=False)
@@ -1586,7 +1586,7 @@ def test_cluster_edge_cases():
 
 def test_filter_obs():
     with TempTestDir("filter_obs") as dir_name:
-        name = "test.awkd"
+        name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, name),
                                   columns=["Particle_Tower", "Particle_Track"],
                 contents={"Particle_Track": AwkdArrays.event_ints, "Particle_Tower": AwkdArrays.event_ints})
@@ -1598,7 +1598,7 @@ def test_filter_obs():
         for inp, expected in input_outputs:
             out = FormJets.filter_obs(ew, np.array(inp))
             tst.assert_allclose(out, expected)
-        all_unseen = awkward.fromiter([[-1, -1], [-1]])
+        all_unseen = ak.from_iter([[-1, -1], [-1]])
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["Particle_Tower", "Particle_Track"],
                 contents={"Particle_Track": AwkdArrays.event_ints, "Particle_Tower": all_unseen})
@@ -1632,7 +1632,7 @@ def test_filter_obs():
         for inp, expected in input_outputs:
             out = FormJets.filter_obs(ew, np.array(inp))
             tst.assert_allclose(out, expected)
-        one_unseen = awkward.fromiter([[-1, 1], [2]])
+        one_unseen = ak.from_iter([[-1, 1], [2]])
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["Particle_Tower", "Particle_Track"],
                 contents={"Particle_Track": one_unseen, "Particle_Tower": all_unseen})
@@ -1648,7 +1648,7 @@ def test_filter_obs():
 
 def test_filter_ends():
     with TempTestDir("filter_ends") as dir_name:
-        name = "test.awkd"
+        name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, name), columns=["Children"],
                                   contents={"Children": AwkdArrays.empty_jets})
         ew.selected_index = 0
@@ -1673,7 +1673,7 @@ def test_filter_ends():
 
 def test_filter_pt_eta():
     with TempTestDir("filter_pt_eta") as dir_name:
-        name = "test.awkd"
+        name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["PT", "Pseudorapidity"],
                 contents={"PT": AwkdArrays.event_floats, "Pseudorapidity": AwkdArrays.event_floats})
@@ -1688,8 +1688,8 @@ def test_filter_pt_eta():
         for pt, eta, inp, expected in input_outputs:
             out = FormJets.filter_pt_eta(ew, np.array(inp), pt, eta)
             tst.assert_allclose(out, expected)
-        pt = awkward.fromiter([[0.1, 0.1, 0.1, 0.1, 0.1]])
-        pz = awkward.fromiter([[0., 0.1, 100., -0.1, -100.]])
+        pt = ak.from_iter([[0.1, 0.1, 0.1, 0.1, 0.1]])
+        pz = ak.from_iter([[0., 0.1, 100., -0.1, -100.]])
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["PT", "Pz"],
                 contents={"PT": pt, "Pz": pz})
@@ -1706,12 +1706,12 @@ def test_filter_pt_eta():
 
 def test_create_JetInputs():
     with TempTestDir("create_JetInputs") as dir_name:
-        name = "test.awkd"
+        name = "test.parquet"
         columns = [name[len("Pseudojet_"):] for name in FormJets.PseudoJet.float_columns
                    if "Distance" not in name and "Size" not in name]
         columns_unchanged = [c for c in columns]  # because the ew will change the columns list
         floats = SimpleClusterSamples.two_oposite['floats']
-        contents = {name: awkward.fromiter([x]) for name, x in zip(columns, floats.T)}
+        contents = {name: ak.from_iter([x]) for name, x in zip(columns, floats.T)}
         def return_all(_, current_idx):
             return current_idx
         def return_second(_, current_idx):
@@ -1735,7 +1735,7 @@ def test_create_JetInputs():
         # test batching
         columns = [name[len("Pseudojet_"):] for name in FormJets.PseudoJet.float_columns
                    if "Distance" not in name]
-        contents = {name: awkward.fromiter([x, x, x]) for name, x in zip(columns, floats.T)}
+        contents = {name: ak.from_iter([x, x, x]) for name, x in zip(columns, floats.T)}
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=columns, contents=contents)
         FormJets.create_jetInputs(ew, filter_functions=[return_all], batch_length=0)
@@ -1758,7 +1758,7 @@ def test_create_JetInputs():
 
 def test_produce_summary():
     with TempTestDir("produce_summary") as dir_name:
-        name = "test.awkd"
+        name = "test.parquet"
         n_jet_inputs = len(FormJets.PseudoJet.float_columns)-1
         path = os.path.join(dir_name, "summary_observables.csv")
         # try an empty event
@@ -1808,7 +1808,7 @@ def test_produce_summary():
 #    with warnings.catch_warnings():
 #        warnings.simplefilter('ignore')
 #        with TempTestDir("fastjet") as dir_name:
-#            empty_name = "empty.awkd"
+#            empty_name = "empty.parquet"
 #            empty_path = os.path.join(dir_name, empty_name)
 #            empty_ew = Components.EventWise(os.path.join(dir_name, empty_name))
 #            # can run fast jets via summary files or the pipe
@@ -1844,7 +1844,7 @@ def test_cluster_multiapply():
             SimpleClusterSamples.fill_angular(row)
         # try with the first only
         with TempTestDir("tst") as dir_name:
-            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
             set_JetInputs(eventWise, floats1)
             eventWise.selected_index = 0
         with warnings.catch_warnings():
@@ -1854,7 +1854,7 @@ def test_cluster_multiapply():
             end_float1 = np.array(jets._floats)
         # try with the second only
         with TempTestDir("tst") as dir_name:
-            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
             set_JetInputs(eventWise, floats2)
             eventWise.selected_index = 0
         with warnings.catch_warnings():
@@ -1865,19 +1865,19 @@ def test_cluster_multiapply():
         # do both together with multiapply
         columns = [name.replace("Pseudojet", "JetInputs") for name in FormJets.PseudoJet.float_columns
                    if "Distance" not in name]
-        contents = {name: awkward.fromiter([floats1[:, i], floats2[:, i]])
+        contents = {name: ak.from_iter([floats1[:, i], floats2[:, i]])
                     for i, name in enumerate(columns)}
         columns.append("JetInputs_SourceIdx")
-        contents["JetInputs_SourceIdx"] = awkward.fromiter([np.arange(len(floats1)),
+        contents["JetInputs_SourceIdx"] = ak.from_iter([np.arange(len(floats1)),
                                                             np.arange(len(floats2))])
         with TempTestDir("tst") as dir_name:
-            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
             eventWise.append(**contents)
             jet_name = "TestJet"
             finished = FormJets.cluster_multiapply(eventWise, jet_class, jet_params,
                                                    jet_name, silent=True)
             assert finished, "Multiapply did not finish the two clusters"
-            file_name = os.path.join(dir_name, "tmp.awkd")
+            file_name = os.path.join(dir_name, "tmp.parquet")
             jets1 = jet_class.multi_from_file(file_name, 0, jet_name)
             multi_ints1 = np.vstack([jet._ints for jet in jets1])
             multi_floats1 = np.vstack([jet._floats for jet in jets1])
@@ -1922,7 +1922,7 @@ def test_get_jet_names_params():
         SimpleClusterSamples.fill_angular(row)
     # need to keep the eventwise file around
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(eventWise, floats)
         eventWise.selected_index = 0
         with warnings.catch_warnings():
@@ -1956,45 +1956,45 @@ def test_filter_jets():
     min_ntracks = 2
     params = {}
     # an empty event should return nothing
-    params['Jet_Parent'] = [awkward.fromiter([])]
-    params['Jet_Child1'] = [awkward.fromiter([])]
-    params['Jet_PT'] =     [awkward.fromiter([])]
-    params['MCPID'] =      [awkward.fromiter([])]
-    params['Generated_mass'] =[awkward.fromiter([])]
+    params['Jet_Parent'] = [ak.from_iter([])]
+    params['Jet_Child1'] = [ak.from_iter([])]
+    params['Jet_PT'] =     [ak.from_iter([])]
+    params['MCPID'] =      [ak.from_iter([])]
+    params['Generated_mass'] =[ak.from_iter([])]
     # an event with nothing that passes cuts
-    params['Jet_Parent'] += [awkward.fromiter([[-1], [-1, 1, 1, 2, 2]])]
-    params['Jet_Child1'] += [awkward.fromiter([[-1], [1, 2, -1, -1, -1]])]
-    params['Jet_PT'] +=     [awkward.fromiter([[50.,], [0.2, 0.1, 0., 0., .1]])]
-    params['MCPID'] +=      [awkward.fromiter([25])]
-    params['Generated_mass']+=[awkward.fromiter([40.])]
+    params['Jet_Parent'] += [ak.from_iter([[-1], [-1, 1, 1, 2, 2]])]
+    params['Jet_Child1'] += [ak.from_iter([[-1], [1, 2, -1, -1, -1]])]
+    params['Jet_PT'] +=     [ak.from_iter([[50.,], [0.2, 0.1, 0., 0., .1]])]
+    params['MCPID'] +=      [ak.from_iter([25])]
+    params['Generated_mass']+=[ak.from_iter([40.])]
     # an event with somthing that passes cuts
-    params['Jet_Parent'] += [awkward.fromiter([[-1], [-1, 1, 1]])]
-    params['Jet_Child1'] += [awkward.fromiter([[-1], [1, -1, -1]])]
-    params['Jet_PT'] +=     [awkward.fromiter([[50.,], [21., 0.1, 0.]])]
-    params['MCPID'] +=      [awkward.fromiter([25])]
-    params['Generated_mass']+=[awkward.fromiter([40.])]
+    params['Jet_Parent'] += [ak.from_iter([[-1], [-1, 1, 1]])]
+    params['Jet_Child1'] += [ak.from_iter([[-1], [1, -1, -1]])]
+    params['Jet_PT'] +=     [ak.from_iter([[50.,], [21., 0.1, 0.]])]
+    params['MCPID'] +=      [ak.from_iter([25])]
+    params['Generated_mass']+=[ak.from_iter([40.])]
     # an event to make use of variable cuts
-    params['Jet_Parent'] += [awkward.fromiter([[-1, 0], [-1, 1, 1]])]
-    params['Jet_Child1'] += [awkward.fromiter([[-1, -1], [1, -1, -1]])]
-    params['Jet_PT'] +=     [awkward.fromiter([[50., 20.], [16., 0.1, 0.]])]
-    params['MCPID'] +=      [awkward.fromiter([25])]
-    params['Generated_mass']+=[awkward.fromiter([40.])]
+    params['Jet_Parent'] += [ak.from_iter([[-1, 0], [-1, 1, 1]])]
+    params['Jet_Child1'] += [ak.from_iter([[-1, -1], [1, -1, -1]])]
+    params['Jet_PT'] +=     [ak.from_iter([[50., 20.], [16., 0.1, 0.]])]
+    params['MCPID'] +=      [ak.from_iter([25])]
+    params['Generated_mass']+=[ak.from_iter([40.])]
     # an event to make use of variable cuts
-    params['Jet_Parent'] += [awkward.fromiter([[-1, 0], [-1, 1, 1]])]
-    params['Jet_Child1'] += [awkward.fromiter([[-1, -1], [1, -1, -1]])]
-    params['Jet_PT'] +=     [awkward.fromiter([[50., 20.], [14., 0.1, 0.]])]
-    params['MCPID'] +=      [awkward.fromiter([25])]
-    params['Generated_mass']+=[awkward.fromiter([40.])]
+    params['Jet_Parent'] += [ak.from_iter([[-1, 0], [-1, 1, 1]])]
+    params['Jet_Child1'] += [ak.from_iter([[-1, -1], [1, -1, -1]])]
+    params['Jet_PT'] +=     [ak.from_iter([[50., 20.], [14., 0.1, 0.]])]
+    params['MCPID'] +=      [ak.from_iter([25])]
+    params['Generated_mass']+=[ak.from_iter([40.])]
     # an event to make use of variable cuts
-    params['Jet_Parent'] += [awkward.fromiter([[-1, 0], [-1, 1, 1]])]
-    params['Jet_Child1'] += [awkward.fromiter([[-1, -1], [1, -1, -1]])]
-    params['Jet_PT'] +=     [awkward.fromiter([[17., 20.], [16., 0.1, 0.]])]
-    params['MCPID'] +=      [awkward.fromiter([25])]
-    params['Generated_mass']+=[awkward.fromiter([40.])]
-    params = {key: awkward.fromiter(val) for key,val in params.items()}
+    params['Jet_Parent'] += [ak.from_iter([[-1, 0], [-1, 1, 1]])]
+    params['Jet_Child1'] += [ak.from_iter([[-1, -1], [1, -1, -1]])]
+    params['Jet_PT'] +=     [ak.from_iter([[17., 20.], [16., 0.1, 0.]])]
+    params['MCPID'] +=      [ak.from_iter([25])]
+    params['Generated_mass']+=[ak.from_iter([40.])]
+    params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.awkd"
+        save_name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, save_name))
         ew.append(**params)
         # using defaults

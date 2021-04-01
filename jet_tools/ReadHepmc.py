@@ -5,7 +5,7 @@ import gzip
 import collections
 #from ipdb import set_trace as st
 import numpy as np
-import awkward
+import awkward as ak
 
 from jet_tools import Components, InputTools
 
@@ -76,7 +76,7 @@ class Hepmc(Components.EventWise):
     def _fix_column_contents(self):
         """to be called once the collumns are filed out"""
         for name in self.prepared_contents:
-            self.prepared_contents[name] = awkward.fromiter(self.prepared_contents[name])
+            self.prepared_contents[name] = ak.from_iter(self.prepared_contents[name])
         self._loaded_contents = {}
 
     def __str__(self):
@@ -88,9 +88,9 @@ class Hepmc(Components.EventWise):
     def _assign_heritage(self):
         """ """
         # this section requires numpy indexing on the barcodes
-        self.prepared_contents["Start_vertex_barcode"] = awkward.fromiter(self.prepared_contents["Start_vertex_barcode"])
-        self.prepared_contents["End_vertex_barcode"] = awkward.fromiter(self.prepared_contents["End_vertex_barcode"])
-        self.prepared_contents["Vertex_barcode"] = awkward.fromiter(self.prepared_contents["Vertex_barcode"])
+        self.prepared_contents["Start_vertex_barcode"] = ak.from_iter(self.prepared_contents["Start_vertex_barcode"])
+        self.prepared_contents["End_vertex_barcode"] = ak.from_iter(self.prepared_contents["End_vertex_barcode"])
+        self.prepared_contents["Vertex_barcode"] = ak.from_iter(self.prepared_contents["Vertex_barcode"])
         n_events = len(self.prepared_contents["Vertex_barcode"])
         # each event will have completely seperate heritage
         for event_index, (barcodes, start_barcodes, end_barcodes) in enumerate(zip(self.prepared_contents["Vertex_barcode"],

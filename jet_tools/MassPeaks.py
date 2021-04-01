@@ -1,6 +1,6 @@
 import numpy as np
 import jet_tools
-import awkward
+import awkward as ak
 import itertools
 from matplotlib import pyplot as plt
 import matplotlib
@@ -535,7 +535,7 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
                                          set(in_jets), signal_background,
                                          additional_idxs=additional_idxs)
             combination_masses[-1].append(mass)
-    combination_masses = awkward.fromiter(combination_masses)
+    combination_masses = ak.from_iter(combination_masses)
     return combination_masses
 
 
@@ -1273,7 +1273,7 @@ def find_additional_decay_product(eventWise, wanted_pid):
             is_wanted = children[np.abs(eventWise.MCPID[children]) == wanted_pid].tolist()
             additional[-1].append(is_wanted)
     eventWise.selected_index = None
-    additional = awkward.fromiter(additional)
+    additional = ak.from_iter(additional)
     eventWise.append(**{name: additional})
     return additional
 
@@ -1355,8 +1355,8 @@ def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, 
             # add these to arrays
             allocated_tags[pid].append(np.array(created_tags)[order])
             descendants_mass[pid].append(created_mass[order])
-    allocated_tags = {k: awkward.fromiter(v) for k, v in allocated_tags.items()}
-    descendants_mass = {k: awkward.fromiter(v) for k, v in descendants_mass.items()}
+    allocated_tags = {k: ak.from_iter(v) for k, v in allocated_tags.items()}
+    descendants_mass = {k: ak.from_iter(v) for k, v in descendants_mass.items()}
     eventWise.selected_index = None
     append_content = {f"DescendantTags{int(k)}": v
                       for k, v in allocated_tags.items()}
@@ -1395,8 +1395,8 @@ def identify_leptonic_top(eventWise):
                 break
             else:
                 stack += eventWise.Parents[check].tolist()
-    leptonic = awkward.fromiter(leptonic)
-    hadronic = awkward.fromiter(hadronic)
+    leptonic = ak.from_iter(leptonic)
+    hadronic = ak.from_iter(hadronic)
     new_content = {leptonic_name: leptonic,
                    hadronic_name: hadronic}
     eventWise.append(**new_content)

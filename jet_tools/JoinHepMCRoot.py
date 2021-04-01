@@ -3,7 +3,7 @@
 from jet_tools import Components, ReadHepmc
 import os
 import numpy as np
-import awkward
+import awkward as ak
 
 def marry(hepmc, root_particles):
     """
@@ -100,9 +100,9 @@ def marry(hepmc, root_particles):
         else:
             per_particle_root_cols.append(name)
     # record what has what level of granularity
-    contents['per_event'] = awkward.fromiter(per_event_root_cols + per_event_hepmc_cols)
-    contents['per_vertex'] = awkward.fromiter(per_vertex_hepmc_cols.values())
-    contents['per_particle'] = awkward.fromiter(per_particle_root_cols + per_particle_hepmc_cols)
+    contents['per_event'] = ak.from_iter(per_event_root_cols + per_event_hepmc_cols)
+    contents['per_vertex'] = ak.from_iter(per_vertex_hepmc_cols.values())
+    contents['per_particle'] = ak.from_iter(per_particle_root_cols + per_particle_hepmc_cols)
     # make the new object and save it
     save_name = root_particles.save_name.split('.', 1)[0] + '_particles.awkd'
     dir_name = root_particles.dir_name
