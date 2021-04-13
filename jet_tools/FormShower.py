@@ -350,7 +350,7 @@ def upper_layers(eventWise, n_layers=5, capture_pids=[]):
     locations_to_capture = {i for i, pid in enumerate(eventWise.MCPID) if pid in capture_pids}
     layer_reached = 1
     while locations_to_capture or layer_reached < n_layers:
-        children = set(eventWise.Children[current_layer].flatten())
+        children = set(ak.flatten(eventWise.Children[current_layer]))
         locations_to_capture.difference_update(children)
         particle_idxs.update(children)
         current_layer = list(children)

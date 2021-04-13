@@ -302,7 +302,6 @@ def update_awkward0_to_1(old_path, new_path=None, delete_old=True):
     return new_data
 
 
-
 class EventWise:
     """The most basic properties of collections that exist in an eventwise sense"""
     selected_index = None
@@ -331,7 +330,6 @@ class EventWise:
             not be equal to the number of events
 
         """
-        self._loaded_contents = {}  # keep columns that have been accessed in ram
         # the init method must generate some table of items,
         # nomally a jagged array
         self.dir_name, self.save_name = os.path.split(path_name)
@@ -344,14 +342,21 @@ class EventWise:
             self.hyperparameter_columns = hyperparameter_columns
         else:
             self.hyperparameter_columns = []
-        self._column_contents = {}
-        if contents is not None:
-            for key, value in contents.items():
-                try:
-                    value = ak.from_awkward0(value)[np.newaxis]
-                except TypeError:
-                    value = ak.from_iter([value])
-                self._column_contents[key] = value
+        if isinstance(contents, ak.highlevel.Array):
+            self._column_contents = contents
+        else:
+            self._column_contents = {}
+            if contents is not None:
+                for key, value in contents.items():
+                    try:
+                        value = ak.from_iter(value)[np.newaxis]
+                    except TypeError:
+                        value = ak.from_iter([value])
+                    self._column_contents[key] = value
+            else:
+                self._column_contents['placeholder'] = ak.from_iter([[]])
+            self._column_contents = ak.zip(self._column_contents,
+                                           depth_limit=1)
         assert len(set(self.columns)) == len(self.columns),\
             f"Duplicates in columns; {self.columns}"
         self._alias_dict = self._gen_alias()
@@ -370,16 +375,15 @@ class EventWise:
             keys are the alias names values are the name to which the alias refers
         """
         alias_dict = {}
-        if 'alias' in self._column_contents:
-            for row in self._column_contents['alias'][0]:
-                alias_dict[row[0]] = row[1]
-                self.columns.append(row[0])
-        else:
-            try:
-                self._column_contents['alias'] = ak.from_iter([[]])
-            except TypeError:
-                self._column_contents = {k: v for k, v in self._column_contents.items()}
-                self._column_contents['alias'] = ak.from_iter([[]])
+        if 'alias' in ak.fields(self._column_contents):
+            for row in self._column_contents.alias[0]:
+                # akward arrays can have odd unhashable types
+                alias = str(row[0])
+                target = str(row[1])
+                alias_dict[alias] = target
+                self.columns.append(alias)
+        else:  # alias is not in column contents
+            self._column_contents['alias'] = ak.from_iter([[]])
         return alias_dict
 
     def _remove_alias(self, to_remove):
@@ -393,8 +397,8 @@ class EventWise:
             alisas name to remove
 
         """
-        alias_keys = list(self._column_contents['alias'][0, :, 0])
-        alias_list = list(self._column_contents['alias'][0])
+        alias_keys = list(self._column_contents.alias[0, :, 0])
+        alias_list = list(self._column_contents.alias[0])
         alias_idx = alias_keys.index(to_remove)
         # if to_remove is not infact an alias the line above will throw an error
         del self._alias_dict[to_remove]
@@ -415,7 +419,7 @@ class EventWise:
         """
         assert target in self.columns
         assert name not in self.columns
-        alias_list = self._column_contents['alias'][0].tolist()
+        alias_list = self._column_contents.alias[0].tolist()
         alias_list.append([name, target])
         self._column_contents['alias'] = ak.from_iter([alias_list])
         self._alias_dict[name] = target
@@ -441,21 +445,9 @@ class EventWise:
         # if it is an alias get the true name
         attr_name = self._alias_dict.get(attr_name, attr_name)
         if attr_name in self.columns:
-            try:  # start by assuming it has been loaded
-                if self.selected_index is not None:
-                    return self._loaded_contents[attr_name][self.selected_index]
-                return self._loaded_contents[attr_name]
-            except KeyError:  # it hasn't been loaded
-                #try:
-                self._loaded_contents[attr_name] =\
-                    self._column_contents[attr_name][0]
-                #except TypeError:  # cannot be indexed
-                #    self._loaded_contents[attr_name] =\
-                #        self._column_contents[attr_name]
-                return getattr(self, attr_name)
-            #except AttributeError:  # we dont have a loaded dict yet
-            #    self._loaded_contents = {}
-            #    return getattr(self, attr_name)
+            if self.selected_index is None:
+                return self._column_contents[attr_name][0]
+            return self._column_contents[attr_name][0][self.selected_index]
         if attr_name in self.hyperparameter_columns:
             return self._column_contents[attr_name][0]
         raise AttributeError(f"{self.__class__.__name__} does not have {attr_name}")
@@ -540,56 +532,21 @@ class EventWise:
                 "Columns contains duplicates"
         non_alias_cols = [c for c in self.columns if c not in self._alias_dict]
         column_order = ak.from_iter(non_alias_cols)
-        #try:
-        #    del self._column_contents['column_order']
-        #except KeyError:
-        #    pass
         non_alias_hcols = [c for c in self.hyperparameter_columns
                            if c not in self._alias_dict]
         hyperparameter_column_order = ak.from_iter(non_alias_hcols)
-        #try:
-        #    del self._column_contents['hyperparameter_column_order']
-        #except KeyError:
-        #    pass
-        #all_content = {'column_order': column_order,
-        #               'hyperparameter_column_order': hyperparameter_column_order,
-        #               **self._column_contents}
-        all_content = {}
         # must happen in this order so the new column order overwrites the old
-        all_content.update(self._column_contents)
-        all_content['column_order'] = column_order[np.newaxis]
-        all_content['hyperparameter_column_order'] =\
+        self._column_contents['column_order'] = column_order[np.newaxis]
+        self._column_contents['hyperparameter_column_order'] =\
             hyperparameter_column_order[np.newaxis]
         if update_git_properties:
             self.git_properties.update_latest()
         # as the gitdict has varing types, it is easiest
         # to treat it in the same manner as the hyper parameters
         for key, value in self.git_properties.gitdict.items():
-            all_content["gitdict_" + key] = ak.from_iter([value])
-        # turn the gitdict into a list of tuples
-        # this prevents clashes with other parts of the code that assume everhting is
-        # basically an awkward array
-        #gittuples = ak.from_iter([(key, value) for key, value
-        #                          in self.git_properties.gitdict.items()])
-        #all_content['gitdict'] = gittuples[np.newaxis]
-        try:
-            zipped_content = ak.zip(all_content, depth_limit=1)
-            ak.to_parquet(zipped_content, path)
-        except Exception as ambiguous:
-            for key in all_content:
-                subset = {key: all_content[key]}
-                try:
-                    zipped_content = ak.zip(subset, depth_limit=1)
-                    ak.to_parquet(zipped_content, path)
-                except Exception as e:
-                    msg = f"{type(e)} encountered when writing {key}"
-                    jet_tools.st()
-                    raise Exception(msg)
-            jet_tools.st()
-            raise Exception("No single key causing write error" + str(ambiguous))
+            self._column_contents["gitdict_" + key] = ak.from_iter([value])
+        ak.to_parquet(self._column_contents, path)
             
-                
-
     @classmethod
     def from_file(cls, path):
         """
@@ -660,6 +617,8 @@ class EventWise:
                     self.remove(name)
             self.columns += New_columns
             for key in new_content:
+                if not isinstance(new_content[key], ak.highlevel.Array):
+                    new_content[key] = ak.from_iter(new_content[key])
                 self._column_contents[key] = new_content[key][np.newaxis]
             self.write(update_git_properties=True)
 
@@ -712,13 +671,10 @@ class EventWise:
                 self.hyperparameter_columns.remove(col_name)
             else:
                 raise KeyError(f"Don't have a column called {col_name}")
-            if not isinstance(self._column_contents, dict):
-                # it's not yet been loaded
-                # gotta load it or we cannot delete elements
-                self._column_contents = dict(self._column_contents)
-            del self._column_contents[col_name]
-            if col_name in self._loaded_contents:
-                del self._loaded_contents[col_name]
+            columns_to_keep = [name for name in
+                               ak.fields(self._column_contents)
+                               if name != col_name]
+            self._column_contents = self._column_contents[columns_to_keep]
 
     def remove_prefix(self, col_prefix):
         """
@@ -756,16 +712,15 @@ class EventWise:
             if old_name in self.columns:
                 self.columns[self.columns.index(old_name)] = new_name
             elif old_name in self.hyperparameter_columns:
-                self.hyperparameter_columns[self.hyperparameter_columns.index(old_name)] = new_name
+                self.hyperparameter_columns[
+                        self.hyperparameter_columns.index(old_name)] = new_name
             else:
                 raise KeyError(f"Don't have a column called {old_name}")
-            if not isinstance(self._column_contents, dict):
-                self._column_contents = {k: v for k, v in self._column_contents.items()}
             self._column_contents[new_name] = self._column_contents[old_name]
-            del self._column_contents[old_name]
-        if name in self._loaded_contents:
-            self._loaded_contents[new_name] = self._loaded_contents[old_name]
-            del self._loaded_contents[old_name]
+            columns_to_keep = [name for name in
+                               ak.fields(self._column_contents)
+                               if name != old_name]
+            self._column_contents = self._column_contents[columns_to_keep]
 
     def rename_prefix(self, old_prefix, new_prefix):
         """
@@ -965,7 +920,7 @@ class EventWise:
         n_events = len(getattr(self, per_event_component))
         # work out which lists have this property
         per_event_cols = [c for c in self.columns
-                          if len(self._column_contents[c]) == n_events]
+                          if len(self._column_contents[c][0]) == n_events]
         assert to_check.issubset(per_event_cols)
         new_contents = []
         if upper_bounds is None:  # treat lower bounds as a list of indices
@@ -974,7 +929,7 @@ class EventWise:
                     # append none as a placeholder
                     new_contents.append(None)
                 else:
-                    new_content = {k: self._column_contents[k][:, index_list]
+                    new_content = {k: self._column_contents[k][0, index_list]
                                    for k in per_event_cols}
                     new_contents.append(new_content)
         else:
@@ -985,7 +940,7 @@ class EventWise:
                     # append none as a placeholder
                     new_contents.append(None)
                 else:
-                    new_content = {k: self._column_contents[k][:, lower:upper]
+                    new_content = {k: self._column_contents[k][0, lower:upper]
                                    for k in per_event_cols}
                     new_contents.append(new_content)
         # if no dupes only put the unchanged content in the first event
@@ -994,10 +949,10 @@ class EventWise:
         i = 0
         add_unsplit = True
         # add the hyperparameters to all things...
-        hyper_param_dict = {name: self._column_contents[name] for
+        hyper_param_dict = {name: self._column_contents[name][0] for
                             name in self.hyperparameter_columns}
-        unchanged_parts = {k: self._column_contents[k][:] for k in
-                           self._column_contents.keys()
+        unchanged_parts = {k: self._column_contents[k][0] for k in
+                           ak.fields(self._column_contents)
                            if k not in per_event_cols and
                            k not in hyper_param_dict}
         for new_content in new_contents:
@@ -1131,19 +1086,20 @@ class EventWise:
         for fragment_n, fragment in enumerate(fragments):
             path = os.path.join(dir_name, fragment)
             try:
-                if path.endwith('.awkd'):
+                if path.endswith('.awkd'):
                     content_here = update_awkward0_to_1(path)
                 else:
                     content_here = ak.from_parquet(path)
-            except Exception:
-                print(f"Problem in {path}, skipping")
+            except Exception as e:
+                print(f"Problem in {path}, skipping,\n{e}")
                 continue
             # check hyperparameters match and add as needed
-            found_hcols = set(content_here.get("hyperparameter_column_order", [[]]))[0]
+            found_hcols = set(getattr(content_here, "hyperparameter_column_order", [[]])[0])
             # if we cannot find a column order try Event_n
-            column_name = getattr(content_here, "column_order", [["Event_n"]])[0][0]
+            column_name = str(getattr(
+                           content_here, "column_order", [["Event_n"]])[0][0])
             # if we cannot fnd the column return 1
-            segment_length = len(content_here.get(column_name, [[None]])[0])
+            segment_length = len(getattr(content_here, column_name, [[None]])[0])
             if found_hcols:  # check they are the same here
                 for name in found_hcols:
                     if name not in hyperparameter_columns:
@@ -1173,7 +1129,7 @@ class EventWise:
                     contents[name] = [[] for _ in range(fragment_n)]
             # then go through the contents adding what is foud, but do not flatten
             for key in columns:
-                if key not in content_here:
+                if key not in ak.fields(content_here):
                     contents[key].append([])  # placeholder
                 elif check_for_dups:
                     if key not in pickle_strs:
@@ -1188,7 +1144,7 @@ class EventWise:
                     contents[key].append(content_here[key][0])
             # anythign else should be the sma ein all instances,
             # or only be found once
-            for key in content_here:
+            for key in ak.fields(content_here):
                 if key in hyperparameter_columns or key in columns:
                     continue  # already been delt with
                 if key not in contents:
@@ -1196,23 +1152,22 @@ class EventWise:
                     pickle_strs[key] = pickle.dumps(content_here[key][0])
                 else:
                     pickle_strs[key] == pickle.dumps(content_here[key][0]), f"What is {key}?"
+        # need fancy indexing
+        for key in columns:
+            contents[key] = ak.from_iter(contents[key])
         # sort out the columns that should be averaged
         for name, (values, lengths) in hyperparameter_to_average.items():
             contents[name] = np.average(values, weights=lengths)
-        # make all non hyperparameters into awkward arrays
-        for key in contents:
-            if key not in hyperparameter_columns:
-                contents[key] = ak.from_iter(contents[key])
         # if it's possible to order the contents correctly, do so
         if "Event_n" in contents:
             # assume that each fragment contains a continuous set of events
             start_point = [numbering[0] for numbering in contents["Event_n"]]
             order = np.argsort(start_point)
             for key in columns:
-                contents[key] = contents[key][order].flatten()
+                contents[key] = ak.flatten(contents[key][order])
         else:
             for key in columns:
-                contents[key] = contents[key].flatten()
+                contents[key] = ak.flatten(contents[key])
             lengths = {len(contents[key]) for key in columns}
             assert len(lengths) == 1, "Columns with differing length, but no Event_n"
         new_eventWise = cls(os.path.join(dir_name, save_base+"_joined.parquet"),
@@ -1223,7 +1178,6 @@ class EventWise:
             for fragment in fragments:
                 os.remove(os.path.join(dir_name, fragment))
         return new_eventWise
-
 
 
 def event_matcher(eventWise1, eventWise2):
@@ -1250,60 +1204,60 @@ def event_matcher(eventWise1, eventWise2):
     eventWise2.selected_index = None
     common_columns = set(eventWise1.columns).intersection(set(eventWise2.columns))
     common_columns = np.array(list(common_columns))
-    column_type = []
+    column_sample = []
     for name in common_columns:
         part = getattr(eventWise1, name)
         while hasattr(part[0], '__iter__'):
-            part = part.flatten()
+            part = ak.flatten(part)
             if len(part) == 0 or isinstance(part[0], str):
                 break
         if len(part) > 0:
-            column_type.append(type(part[0]))
+            column_sample.append(part[0])
         else:
-            column_type.append(None)
-    column_type = np.array(column_type)
-    isint = np.array([col == np.int64 for col in column_type])
+            column_sample.append(None)
+    isint = np.array([isinstance(col, (np.integer, int))
+                      for col in column_sample])
     int_cols = common_columns[isint]
-    isfloat = np.array([col == np.float64 for col in column_type])
+    isfloat = np.array([isinstance(col, (np.float, float))
+                        for col in column_sample])
     float_cols = common_columns[isfloat]
     assert "Event_n" in common_columns
     length1 = len(eventWise1.Event_n)
     length2 = len(eventWise2.Event_n)
     order = np.full(length1, -1, dtype=int)
-    best_float_matches = np.zeros(length2)
+    # grid inidicating the distance to each point
+    float_gaps = np.full((length1, length2), np.inf, dtype=float)
     for i in range(length1):
         possibles = np.where(eventWise2.Event_n == eventWise1.Event_n[i])[0]
         if len(possibles) == 0:
             continue
-        int_gap = np.zeros_like(possibles, dtype=int)
+        # can't sue zeros_like, awkward1 messes it up
+        int_gap = np.zeros(len(possibles), dtype=int)
         for col in int_cols:
             f1 = getattr(eventWise1, col)[i]
             f2s = getattr(eventWise2, col)[possibles]
             try:
-                int_gap += [np.int64(np.nan_to_num(recursive_distance(f1, f2))) for f2 in f2s]
+                int_gap += [np.int64(np.nan_to_num(recursive_distance(f1, f2)))
+                            for f2 in f2s]
             except Exception:
-                int_gap = [np.int64(np.nan_to_num(recursive_distance(f1, f2))) for f2 in f2s]
+                int_gap = [np.int64(np.nan_to_num(recursive_distance(f1, f2)))
+                           for f2 in f2s]
         possibles = possibles[int_gap == 0]
-        if len(possibles) == 1 and possibles[0] not in order:
-            order[i] = possibles[0]
-            continue
         if len(possibles) == 0:
             continue
-        float_gap = np.zeros_like(possibles, dtype=float)
+        float_gaps[i, possibles] = 0
         for col in float_cols:
             f1 = getattr(eventWise1, col)[i]
             f2s = getattr(eventWise2, col)[possibles]
-            float_gap += [recursive_distance(f1, f2) for f2 in f2s]
-        best = np.argmin(float_gap)
-        best_idx = possibles[best]
-        if best_idx not in order:  # hasen't been used yet
-            order[i] = best_idx
-            best_float_matches[best_idx] = float_gap[best]
-        elif float_gap[best] < best_float_matches[best_idx]:
-            # then steal it
-            order[order == best_idx] = -1
-            order[i] = best_idx
-            best_float_matches[best_idx] = float_gap[best]
+            float_gaps[i, possibles] += [recursive_distance(f1, f2)
+                                         for f2 in f2s]
+    # match the closes pairs first
+    while np.any(np.isfinite(float_gaps)):
+        idx1, idx2 = np.unravel_index(np.nanargmin(float_gaps),
+                                      float_gaps.shape)
+        order[idx1] = idx2
+        float_gaps[idx1, :] = np.inf
+        float_gaps[:, idx2] = np.inf
     return order
 
 
@@ -1567,7 +1521,8 @@ def ptpze_to_rapidity(pt_list, pz_list, e_list):
     
     """
     # can apply it to arrays of floats or floats, not ints
-    rapidity = np.zeros_like(e_list)
+    # awkward arrays are not mutable, and are a common input
+    rapidity = ak.to_numpy(np.zeros_like(e_list))
     # deal with the infinite rapidities
     large_num = np.inf  # change to large number???
     inf_mask = np.logical_and(pt_list == 0, e_list == np.abs(pz_list))
@@ -1581,7 +1536,7 @@ def ptpze_to_rapidity(pt_list, pz_list, e_list):
     mag_rapidity = 0.5*np.log((pt2_use + m2)/((e_use - np.abs(pz_use))**2))
     rapidity[to_calculate] = mag_rapidity
     with np.errstate(invalid='ignore'):
-        rapidity *= np.sign(pz_list)
+        rapidity *= ak.to_numpy(np.sign(pz_list))
     if not hasattr(pt_list, '__iter__'):
         rapidity = float(rapidity)
     return rapidity
@@ -1780,7 +1735,9 @@ class RootReadout(EventWise):
                 : bool
                     should the key be kept?
                 """
-                return (key.decode().split('.', 1)[1][0]).isupper()
+                # used to need to key.decode(),
+                # it seems that new versions of uproot return strings
+                return (key.split('.', 1)[1][0]).isupper()
             self._key_selection_function = func
         if all_prefixed:
             prefixes = component_names
@@ -1799,7 +1756,9 @@ class RootReadout(EventWise):
             self._insert_inf_rapidities()
             self._fix_Tower_NTimeHits()
             self._remove_Track_Birr()
-        super().__init__(file_name, columns=self.columns, contents=self._column_contents)
+        contents = {key: value[0] for key, value in
+                    self._column_contents.items()}
+        super().__init__(file_name, columns=self.columns, contents=contents)
 
     def add_component(self, component_name, key_prefix=''):
         """
@@ -1834,7 +1793,8 @@ class RootReadout(EventWise):
                   'YOuter': 'OuterY', 'ZOuter': 'OuterZ',
                   'Xd': 'dX', 'Yd': 'dY', 'Zd': 'dZ'}
         for key in full_keys:
-            new_attr = key.decode().split('.', 1)[1]
+            # decode seems no longer needed
+            new_attr = key.split('.', 1)[1]
             new_attr = ''.join(filter(str.isalnum, new_attr))
             new_attr = rename.get(new_attr, new_attr)
             new_attr = key_prefix + new_attr[0].upper() + new_attr[1:]
@@ -1856,7 +1816,7 @@ class RootReadout(EventWise):
                     attr_names[index] += str(n)
         assert len(set(attr_names)) == len(attr_names), "Duplicates in columns; "+\
                 f"{[n for i, n in enumerate(attr_names) if n in attr_names[i+1:]]}"
-        new_column_contents = {name: all_arrays[key]
+        new_column_contents = {name: all_arrays[key][np.newaxis]
                                for key, name in zip(full_keys, attr_names)}
         self._column_contents = {**new_column_contents, **self._column_contents}
         # make this a list for fixed order
@@ -1869,31 +1829,18 @@ class RootReadout(EventWise):
             if is_tRef:
                 converted = ak.from_iter(converted)
                 self._column_contents[name] = converted
-            #  the Tower_Particles column is infact a tref array,
-            # but due to indiosyncracys will be converted to an object array by uproot
-            if isinstance(self._column_contents[name],
-                          ak.array.objects.ObjectArray):
-                if name == "Tower_Particles":
-                    new_tower_refs = []
-                    for event in self._column_contents[name]:
-                        event = [[idx-1 for idx in tower] for tower in event]
-                        new_tower_refs.append(ak.from_iter(event))
-                    self._column_contents[name] = ak.from_iter(new_tower_refs)
-                else:
-                    msg = f"{name} is an Object array " +\
-                          "Only expected Tower_Particles to be an object array"
-                    warnings.warn(msg, RuntimeWarning)  # don't raise an error
-                    # it may be possible to fix this in the save file
         # reflect the tracks and towers
         shape_ref = "Energy"
         name = "Particle_Track"
         self.columns.append(name)
-        self._column_contents[name] = self._reflect_references("Track_Particle",
-                                                               shape_ref, depth=1)
+        to_tracks = self._reflect_references("Track_Particle",
+                                             shape_ref, depth=1)
+        self._column_contents[name] = to_tracks[np.newaxis]
         name = "Particle_Tower"
         self.columns.append(name)
-        self._column_contents[name] = self._reflect_references("Tower_Particles",
-                                                               shape_ref, depth=2)
+        to_towers = self._reflect_references("Tower_Particles",
+                                             shape_ref, depth=2)
+        self._column_contents[name] = to_towers[np.newaxis]
 
     def _recursive_to_id(self, jagged_array):
         """
@@ -1922,12 +1869,13 @@ class RootReadout(EventWise):
                     return is_tRef, results
                 results.append(sub_results)
             else:
-                is_tRef = isinstance(item, uproot.rootio.TRef)
-                if not is_tRef:
-                    # cut losses and return up the stack now
-                    return is_tRef, results
                 # the trefs are 1 indexed not 0 indexed, so subtract 1
-                results.append(item.id - 1)
+                if hasattr(item, 'ref'):
+                    results.append(item.ref - 1)
+                elif hasattr(item, 'refs'):
+                    results.append(item.refs - 1)
+                else:
+                    return False, results
         return is_tRef, results
 
     def _reflect_references(self, reference_col, target_shape_col, depth=1):
@@ -1978,20 +1926,15 @@ class RootReadout(EventWise):
         """
         self.selected_index = None
         pt = self.PT
-        birr = self.Birr
         pz = self.Pz
-        n_events = len(birr)
-        for event_n in range(n_events):
-            is_zero = np.abs(birr[event_n] < 0.001)
-            calc_birr = np.sqrt(pt[event_n][is_zero]**2 + pz[event_n][is_zero]**2)
-            birr[event_n][is_zero] = calc_birr
-        self._column_contents["Birr"] = birr
+        birr = np.sqrt(pt**2 + pz**2)
+        self._column_contents["Birr"] = birr[np.newaxis]
 
     def _fix_Tower_NTimeHits(self):
         """ """
         particles = self.Tower_Particles
         times_hit = apply_array_func(len, particles)
-        self._column_contents["Tower_NTimeHits"] = times_hit
+        self._column_contents["Tower_NTimeHits"] = times_hit[np.newaxis]
 
     def _insert_inf_rapidities(self):
         """ use np.inf not 999.9 for infinity, replace this number with np.inf"""
@@ -2010,12 +1953,14 @@ class RootReadout(EventWise):
                 array with substitutions made
             """
             # we expect inf to be 999.9
+            arry = np.fromiter(arry, dtype=float)
             arry[np.nan_to_num(np.abs(arry)) > 999.] *= np.inf
-            return arry
+            return arry.tolist()
         for name in self._column_contents.keys():
             if "Rapidity" in name:
-                new_values = apply_array_func(big_to_inf, self._column_contents[name])
-                self._column_contents[name] = new_values
+                old_list = ak.to_list(self._column_contents[name])
+                new_values = apply_array_func(big_to_inf, old_list)
+                self._column_contents[name] = ak.from_iter(new_values)
 
     def _remove_Track_Birr(self):
         """ Remove Track_Birr from self """
@@ -2068,14 +2013,14 @@ def fix_nonexistent_columns(eventWise):
     """
     problems = []
     for name in eventWise.columns:
-        if name not in eventWise._column_contents:
+        if name not in ak.fields(eventWise._column_contents):
             problems.append(name)
     print(f"removing {problems} from columns")
     for name in problems:
         eventWise.columns.remove(name)
     h_problems = []
     for name in eventWise.hyperparameter_columns:
-        if name not in eventWise._column_contents:
+        if name not in ak.fields(eventWise._column_contents):
             h_problems.append(name)
     print(f"removing {h_problems} from hyperparameter columns")
     for name in h_problems:
@@ -2191,10 +2136,10 @@ def check_no_tachions(eventWise, interactive=True, raise_error=False, ignore_pre
             py = getattr(eventWise, prefix + "Py")
             pz = getattr(eventWise, prefix + "Pz")
             while hasattr(energy[0], '__iter__'):
-                energy = energy.flatten()
-                px = px.flatten()
-                py = py.flatten()
-                pz = pz.flatten()
+                energy = ak.flatten(energy)
+                px = ak.flatten(px)
+                py = ak.flatten(py)
+                pz = ak.flatten(pz)
         except AttributeError:
             continue  # thos doesn't have enough columns to make that error
         restmass2 = energy**2 - px**2 - py**2 - pz**2

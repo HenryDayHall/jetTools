@@ -1562,7 +1562,7 @@ class IterativeCone(PseudoJet):
         #raps = np.fromiter((row[self._Rapidity_col] for row in self._floats[self.currently_avalible]),
         #                   dtype=float)
         #rapidity_distance = np.abs(raps - cone_rapidity)
-        local_indices = np.where(distances2.flatten() < self.deltaR2)[0]
+        local_indices = np.where(ak.flatten(distances2) < self.deltaR2)[0]
         return local_indices
     
     def _get_cone_kinematics(self, local_indices):
@@ -1700,7 +1700,7 @@ class Spectral(PseudoJet):
         eigenvectors = self._eigenspace
         if self.EigNormFactor != 0:
             norm_factor = np.clip(self.eigenvalues[-1], 0.001, None)**self.EigNormFactor
-            eigenvectors /= np.array(self.eigenvalues[-1])**0.5
+            eigenvectors /= norm_factor
         return eigenvectors
 
     def _calculate_size(self, indices=None):
@@ -1722,7 +1722,7 @@ class Spectral(PseudoJet):
             try:
                 return np.sum(self._affinity[:, indices], axis=0)
             except IndexError as e:
-                if len(self._affinity.flatten()) == 0:
+                if len(ak.flatten(self._affinity)) == 0:
                     return np.zeros(1)
                 text = f"jet_params = {self.jet_parameters}, affinity = {self._affinity}, indices = {indices}"
                 print(text)
@@ -2013,7 +2013,7 @@ class Spectral(PseudoJet):
                     row_b = np.array(row_b)
                     distance2 *= self.PT_factor(row_a[..., [pt_col]], row_b[..., [pt_col]].T)
                 if flat:
-                    distance2 = distance2.flatten()
+                    distance2 = ak.flatten(distance2)
                 return distance2
         elif self.EigDistance == 'abscos':
             def eigenspace_distance2(position_a, position_b, row_a, row_b):
@@ -2052,7 +2052,7 @@ class Spectral(PseudoJet):
                     row_b = np.array(row_b)
                     distance2 *= self.PT_factor(row_a[..., [pt_col]], row_b[..., [pt_col]].T)
                 if flat:
-                    distance2 = distance2.flatten()
+                    distance2 = ak.flatten(distance2)
                 return distance2
         elif self.EigDistance == 'spherical':
             def eigenspace_distance2(position_a, position_b, row_a, row_b):
@@ -2090,7 +2090,7 @@ class Spectral(PseudoJet):
                     row_b = np.array(row_b)
                     distance2 *= self.PT_factor(row_a[..., [pt_col]], row_b[..., [pt_col]].T)
                 if flat:
-                    distance2 = distance2.flatten()
+                    distance2 = ak.flatten(distance2)
                 return distance2
         else:
             raise ValueError(f"Don't recognise {self.EigDistance} as an Eigenspace distance measure")
@@ -2196,7 +2196,7 @@ class Spectral(PseudoJet):
         # laplacien also needs to get corrispondingly smaller
         avalible_floats = self._floats[:self.currently_avalible]
         # this will create a 2d object, but we want a 1d object
-        new_distances2 = self.physical_distance2(avalible_floats, new_position).flatten()
+        new_distances2 = ak.flatten(self.physical_distance2(avalible_floats, new_position))
         if self.beam_particle:
             # then add in one more index for the beam partical
             new_distances2 = np.append(new_distances2, self.beam_distance2(new_position))
@@ -4056,11 +4056,11 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
         # by default all cuts at 30 GeV
         lead_jet_min_pt = other_jet_min_pt = Constants.min_pt
         # look in the eventWise for the light higgs
-        flat_pids = eventWise.MCPID.flatten()
+        flat_pids = ak.flatten(eventWise.MCPID)
         light_higgs_pid = 25
         if light_higgs_pid in flat_pids:  # if we are in a light higgs setup lower cuts
             higgs_idx = flat_pids.tolist().index(light_higgs_pid)
-            light_higgs_mass = eventWise.Generated_mass.flatten()[higgs_idx]
+            light_higgs_mass = ak.flatten(eventWise.Generated_mass)[higgs_idx]
             if light_higgs_mass < 120.:
                 lead_jet_min_pt = Constants.lowlead_min_pt
                 other_jet_min_pt = Constants.lowother_min_pt
@@ -4082,7 +4082,7 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
     jet_child1 = getattr(eventWise, jet_name + "_Child1")
     empty = ak.from_iter([])
     for pts, child1s in zip(jet_pt, jet_child1):
-        pts = pts.flatten()
+        pts = ak.flatten(pts)
         try:
             lead_jet = np.argmax(pts)
         except ValueError:  # no pts

@@ -289,7 +289,7 @@ def add_bg_mass(eventWise):
         source_idx = eventWise.JetInputs_SourceIdx
         detectable_idx = eventWise.DetectableTag_Leaves
         # rember that each tag gets it's own list of detectables
-        bg = list(set(source_idx)  - set(detectable_idx.flatten()))
+        bg = list(set(source_idx)  - set(ak.flatten(detectable_idx)))
         all_bg_mass[event_n] = np.sum(eventWise.Energy[bg])**2 - np.sum(eventWise.Px[bg])**2 -\
                                np.sum(eventWise.Py[bg])**2 - np.sum(eventWise.Pz[bg])**2
     all_bg_mass = np.sqrt(all_bg_mass)
@@ -406,7 +406,7 @@ def event_detectables(tag_leaves, jets, input_idx, source_idx,
     
     """
     if jets:
-        jet_inputs = input_idx[jets].flatten()
+        jet_inputs = ak.flatten(input_idx[jets])
         # convert to source_idxs
         jet_inputs = jet_inputs[jet_inputs < len(source_idx)]
         jet_inputs = set(source_idx[jet_inputs])
@@ -568,7 +568,7 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
         # the tag fragment accounts only for tags that could be found
         num_found = sum(len(group) for group, matched in zip(event_tags, matched_jets)
                                  if len(matched))
-        percent_found[event_n] = num_found/len(event_tags.flatten())
+        percent_found[event_n] = num_found/len(ak.flatten(event_tags))
         for group_n, jets in enumerate(matched_jets):
             tag_leaves = eventWise.DetectableTag_Leaves[group_n]
             tag_mass2, bg_mass2, all_mass2, phi, pt, rapidity, tag_phi, tag_pt, tag_rapidity\
@@ -773,14 +773,14 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
             mask = content_here[mask_name]
         except KeyError:
             mask = getattr(eventWise, mask_name)
-        flat_mask = mask.flatten()
+        flat_mask = ak.flatten(mask)
         # get averages for all other generated content
         new_averages = {}
         # we are only intrested in finite results
         for key, values in content_here.items():
             if "SeperateMask" in key:
                 continue
-            flattened = values.flatten()
+            flattened = ak.flatten(values)
             finite = np.isfinite(flattened)
             if np.any(finite):
                 value = np.mean(flattened[finite])

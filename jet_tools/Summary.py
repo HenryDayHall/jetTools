@@ -14,16 +14,16 @@ def plot_rapidity_phi_offset(jet_name, eventWise,
     if ax_arr is None:
         fig, ax_arr = plt.subplots(1, 3)
         fig.suptitle(jet_name)
-    colour = eventWise.DetectableTag_Mass.flatten()
+    colour = ak.flatten(eventWise.DetectableTag_Mass)
     alpha=0.2
     x_range = (-3.5, 3.5)
     y_range = (0, np.pi+0.1)
     # zeroth axis has the full jet kinematics
     ax = ax_arr[0]
     ax.set_title("Entire jets")
-    rapidity_distance = (ak.from_iter(rapidity_in)
-                         - eventWise.DetectableTag_Rapidity).flatten()
-    phi_distance = (ak.from_iter(phi_in) - eventWise.DetectableTag_Phi).flatten()
+    rapidity_distance = ak.flatten((ak.from_iter(rapidity_in)
+                         - eventWise.DetectableTag_Rapidity))
+    phi_distance = ak.flatten(ak.from_iter(phi_in) - eventWise.DetectableTag_Phi)
     phi_distance = Components.raw_to_angular_distance(phi_distance)
     # print the mean distance
     ax.scatter([0], [0], s=5, c='k', marker='o')
@@ -42,9 +42,9 @@ def plot_rapidity_phi_offset(jet_name, eventWise,
     # the first axis has only the signal content of the jet
     ax = ax_arr[1]
     ax.set_title("Signal content of jets")
-    tag_rapidity_distance = (ak.from_iter(tag_rapidity_in)
-                             - eventWise.DetectableTag_Rapidity).flatten()
-    tag_phi_distance = (ak.from_iter(tag_phi_in) - eventWise.DetectableTag_Phi).flatten()
+    tag_rapidity_distance = ak.flatten(ak.from_iter(tag_rapidity_in)
+                                       - eventWise.DetectableTag_Rapidity)
+    tag_phi_distance = ak.flatten((ak.from_iter(tag_phi_in) - eventWise.DetectableTag_Phi))
     tag_phi_distance = Components.raw_to_angular_distance(tag_phi_distance)
     # print the mean distance
     tag_mean_distance = np.nanmean(np.sqrt(tag_rapidity_distance**2 + tag_phi_distance**2))
@@ -78,11 +78,11 @@ def plot_PT(jet_name, eventWise, pt_in, tag_pt_in, ax_arr=None):
         fig, ax_arr = plt.subplots(1, 3)
         fig.suptitle(jet_name)
     # flatten both
-    pt_in = ak.from_iter(pt_in).flatten()
-    tag_pt_in = ak.from_iter(tag_pt_in).flatten()
-    pt_detectable = eventWise.DetectableTag_PT.flatten()
+    pt_in = ak.flatten(ak.from_iter(pt_in))
+    tag_pt_in = ak.flatten(ak.from_iter(tag_pt_in))
+    pt_detectable = ak.flatten(eventWise.DetectableTag_PT)
     # set up
-    colour = eventWise.DetectableTag_Mass.flatten()
+    colour = ak.flatten(eventWise.DetectableTag_Mass)
     alpha=0.2
     x_range = (0, np.nanmax(pt_detectable))
     y_range = (0, np.nanmax(pt_in))
@@ -181,7 +181,7 @@ def plot_Multiplicity(jet_name, eventWise, ax_arr=None):
     if ax_arr is None:
         fig, ax_arr = plt.subplots(1, 2)
         fig.suptitle(jet_name)
-    tag_multiplicity = [len(event.flatten()) for event in eventWise.DetectableTag_Roots]
+    tag_multiplicity = [len(ak.flatten(event)) for event in eventWise.DetectableTag_Roots]
     jet_multiplicity = getattr(eventWise, jet_name + "_SeperateJets").tolist()
     hist_args = dict(bins=6, range=(-0.5, 5.5))
     # plot the tag multiplicity underneat

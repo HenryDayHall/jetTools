@@ -2,7 +2,7 @@ from numpy import testing as tst
 import numpy as np
 from jet_tools import ReadHepmc, PDGNames
 from test.tools import generic_equality_comp, TempTestDir, data_dir
-#from ipdb import set_trace as st
+import jet_tools
 import os
 # overall momentum is conserved, but internal to the particle shower it isn't conserved
 
@@ -178,7 +178,7 @@ def test_ReadHepmc():
         try:
             hepmc2.selected_index = event_n
             assert hepmc2.Event_n == event_n + 1
-        except IndexError:
+        except (IndexError, ValueError):
             assert event_n + start2 == n_events
             continue  # reach the end of 1
         check_event_consistancy(hepmc2, all_ids)

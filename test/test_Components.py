@@ -221,12 +221,12 @@ def test_EventWise():
         # from file
         blank_ew_clone = Components.EventWise.from_file(save_path)
         assert generic_equality_comp(blank_ew.columns, blank_ew_clone.columns)
-        contents = {k: blank_ew._column_contents[k] for k in
+        contents = {k: blank_ew._column_contents[k].to_list() for k in
                     ak.fields(blank_ew._column_contents)
                     if k not in ["column_order",
                                  "hyperparameter_column_order"]
                     and "gitdict" not in k}
-        contents_clone = {k: blank_ew_clone._column_contents[k] for k in
+        contents_clone = {k: blank_ew_clone._column_contents[k].to_list() for k in
                           ak.fields(blank_ew_clone._column_contents)
                           if k not in ["column_order",
                                        "hyperparameter_column_order"]
@@ -278,7 +278,6 @@ def test_EventWise():
         # read and write with the alias
         alt_ew.write()
         alt_ew_clone = Components.EventWise.from_file(os.path.join(dir_name, filled_name))
-        jet_tools.st()
         assert list(alt_ew_clone.columns) == columns
         assert list(alt_ew_clone.hyperparameter_columns) == hyperparameter_columns
         assert generic_equality_comp(alt_ew_clone.Hyper, AwkdArrays.one_one)
@@ -344,30 +343,30 @@ def test_match_indices():
         # have the ids count down so they don't match the indices
         ids = ak.from_iter([np.arange(cols-1, -1, -1)] for cols in col_lengths)
         # it is impossible to picka  valid index for the last event so don't try
-        selectors = ak.from_iter(([0], [(2, 1)], [(2, 2)]))
+        selectors = ak.from_iter(([[0]], [[2, 1]], [[2, 2]]))
         # last one tests what happens when the requested id dosn't exist
-        id_selectors = ak.from_iter(([0], 2, [2], [0]))
+        id_selectors = ak.from_iter(([0], [], [2], [0]))
         ew.append(Values=values, Ids=ids, Selectors=selectors, Id_selectors=id_selectors)
         # check that the results are as expected
         out = ew.match_indices('Values', 'Selectors', event_n=0)
-        tst.assert_allclose(out.tolist(), [0])
+        tst.assert_allclose(out.tolist(), [[0]])
         ew.selected_index = 0
         out = ew.match_indices('Values', 'Selectors')
-        tst.assert_allclose(out.tolist(), [0])
+        tst.assert_allclose(out.tolist(), [[0]])
         out = ew.match_indices('Values', 'Selectors', event_n=0)
-        tst.assert_allclose(out.tolist(), [0])
+        tst.assert_allclose(out.tolist(), [[0]])
         out = ew.match_indices('Values', 'Id_selectors', 'Ids', event_n=0)
         tst.assert_allclose(out.tolist(), [[0]])
         out = ew.match_indices('Values', 'Selectors', event_n=1)
         tst.assert_allclose(out.tolist(), [[1, 0.5]])
         out = ew.match_indices('Values', id_selectors[1], ids[1], event_n=1)
-        tst.assert_allclose(out.tolist(), [[1]])
+        tst.assert_allclose(out.tolist(), [])
         out = ew.match_indices('Values', 'Selectors', event_n=2)
         tst.assert_allclose(out.tolist(), [[1, 1]])
         out = ew.match_indices('Values', 'Id_selectors', 'Ids', event_n=2)
         tst.assert_allclose(out.tolist(), [[0.5]])
         out = ew.match_indices('Values', 'Id_selectors', 'Ids', event_n=3)
-        assert len(out.flatten()) == 0
+        assert len(ak.flatten(out)) == 0
 
 
 def test_split():
@@ -392,33 +391,38 @@ def test_split():
         # check nothing changes in the original
         tst.assert_allclose(ew.c1, content_1)
         tst.assert_allclose(ew.c2, content_2)
-        tst.assert_allclose(ew.c3.flatten(), content_3.flatten())
-        tst.assert_allclose(ew.c4.flatten().flatten(), content_4.flatten().flatten())
+        tst.assert_allclose(ak.flatten(ew.c3), ak.flatten(content_3))
+        tst.assert_allclose(ak.flatten(ak.flatten(ew.c4)),
+                            ak.flatten(ak.flatten(content_4)))
         paths = ew.split([0, 5, 7, 7], [5, 7, 7, 10], "c1", "dog")
         tst.assert_allclose(ew.c1, content_1)
         tst.assert_allclose(ew.c2, content_2)
-        tst.assert_allclose(ew.c3.flatten(), content_3.flatten())
-        tst.assert_allclose(ew.c4.flatten().flatten(), content_4.flatten().flatten())
+        tst.assert_allclose(ak.flatten(ew.c3), ak.flatten(content_3))
+        tst.assert_allclose(ak.flatten(ak.flatten(ew.c4)),
+                            ak.flatten(ak.flatten(content_4)))
         # check the segments contain what they should
         ew0 = Components.EventWise.from_file(paths[0])
         assert len(ew0.c1) == 5
         tst.assert_allclose(ew0.c1, content_1[:5])
         tst.assert_allclose(ew0.c2, content_2[:5])
-        tst.assert_allclose(ew0.c3.flatten(), content_3[:5].flatten())
-        tst.assert_allclose(ew0.c4.flatten().flatten(), content_4[:5].flatten().flatten())
+        tst.assert_allclose(ak.flatten(ew0.c3), ak.flatten(content_3[:5]))
+        tst.assert_allclose(ak.flatten(ak.flatten(ew0.c4)),
+                            ak.flatten(ak.flatten(content_4[:5])))
         ew1 = Components.EventWise.from_file(paths[1])
         assert len(ew1.c1) == 2
         tst.assert_allclose(ew1.c1, content_1[5:7])
         tst.assert_allclose(ew1.c2, content_2[5:7])
-        tst.assert_allclose(ew1.c3.flatten(), content_3[5:7].flatten())
-        tst.assert_allclose(ew1.c4.flatten().flatten(), content_4[5:7].flatten().flatten())
+        tst.assert_allclose(ak.flatten(ew1.c3), ak.flatten(content_3[5:7]))
+        tst.assert_allclose(ak.flatten(ak.flatten(ew1.c4)),
+                            ak.flatten(ak.flatten(content_4[5:7])))
         assert paths[2] is None
         ew3 = Components.EventWise.from_file(paths[3])
         assert len(ew3.c1) == 3
         tst.assert_allclose(ew3.c1, content_1[7:])
         tst.assert_allclose(ew3.c2, content_2[7:])
-        tst.assert_allclose(ew3.c3.flatten(), content_3[7:].flatten())
-        tst.assert_allclose(ew3.c4.flatten().flatten(), content_4[7:].flatten().flatten())
+        tst.assert_allclose(ak.flatten(ew3.c3), ak.flatten(content_3[7:]))
+        tst.assert_allclose(ak.flatten(ak.flatten(ew3.c4)),
+                            ak.flatten(ak.flatten(content_4[7:])))
         assert np.all(["dog" in name for name in paths if name is not None])
         # give multiple lists to check
         # and check it deselects any selected_index
@@ -428,8 +432,9 @@ def test_split():
         assert len(ew0.c1) == 5
         tst.assert_allclose(ew0.c1, content_1[:5])
         tst.assert_allclose(ew0.c2, content_2[:5])
-        tst.assert_allclose(ew0.c3.flatten(), content_3[:5].flatten())
-        tst.assert_allclose(ew0.c4.flatten().flatten(), content_4[:5].flatten().flatten())
+        tst.assert_allclose(ak.flatten(ew0.c3), ak.flatten(content_3[:5]))
+        tst.assert_allclose(ak.flatten(ak.flatten(ew0.c4)),
+                            ak.flatten(ak.flatten(content_4[:5])))
         # also check it throws an AssertionError if columns are diferent lengths
         try:
             paths = ew.split([0, 5, 7, 7], [5, 7, 7, 10], ["c1", "c3", "c4"] , "dog")
@@ -465,8 +470,9 @@ def test_fragment():
             idxs = slice(i*4, (i+1)*4)
             tst.assert_allclose(ew0.c1, content_1[idxs])
             tst.assert_allclose(ew0.c2, content_2[idxs])
-            tst.assert_allclose(ew0.c3.flatten(), content_3[idxs].flatten())
-            tst.assert_allclose(ew0.c4.flatten().flatten(), content_4[idxs].flatten().flatten())
+            tst.assert_allclose(ak.flatten(ew0.c3), ak.flatten(content_3[idxs]))
+            tst.assert_allclose(ak.flatten(ak.flatten(ew0.c4)),
+                                ak.flatten(ak.flatten(content_4[idxs])))
         # we can fragment 2 ways, first by number of fragments
         paths = ew.fragment('c1', fragment_length=3)
         for i, path in enumerate(paths):
@@ -475,8 +481,9 @@ def test_fragment():
             idxs = slice(i*3, (i+1)*3)
             tst.assert_allclose(ew0.c1, content_1[idxs])
             tst.assert_allclose(ew0.c2, content_2[idxs])
-            tst.assert_allclose(ew0.c3.flatten(), content_3[idxs].flatten())
-            tst.assert_allclose(ew0.c4.flatten().flatten(), content_4[idxs].flatten().flatten())
+            tst.assert_allclose(ak.flatten(ew0.c3), ak.flatten(content_3[idxs]))
+            tst.assert_allclose(ak.flatten(ak.flatten(ew0.c4)),
+                                ak.flatten(ak.flatten(content_4[idxs])))
 
 
 def test_split_unfinished():
@@ -499,14 +506,16 @@ def test_split_unfinished():
         idxs = slice(n_events-n_unfinished)
         tst.assert_allclose(ew0.c1, content_1[idxs])
         tst.assert_allclose(ew0.c2, content_2[idxs])
-        tst.assert_allclose(ew0.c3.flatten(), content_3[idxs].flatten())
-        tst.assert_allclose(ew0.c4.flatten().flatten(), content_4[idxs].flatten().flatten())
+        tst.assert_allclose(ak.flatten(ew0.c3), ak.flatten(content_3[idxs]))
+        tst.assert_allclose(ak.flatten(ak.flatten(ew0.c4)),
+                            ak.flatten(ak.flatten(content_4[idxs])))
         ew1 = Components.EventWise.from_file(paths[1])
         assert len(ew1.c1) == n_unfinished
         idxs = slice(n_events-n_unfinished, None)
         tst.assert_allclose(ew1.c1, content_1[idxs])
-        tst.assert_allclose(ew1.c3.flatten(), content_3[idxs].flatten())
-        tst.assert_allclose(ew1.c4.flatten().flatten(), content_4[idxs].flatten().flatten())
+        tst.assert_allclose(ak.flatten(ew1.c3), ak.flatten(content_3[idxs]))
+        tst.assert_allclose(ak.flatten(ak.flatten(ew1.c4)),
+                            ak.flatten(ak.flatten(content_4[idxs])))
         # try saving in another dir
         with TempTestDir(os.path.join(dir_name, "subdir")) as sub_dir:
             # also try giveing the finished and unfinished components as list
@@ -517,14 +526,16 @@ def test_split_unfinished():
             idxs = slice(n_events-n_unfinished)
             tst.assert_allclose(ew0.c1, content_1[idxs])
             tst.assert_allclose(ew0.c2, content_2[idxs])
-            tst.assert_allclose(ew0.c3.flatten(), content_3[idxs].flatten())
-            tst.assert_allclose(ew0.c4.flatten().flatten(), content_4[idxs].flatten().flatten())
+            tst.assert_allclose(ak.flatten(ew0.c3), ak.flatten(content_3[idxs]))
+            tst.assert_allclose(ak.flatten(ak.flatten(ew0.c4)),
+                                ak.flatten(ak.flatten(content_4[idxs])))
             ew1 = Components.EventWise.from_file(paths[1])
             assert len(ew1.c1) == n_unfinished
             idxs = slice(n_events-n_unfinished, None)
             tst.assert_allclose(ew1.c1, content_1[idxs])
-            tst.assert_allclose(ew1.c3.flatten(), content_3[idxs].flatten())
-            tst.assert_allclose(ew1.c4.flatten().flatten(), content_4[idxs].flatten().flatten())
+            tst.assert_allclose(ak.flatten(ew1.c3), ak.flatten(content_3[idxs]))
+            tst.assert_allclose(ak.flatten(ak.flatten(ew1.c4)),
+                                ak.flatten(ak.flatten(content_4[idxs])))
         # try with all events unfinished
         ew.append(c2=ak.from_iter([]))
         paths = ew.split_unfinished('c1', 'c2')
@@ -564,9 +575,10 @@ def test_combine():
         order = np.argsort(recombined.Event_n)
         tst.assert_allclose(recombined.Event_n[order], content_1)
         tst.assert_allclose(recombined.c2[order], content_2)
-        tst.assert_allclose(recombined.c3[order].flatten(), content_3.flatten())
+        tst.assert_allclose(ak.flatten(recombined.c3[order]), ak.flatten(content_3))
         for i in range(n_events):
-            tst.assert_allclose(recombined.c4[order[i]].flatten().flatten(), content_4[i].flatten().flatten())
+            tst.assert_allclose(ak.flatten(recombined.c4[order[i]]),
+                                ak.flatten(content_4[i]))
         assert generic_equality_comp(recombined.Hyper, AwkdArrays.one_one)
         # delete the combination
         os.remove(os.path.join(recombined.dir_name, recombined.save_name))
@@ -584,9 +596,10 @@ def test_combine():
         order = np.argsort(recombined.Event_n)
         tst.assert_allclose(recombined.Event_n[order], content_1)
         tst.assert_allclose(recombined.c2[order], content_2)
-        tst.assert_allclose(recombined.c3[order].flatten(), content_3.flatten())
+        tst.assert_allclose(ak.flatten(recombined.c3[order]), ak.flatten(content_3))
         for i in range(n_events):
-            tst.assert_allclose(recombined.c4[order[i]].flatten().flatten(), content_4[i].flatten().flatten())
+            tst.assert_allclose(ak.flatten(recombined.c4[order[i]]),
+                                ak.flatten(content_4[i]))
         assert generic_equality_comp(recombined.Hyper, AwkdArrays.one_one)
         # check if the fragments were deleted
         assert len(os.listdir(dir_name)) == 1
@@ -606,7 +619,7 @@ def test_recursive_combine():
         del ew
         os.remove(os.path.join(dir_name, save_name))  # so it isn't added twice
         resplit = Components.EventWise.from_file(paths[0])
-        more_paths = resplit.fragment("C1", n_fragments=3)
+        resplit.fragment("C1", n_fragments=3)
         os.remove(paths[0])  # so it isn't added twice
         dir_name = os.path.split(paths[0])[0]
         recombined = Components.EventWise.recursive_combine(dir_name)
@@ -615,6 +628,7 @@ def test_recursive_combine():
         order = np.argsort(recombined.c1)
         tst.assert_allclose(recombined.c1[order], content_1)
         tst.assert_allclose(recombined.c2[order], content_2)
+
 
 # out of eventwise ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -627,7 +641,6 @@ def test_event_matcher():
         n_events = 10
         #                              0  1  2  3  4  5  6  7  8  9
         content_A1 = ak.from_iter([0, 1, 2, 3, 3, 3, 4, 5, 6, 6])
-        n_eventsA = len(content_A1)
         content_A2 = ak.from_iter(0.5*np.arange(n_events*2).reshape(n_events, 2))
         content_A3 = ak.from_iter([0, 1, 2, 3, 3, 9, 4, 5, 6, 6])
         hyper = AwkdArrays.one_one
@@ -998,8 +1011,9 @@ def test_RootReadout():
         m2 = rr.Energy**2 - rr.Pz**2 - rr.PT**2
         with np.errstate(divide='ignore', invalid='ignore'):
             rapidity_calculated = 0.5*np.log((rr.PT**2 + m2)/(rr.Energy - np.abs(rr.Pz))**2)
+        rapidity_calculated = ak.to_numpy(rapidity_calculated)
         rapidity_calculated[np.isnan(rapidity_calculated)] = np.inf
-        rapidity_calculated *= np.sign(rr.Pz)
+        rapidity_calculated *= np.sign(ak.to_numpy(rr.Pz))
         # im having dificulty matching the rapitity cauclation at all infinite points
         # this probably dosn't matter as high rapidity values are not seen anyway
         with np.errstate(invalid='ignore'):
@@ -1016,7 +1030,7 @@ def test_RootReadout():
         eta = - np.log(np.tan(theta/2))
         tst.assert_allclose(eta, np.abs(rr.Tower_Eta), atol=0.001)
         # particles
-        assert np.all(rr.Tower_Particles.flatten() >= 0)
+        assert np.all(ak.flatten(rr.Tower_Particles) >= 0)
         num_hits = [len(p) for p in rr.Tower_Particles]
         tst.assert_allclose(num_hits, rr.Tower_NTimeHits)
         # sanity check on Tracks

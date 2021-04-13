@@ -10,14 +10,14 @@ def get_visible_children(eventWise):
     results = [sorted(visibles.intersection(s.particle_idxs)) for s in showers]
     roots = [s.root_idxs[0] for s in showers]
     results = ak.from_iter(results)
-    assert len(visibles) == len(set(results.flatten())), f"Event {eventWise.selected_index}"
+    assert len(visibles) == len(set(ak.flatten(results))), f"Event {eventWise.selected_index}"
     return results, roots
 
               
 def sort_overlap(visibles, roots, eventWise):
     visibles = visibles.astype(int)
     momentums = np.vstack((eventWise.Px[roots], eventWise.Py[roots], eventWise.Rapidity[roots])).T
-    all_visibles = sorted(set(visibles.flatten()))
+    all_visibles = sorted(set(ak.flatten(visibles)))
     new_visibles = [[] for _ in roots]
     for i, vis in enumerate(all_visibles):
         in_showers = [n_s for n_s, shower in enumerate(visibles) if vis in shower]
@@ -30,8 +30,8 @@ def sort_overlap(visibles, roots, eventWise):
         cos_angle = np.sum(p*momentums[in_showers], axis=1)/(abs_p*abs_m)
         new_visibles[in_showers[np.argmax(cos_angle)]].append(vis)
     new_visibles = ak.from_iter(new_visibles)
-    assert len(set(new_visibles.flatten())) == len(new_visibles.flatten())
-    assert len(all_visibles) == len(new_visibles.flatten())
+    assert len(set(ak.flatten(new_visibles))) == len(ak.flatten(new_visibles))
+    assert len(all_visibles) == len(ak.flatten(new_visibles))
     return new_visibles
     
 
@@ -39,7 +39,7 @@ def sort_overlap(visibles, roots, eventWise):
 def make_weights(visibles, eventWise):
     idx_order = eventWise.JetInputs_SourceIdx.tolist()
     weights = np.full_like(idx_order, np.nan, dtype=float)
-    all_indices = visibles.flatten().tolist()
+    all_indices = ak.flatten(visibles).tolist()
     for shower in visibles:
         if len(shower) == 0:
             continue

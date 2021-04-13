@@ -143,7 +143,7 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None,
                     and eventWise.MCPID[i] in tag_pids]
     tag_creators = [[] for _ in possible_tag]
     # then add things that decay from the hard_idx
-    for i in set(eventWise.Children[list(hard_idx)].flatten()):
+    for i in set(ak.flatten(eventWise.Children[list(hard_idx)])):
         if eventWise.MCPID[i] in tag_pids:
             possible_tag.append(i)
             hard_parents = hard_idx.intersection(eventWise.Parents[i])
@@ -354,18 +354,18 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
             break
         eventWise.selected_index = event_n
         # get the tags
-        tags = eventWise.DetectableTag_Roots.flatten().tolist()
+        tags = ak.flatten(eventWise.DetectableTag_Roots).tolist()
         #  Jacan need this to not be a BQuark!!!
         tag_phis = eventWise.Phi[tags]
         tag_raps = eventWise.Rapidity[tags]
         # get the valiables to cut on
-        jet_pt = eventWise.match_indices(jet_name+"_PT", inputidx_name, rootinputidx_name).flatten()
+        jet_pt = ak.flatten(eventWise.match_indices(jet_name+"_PT", inputidx_name, rootinputidx_name))
         if len(jet_pt) == 0:
             num_tracks = []
             valid_jets = []
         else:
             # note this actually counts num pesudojets, but for more than 2 that is sufficient
-            num_tracks = Components.apply_array_func(len, getattr(eventWise, jet_name+"_PT")).flatten()
+            num_tracks = ak.flatten(Components.apply_array_func(len, getattr(eventWise, jet_name+"_PT")))
             valid_jets = np.where(num_tracks > min_tracks-0.1)[0]
         jets_tags = [[] for _ in jet_pt]
         if len(tags) > 0 and len(valid_jets) > 0:
@@ -374,9 +374,9 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
             root_name = jet_name + "_RootInputIdx"
             inputidx_name = jet_name + "_InputIdx"
             attr_name = jet_name + "_Phi"
-            jet_phis = eventWise.match_indices(attr_name, root_name, inputidx_name).flatten()
+            jet_phis = ak.flatten(eventWise.match_indices(attr_name, root_name, inputidx_name))
             attr_name = jet_name + "_Rapidity"
-            jet_raps = eventWise.match_indices(attr_name, root_name, inputidx_name).flatten()
+            jet_raps = ak.flatten(eventWise.match_indices(attr_name, root_name, inputidx_name))
             closest_matches = allocate(jet_phis, jet_raps, tag_phis, tag_raps, max_angle2, valid_jets)
         else:
             closest_matches = []
@@ -471,14 +471,14 @@ def get_root_rest_energies(root_idxs, energies, pxs, pys, pzs):
         the energies of the particles in the rest frame of the root
     """
     # don't give this empty events, it screws with indexing
-    assert len(root_idxs.flatten()) > 0
+    assert len(ak.flatten(root_idxs)) > 0
     # if we are to use the roots as indices they must have this form
     assert isinstance(root_idxs, ak.array.jagged.JaggedArray)
     momentum = np.vstack((pxs, pys, pzs)).T
     masses2 = energies**2 - pxs**2 - pys**2 - pzs**2
-    pxs = pxs - pxs[root_idxs].flatten()
-    pys = pys - pys[root_idxs].flatten()
-    pzs = pzs - pzs[root_idxs].flatten()
+    pxs = pxs - ak.flatten(pxs[root_idxs])
+    pys = pys - ak.flatten(pys[root_idxs])
+    pzs = pzs - ak.flatten(pzs[root_idxs])
     energies = np.sqrt(masses2 + pxs**2 + pys**2 + pzs**2)
     return energies
 

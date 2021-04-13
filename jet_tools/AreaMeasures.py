@@ -177,7 +177,7 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
         is_leaf = getattr(eventWise, jet_name + "_Child1")[tagged] == -1
         if signal_only:
             source_idx = eventWise.JetInputs_SourceIdx
-            detectable = eventWise.DetectableTag_Leaves.flatten()
+            detectable = ak.flatten(eventWise.DetectableTag_Leaves)
             input_idxs = getattr(eventWise, jet_name+"_InputIdx")[tagged]
             signal = ak.from_iter([[False if idx >= len(source_idx)  # not signal if not source
                                         else source_idx[idx] in detectable
