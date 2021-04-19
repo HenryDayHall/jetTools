@@ -4,7 +4,7 @@ import pytest
 import numpy.testing as tst
 import shutil
 import numpy as np
-#from ipdb import set_trace as st
+import jet_tools
 from jet_tools import ParallelFormJets, Components, FormJets
 from test.tools import TempTestDir
 import unittest.mock
@@ -127,8 +127,8 @@ def test_make_n_working_fragments():
             indices_here = ew_part.JetInputs_Energy.tolist()
             for i in indices_here:
                 expected_indices.remove(i)
-            tst.assert_allclose(ew_part.CatJet_Energy.flatten().flatten().tolist(),
-                                ew.CatJet_Energy[indices_here].flatten().flatten().tolist())
+            tst.assert_allclose(ak.flatten(ak.flatten(ew_part.CatJet_Energy)).tolist(),
+                                ak.flatten(ak.flatten(ew.CatJet_Energy[indices_here])).tolist())
         assert not expected_indices, "Didn't find all the expected indices"
         # if we ask for the same split again it would not do anything
         paths2 = ParallelFormJets.make_n_working_fragments(ew_path, 3, unfinished_jet)
@@ -146,8 +146,8 @@ def test_make_n_working_fragments():
             indices_here = ew_part.JetInputs_Energy.tolist()
             for i in indices_here:
                 expected_indices.remove(i)
-            tst.assert_allclose(ew_part.CatJet_Energy.flatten().flatten().tolist(),
-                                ew.CatJet_Energy[indices_here].flatten().flatten().tolist())
+            tst.assert_allclose(ak.flatten(ak.flatten(ew_part.CatJet_Energy)).tolist(),
+                                ak.flatten(ak.flatten(ew.CatJet_Energy[indices_here])).tolist())
         assert not expected_indices, "Didn't find all the expected indices"
         # remove any existing directories
         [shutil.rmtree(os.path.join(dir_name, name))

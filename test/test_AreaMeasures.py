@@ -31,7 +31,6 @@ def test_width():
     tst.assert_allclose(found, np.max(expected))
 
 
-
 def test_descendant_widths():
     # check a normal case
     jetinputs_sourceidx = [0, 5, 6, 7]
@@ -59,8 +58,6 @@ def test_descendant_widths():
         root_idxs = [0, 1, 4, 10]
         found = AreaMeasures.decendants_width(eventWise, *root_idxs)
         tst.assert_allclose(found, 0.)
-        
-
 
 
 def test_append_tag_shower_widths():
@@ -84,7 +81,7 @@ def test_append_tag_shower_widths():
         eventWise.selected_index = None
         expected = [0., np.sqrt(2), 0., 0.]
         tst.assert_allclose(eventWise.TagWidth[0], expected)
-        
+
 
 def test_append_tag_jet_widths():
     # check a normal case

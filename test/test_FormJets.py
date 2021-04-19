@@ -2,7 +2,7 @@ from numpy import testing as tst
 import pytest
 import warnings
 import os
-#from ipdb import set_trace as st
+import jet_tools
 import numpy as np
 from jet_tools import Components, FormJets
 from test.tools import TempTestDir
@@ -479,14 +479,15 @@ def apply_internal(jet_class, *internal_tests, additional_jet_params=None):
                     jets = make_simple_jets(np.array([]).reshape((0, 0)),
                                             jet_params, jet_class=jet_class)
                 except AssertionError:
-                    # maybe truying to make an invalid parameter combination
+                    # maybe trying to make an invalid parameter combination
                     continue
                 else:
                     for internal_test in zero_tests:
                         internal_test(jets, jet_params)
                 for floatsA in all_floats:
                     # run tests with one input
-                    jets = make_simple_jets(np.array([floatsA]), jet_params, jet_class=jet_class)
+                    jets = make_simple_jets(np.array([floatsA]), jet_params,
+                                            jet_class=jet_class)
                     for internal_test in one_tests:
                         internal_test(jets, jet_params)
                     for floatsB in all_floats:
@@ -495,7 +496,13 @@ def apply_internal(jet_class, *internal_tests, additional_jet_params=None):
                         jets = make_simple_jets(floats, jet_params, jet_class=jet_class)
                         # run the tests
                         for internal_test in internal_tests:
-                            internal_test(jets, jet_params)
+                            try:
+                                internal_test(jets, jet_params)
+                            except Exception:
+                                jet_tools.st()
+                                jets = make_simple_jets(np.array([floatsA, floatsB]), jet_params,
+                                                        jet_class=jet_class)
+                                internal_test(jets, jet_params)
 
 
 # PseudoJet ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -974,7 +981,7 @@ def test_write_event():
         jet_columns = [name.split('_', 1)[1] for name in ew.columns
                        if name.startswith(jet_name)]
         for col in jet_columns:
-            found = getattr(ew, jet_name + '_' + col).flatten().flatten()
+            found = ak.flatten(ak.flatten(getattr(ew, jet_name + '_' + col)))
             if col == 'RootInputIdx':
                 # this won't be in the jets
                 assert len(found) == 0
@@ -982,7 +989,6 @@ def test_write_event():
             is_int = any(full_col.split('_', 1)[1] == col for full_col in jets.int_columns)
             col_num = getattr(jets, '_'+col+'_col')
             expected = ints[:, col_num] if is_int else floats[:, col_num]
-            expected = expected.flatten()
             tst.assert_allclose(found, expected, err_msg=f'Missmatch in {col}, is_int={is_int}')
         for key in jet_params:
             found = getattr(ew, jet_name+'_'+key)
@@ -1088,7 +1094,7 @@ def test_set_eigenspace_distances():
                 alt_diag = np.diag(np.diag(diagonal)**(-0.5))
                 laplacien = np.matmul(alt_diag, np.matmul(laplacien, alt_diag))
             for eigenvalue, eigenvector in zip(jets.eigenvalues[0], jets._eigenspace.T):
-                lhs = np.matmul(laplacien, eigenvector.reshape((-1, 1))).flatten()
+                lhs = ak.flatten(np.matmul(laplacien, eigenvector.reshape((-1, 1))))
                 rhs = eigenvalue*eigenvector
                 tst.assert_allclose(lhs, rhs)
 
@@ -1456,7 +1462,7 @@ def test_merge_complete_jets():
     jets._jets = merge_idxs
     jets._merge_complete_jets()
     # check that the cluster was formed
-    assert jets.currently_avalible == n_rows - len(merge_idxs.flatten())
+    assert jets.currently_avalible == n_rows - len(ak.flatten(merge_idxs))
     assert len(jets.root_jetInputIdxs) == len(merge_idxs)
     for root in jets.root_jetInputIdxs:
         # the children of the root should be only and all the merged items

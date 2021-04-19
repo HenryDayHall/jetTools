@@ -32,7 +32,7 @@ def marry(hepmc, root_particles):
         root_particles = Components.RootReadout(root_particles,
                                                 ['Particle', 'Track', 'Tower'])
     if isinstance(hepmc, str):
-        if hepmc.endswith('awkd'):
+        if hepmc.endswith('parquet'):
             hepmc = ReadHepmc.Hepmc.from_file(hepmc)
         else:
             hepmc = ReadHepmc.Hepmc(hepmc)
@@ -104,7 +104,7 @@ def marry(hepmc, root_particles):
     contents['per_vertex'] = ak.from_iter(per_vertex_hepmc_cols.values())
     contents['per_particle'] = ak.from_iter(per_particle_root_cols + per_particle_hepmc_cols)
     # make the new object and save it
-    save_name = root_particles.save_name.split('.', 1)[0] + '_particles.awkd'
+    save_name = root_particles.save_name.split('.', 1)[0] + '_particles.parquet'
     dir_name = root_particles.dir_name
     path_name = os.path.join(dir_name, save_name)
     new_eventWise = Components.EventWise(path_name, columns, contents)

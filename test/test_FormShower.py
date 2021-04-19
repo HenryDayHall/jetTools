@@ -138,29 +138,33 @@ def test_upper_layers():
                          MCPID=[ak.from_iter(mcpid)])
         eventWise.selected_index = 0
         expected_particle_idx = [0, 1, 2, 3, 4, 10]
-        expected_children = ak.from_iter([children[i] for i in expected_particle_idx]).flatten()
-        expected_parents = ak.from_iter([parents[i] for i in expected_particle_idx]).flatten()
+        expected_children = ak.from_iter([c for i in expected_particle_idx
+                                          for c in children[i]])
+        expected_parents = ak.from_iter([p for i in expected_particle_idx
+                                         for p in parents[i]])
         expected_labels = [labeler[mcpid[i]] for i in expected_particle_idx]
         shower = FormShower.upper_layers(eventWise, n_layers=2)
         order = np.argsort(shower.particle_idxs)
         tst.assert_allclose(shower.particle_idxs[order], expected_particle_idx)
-        tst.assert_allclose(ak.from_iter(shower.children[order]).flatten(),
+        tst.assert_allclose(ak.flatten(ak.from_iter(shower.children[order])),
                             expected_children)
-        tst.assert_allclose(ak.from_iter(shower.parents[order]).flatten(),
+        tst.assert_allclose(ak.flatten(ak.from_iter(shower.parents[order])),
                             expected_parents)
         for a, b in zip(shower.labels[order], expected_labels):
             assert a == b
         # try with capture pids
         expected_particle_idx = [0, 1, 2, 3, 4, 5, 6, 10]
-        expected_children = ak.from_iter([children[i] for i in expected_particle_idx]).flatten()
-        expected_parents = ak.from_iter([parents[i] for i in expected_particle_idx]).flatten()
+        expected_children = ak.from_iter([c for i in expected_particle_idx
+                                          for c in children[i]])
+        expected_parents = ak.from_iter([p for i in expected_particle_idx
+                                         for p in parents[i]])
         expected_labels = [labeler[mcpid[i]] for i in expected_particle_idx]
         shower = FormShower.upper_layers(eventWise, n_layers=2, capture_pids=[1])
         order = np.argsort(shower.particle_idxs)
         tst.assert_allclose(shower.particle_idxs[order], expected_particle_idx)
-        tst.assert_allclose(ak.from_iter(shower.children[order]).flatten(),
+        tst.assert_allclose(ak.flatten(ak.from_iter(shower.children[order])),
                             expected_children)
-        tst.assert_allclose(ak.from_iter(shower.parents[order]).flatten(),
+        tst.assert_allclose(ak.flatten(ak.from_iter(shower.parents[order])),
                             expected_parents)
         for a, b in zip(shower.labels[order], expected_labels):
             assert a == b

@@ -144,7 +144,7 @@ def test_add_tags_particles():
         # particle 2 has phi=-pi rap=-2 
         # this is closest to the first jet at 0. 0.
         eventWise.selected_index = 1
-        assert len(eventWise.Jet_Tags.flatten()) == 1
+        assert len(ak.flatten(eventWise.Jet_Tags)) == 1
         assert eventWise.Jet_Tags[0][0] == 2
         assert content[jet_name + "_Tags"][1][0][0] == 2
         # add tag particles  ~ colud be a sperate test really....
@@ -152,12 +152,12 @@ def test_add_tags_particles():
         # check the tag particles
         eventWise.selected_index = 0
         tst.assert_allclose(eventWise.TagIndex, expected[0])
-        tst.assert_allclose(eventWise.TagCreators.flatten(),
+        tst.assert_allclose(ak.flatten(eventWise.TagCreators),
                             expected_creators[0].flatten())
         eventWise.selected_index = 1
         tst.assert_allclose(eventWise.TagIndex, expected[1])
-        tst.assert_allclose(eventWise.TagCreators.flatten(),
-                            expected_creators[1].flatten())
+        tst.assert_allclose(ak.flatten(eventWise.TagCreators),
+                            ak.flatten(expected_creators[1]))
 
 
 def test_percent_pos():

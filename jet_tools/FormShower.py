@@ -1,6 +1,6 @@
 """ Tools to turn clusters of particles into showers """
 import os
-##from ipdb import set_trace as st
+import jet_tools
 from jet_tools import PDGNames, DrawTrees, Components
 import itertools
 from matplotlib import pyplot as plt
@@ -98,10 +98,10 @@ class Shower:
     """
     def __init__(self, particle_idxs, parents, children, labels, amalgam=False):
         self.amalgam = amalgam
-        self.particle_idxs = ak.from_iter(particle_idxs)
+        self.particle_idxs = np.fromiter(particle_idxs, dtype=int)
         self.parents = ak.from_iter(parents)
         self.children = ak.from_iter(children)
-        self.labels = ak.from_iter(labels)
+        self.labels = np.array(labels)
         self.ranks = None  # exspensive, create as needed with find_ranks()
         self._find_roots()
 
@@ -132,14 +132,8 @@ class Shower:
         new_labels = np.empty(total_particle_idxs, dtype=str)
         new_labels[:len(self.labels)] = self.labels
         self.labels = new_labels
-        try:
-            self.parents = self.parents.tolist()
-        except AttributeError:
-            pass
-        try:
-            self.children = self.children.tolist()
-        except AttributeError:
-            pass
+        self.parents = ak.to_list(self.parents)
+        self.children = ak.to_list(self.children)
         for oIndex, oID in enumerate(other_shower.particle_idxs):
             if oID in self.particle_idxs:  #check for agreement
                 sIndex = list(self.particle_idxs).index(oID)
@@ -230,6 +224,8 @@ class Shower:
 
     def simplify_shower(self):
         """Check for chains of the same particle and cut them to one link"""
+        self.parents = ak.to_list(self.parents)
+        self.children = ak.to_list(self.children)
         one_child = {i for i, children in enumerate(self.children) if len(children) == 1}
         one_parent = {i for i, parents in enumerate(self.parents) if len(parents) == 1}
         straight_link = one_parent.intersection(one_child)
@@ -239,7 +235,7 @@ class Shower:
             chain = [straight_link.pop()]
             # either the parent of the child must share the label
             while True:  # search for parents
-                parent = self.parents[chain[-1]]
+                parent = self.parents[chain[-1]][0]
                 try:
                     parent_idx = idx_list.index(parent)
                 except ValueError:  # goes to the edge
@@ -251,7 +247,7 @@ class Shower:
                 else:
                     break
             while True:  # search for children
-                child = self.children[chain[0]]
+                child = self.children[chain[0]][0]
                 try:
                     child_idx = idx_list.index(child)
                 except ValueError:  # goes to the edge
@@ -270,8 +266,8 @@ class Shower:
             self.parents[child_idx][0] = self.particle_idxs[parent_idx]
             self.children[parent_idx][0] = self.particle_idxs[child_idx]
         self.particle_idxs = self.particle_idxs[keep]
-        self.parents = self.parents[keep]
-        self.children = self.children[keep]
+        self.parents = ak.from_iter(self.parents)[keep]
+        self.children = ak.from_iter(self.children)[keep]
         self.labels = self.labels[keep]
         if self.ranks is not None:
             self.ranks = self.ranks[keep]

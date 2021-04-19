@@ -545,7 +545,22 @@ class EventWise:
         # to treat it in the same manner as the hyper parameters
         for key, value in self.git_properties.gitdict.items():
             self._column_contents["gitdict_" + key] = ak.from_iter([value])
-        ak.to_parquet(self._column_contents, path)
+        try:
+            ak.to_parquet(self._column_contents, path)
+        except Exception as e:
+            all_fileds =  ak.fields(self._column_contents)
+            for exclude in all_fileds:
+                new_content = {f: self._column_contents[f]
+                               for f in all_fileds if str(f) != str(exclude)}
+                new_content = ak.zip(new_content, depth_limit=1)
+                try:
+                    ak.to_parquet(new_content, path)
+                except Exception:
+                    continue
+                print(f"Problem is caused by {exclude}")
+            jet_tools.st()
+            print(e)
+                
             
     @classmethod
     def from_file(cls, path):

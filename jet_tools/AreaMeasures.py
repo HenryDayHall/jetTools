@@ -30,6 +30,9 @@ def width(linear, cyclic):
     """
     if len(linear) < 2:
         return 0.
+    # will need numpy features, so ensure everything is np
+    cyclic = ak.to_numpy(cyclic)
+    linear = ak.to_numpy(linear)
     cyclic_x = np.mean(np.cos(cyclic))
     cyclic_y = np.mean(np.sin(cyclic))
     mean_cyclic = np.arctan2(cyclic_y, cyclic_x)
@@ -177,7 +180,7 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
         is_leaf = getattr(eventWise, jet_name + "_Child1")[tagged] == -1
         if signal_only:
             source_idx = eventWise.JetInputs_SourceIdx
-            detectable = ak.flatten(eventWise.DetectableTag_Leaves)
+            detectable = eventWise.DetectableTag_Leaves
             input_idxs = getattr(eventWise, jet_name+"_InputIdx")[tagged]
             signal = ak.from_iter([[False if idx >= len(source_idx)  # not signal if not source
                                         else source_idx[idx] in detectable

@@ -9,11 +9,12 @@ import scipy.spatial
 import sklearn.cluster
 import awkward as ak
 from matplotlib import pyplot as plt
-import matplotlib
-##from ipdb import set_trace as st
+import jet_tools
 import numpy as np
 from jet_tools import Components, TrueTag, InputTools, Constants, FormShower, PlottingTools
 
+
+# TODO try to rationalise when np should be used vs awkward
 TRUTH_COLOUR = 'limegreen'
 SPECTRAL_COLOUR = 'dodgerblue'
 FAST_COLOUR = 'tomato'
@@ -24,7 +25,13 @@ JET_ALPHA = 0.5
 def knn(distances, num_neighbours):
     order = np.argsort(np.argsort(distances, axis=0), axis=0)
     neighbours = order <= num_neighbours
-    neighbours += neighbours.T
+    # the distances obect can be 1d, in which case we are done
+    # or, we need the transpose becuase it should be symmetric
+    try:
+        # adds a transpose of neighbours to neighbours
+        neighbours = neighbours + list(map(list, zip(*neighbours)))
+    except TypeError:
+        pass  # it was 1d
     return neighbours
 
 
@@ -229,16 +236,17 @@ class PseudoJet:
                 rapidity_var = eventWise.JetInputs_PseudoRapidity
             else:
                 rapidity_var = eventWise.JetInputs_Rapidity
-            self._floats = np.vstack((eventWise.JetInputs_PT,
-                                      rapidity_var,
-                                      eventWise.JetInputs_Phi,
-                                      eventWise.JetInputs_Energy,
-                                      eventWise.JetInputs_Px,
-                                      eventWise.JetInputs_Py,
-                                      eventWise.JetInputs_Pz,
-                                      np.zeros(self.n_inputs),  # Join distance
-                                      np.ones(self.n_inputs))).T # Size
-            self._floats = self._floats.tolist()
+            self._floats = [eventWise.JetInputs_PT,
+                            rapidity_var,
+                            eventWise.JetInputs_Phi,
+                            eventWise.JetInputs_Energy,
+                            eventWise.JetInputs_Px,
+                            eventWise.JetInputs_Py,
+                            eventWise.JetInputs_Pz,
+                            np.zeros(self.n_inputs),  # Join distance
+                            np.ones(self.n_inputs)]  # Size
+            # transpose a list of iterables
+            self._floats = list(map(list, zip(*self._floats)))
             # as we go note the root notes of the pseudojets
             self.root_jetInputIdxs = []
         # define the physical distance measure
@@ -806,7 +814,9 @@ class PseudoJet:
                     if not same:
                         return False
                 except TypeError:
-                    if written_params[name] != my_params[name]:
+                    if not written_params[name] == my_params[name]:
+                        # small bug in awkward string comparison
+                        # equality works, inequality does not
                         return False
         else:  # save the jets params
             new_hyper = {jet_name + '_' + name: my_params[name] for name in my_params}
@@ -1722,7 +1732,7 @@ class Spectral(PseudoJet):
             try:
                 return np.sum(self._affinity[:, indices], axis=0)
             except IndexError as e:
-                if len(ak.flatten(self._affinity)) == 0:
+                if len(self._affinity.flatten()) == 0:
                     return np.zeros(1)
                 text = f"jet_params = {self.jet_parameters}, affinity = {self._affinity}, indices = {indices}"
                 print(text)
@@ -1915,8 +1925,9 @@ class Spectral(PseudoJet):
 
                 """
                 affinity = np.exp(-(distances2**exponent/sigma))
-                affinity[~knn(distances2, knn_cutoff)] = 0
-                affinity[distances2 > distance2_cutoff] = 0
+                affinity = (affinity *
+                            knn(distances2, knn_cutoff) *
+                            (distances2 <= distance2_cutoff))
                 return affinity
         elif self.AffinityType == 'linear':  # this actually makes for relative distances
             def calculate_affinity(distances2):
@@ -1937,9 +1948,9 @@ class Spectral(PseudoJet):
                 affinity = -distances2**0.5
                 # if you don't shift first then if there is only
                 # one non zero connection everything ends up as zero
-                affinity -= np.min(affinity)
-                affinity[~knn(distances2, knn_cutoff)] = 0
-                affinity[distances2 > distance2_cutoff] = 0
+                affinity = ((affinity - np.min(affinity)) *
+                            knn(distances2, knn_cutoff) *
+                            (distances2 <= distance2_cutoff))
                 return affinity
         elif self.AffinityType == 'inverse':
             def calculate_affinity(distances2):
@@ -1958,10 +1969,12 @@ class Spectral(PseudoJet):
 
                 """
                 affinity = distances2**-0.5
-                affinity[~knn(distances2, knn_cutoff)] = 0
-                affinity[distances2 > distance2_cutoff] = 0
+                affinity = (affinity *
+                            knn(distances2, knn_cutoff) *
+                            (distances2 <= distance2_cutoff))
                 mask = np.isinf(affinity)
-                affinity[mask] = np.nan_to_num(affinity[mask])/(2*len(affinity[mask]))
+                affinity[mask] = (np.nan_to_num(affinity[mask])
+                                  / (2*len(affinity[mask])))
                 return affinity
         else:
             raise ValueError(f"affinity type {self.AffinityType} unknown")
@@ -2013,7 +2026,7 @@ class Spectral(PseudoJet):
                     row_b = np.array(row_b)
                     distance2 *= self.PT_factor(row_a[..., [pt_col]], row_b[..., [pt_col]].T)
                 if flat:
-                    distance2 = ak.flatten(distance2)
+                    distance2 = distance2.flatten()
                 return distance2
         elif self.EigDistance == 'abscos':
             def eigenspace_distance2(position_a, position_b, row_a, row_b):
@@ -2052,7 +2065,7 @@ class Spectral(PseudoJet):
                     row_b = np.array(row_b)
                     distance2 *= self.PT_factor(row_a[..., [pt_col]], row_b[..., [pt_col]].T)
                 if flat:
-                    distance2 = ak.flatten(distance2)
+                    distance2 = distance2.flatten()
                 return distance2
         elif self.EigDistance == 'spherical':
             def eigenspace_distance2(position_a, position_b, row_a, row_b):
@@ -2090,7 +2103,7 @@ class Spectral(PseudoJet):
                     row_b = np.array(row_b)
                     distance2 *= self.PT_factor(row_a[..., [pt_col]], row_b[..., [pt_col]].T)
                 if flat:
-                    distance2 = ak.flatten(distance2)
+                    distance2 = distance2.flatten()
                 return distance2
         else:
             raise ValueError(f"Don't recognise {self.EigDistance} as an Eigenspace distance measure")
@@ -2196,7 +2209,7 @@ class Spectral(PseudoJet):
         # laplacien also needs to get corrispondingly smaller
         avalible_floats = self._floats[:self.currently_avalible]
         # this will create a 2d object, but we want a 1d object
-        new_distances2 = ak.flatten(self.physical_distance2(avalible_floats, new_position))
+        new_distances2 = self.physical_distance2(avalible_floats, new_position).flatten()
         if self.beam_particle:
             # then add in one more index for the beam partical
             new_distances2 = np.append(new_distances2, self.beam_distance2(new_position))
@@ -2204,8 +2217,9 @@ class Spectral(PseudoJet):
         if self.CombineSize == 'recalculate':
             self._floats[replace_index][self._Size_col] = self._calculate_size(replace_index)
         # from this get a new line of the laplacien
+        # need to numpy translation to change the diagonal idx?
         new_laplacien = -self.calculate_affinity(new_distances2)
-        new_laplacien[replace_index] = 0.  # need to blank this before summing the laplacien
+        new_laplacien[replace_index] = 0
         new_laplacien[replace_index] = -np.sum(new_laplacien)
         self.alt_diag = np.delete(self.alt_diag, remove_index)
         current_size = self._floats[replace_index][self._Size_col]
@@ -3552,14 +3566,14 @@ def create_jetInputs(eventWise, filter_functions=[filter_obs, filter_pt_eta], ba
         for filter_func in filter_functions:
             idx_selection = filter_func(eventWise, idx_selection)
         contents["JetInputs_SourceIdx"].append(idx_selection)
-        mask_here = np.full_like(eventWise.PT, False, dtype=bool)
+        mask_here = np.full_like(ak.to_numpy(eventWise.PT), False, dtype=bool)
         mask_here[idx_selection] = True
-        mask.append(ak.from_iter(mask_here))
-    mask = ak.from_iter(mask).astype(bool)
+        mask.append(mask_here)
+    mask = ak.from_iter(mask)
     eventWise.selected_index = None
     for name, source_name in zip(columns, sources):
         contents[name] += list(getattr(eventWise, source_name)[start_point:end_point][mask])
-    contents = {k:ak.from_iter(v) for k, v in contents.items()}
+    contents = {k: ak.from_iter(v) for k, v in contents.items()}
     eventWise.append(**contents)
     return end_point == n_events
 
@@ -3586,10 +3600,10 @@ def produce_summary(eventWise, to_file=True):
     assert eventWise.selected_index is not None
     n_inputs = len(eventWise.JetInputs_SourceIdx)
     summary = np.vstack((np.arange(n_inputs),
-                         eventWise.JetInputs_Px,
-                         eventWise.JetInputs_Py,
-                         eventWise.JetInputs_Pz,
-                         eventWise.JetInputs_Energy)).T
+                         ak.to_numpy(eventWise.JetInputs_Px),
+                         ak.to_numpy(eventWise.JetInputs_Py),
+                         ak.to_numpy(eventWise.JetInputs_Pz),
+                         ak.to_numpy(eventWise.JetInputs_Energy))).T
     summary = summary.astype(str)
     if to_file:
         header = f"# summary file for {eventWise}, event {eventWise.selected_index}\n"

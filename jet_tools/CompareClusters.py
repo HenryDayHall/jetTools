@@ -773,26 +773,24 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
             mask = content_here[mask_name]
         except KeyError:
             mask = getattr(eventWise, mask_name)
-        flat_mask = ak.flatten(mask)
         # get averages for all other generated content
         new_averages = {}
         # we are only intrested in finite results
         for key, values in content_here.items():
             if "SeperateMask" in key:
                 continue
-            flattened = ak.flatten(values)
-            finite = np.isfinite(flattened)
+            finite = np.isfinite(values)
             if np.any(finite):
-                value = np.mean(flattened[finite])
+                value = np.mean(values[finite])
             else:  # sometimes there could be no finite results at all
                 value = np.nan
             new_averages[key.replace('_', '_Ave')] = value
             # again but filtered
-            if flattened.shape == flat_mask.shape:
-                flattened = flattened[flat_mask]
-                finite = np.isfinite(flattened)
+            if len(values) == len(mask):
+                values = values[mask]
+                finite = np.isfinite(values)
                 if np.any(finite):
-                    filtered_value = np.mean(flattened[finite])
+                    filtered_value = np.mean(values[finite])
                 else:  # sometimes there could be no finite results at all
                     filtered_value = np.nan
                 new_averages[key.replace('_', '_SeperateAve')] = filtered_value
