@@ -558,7 +558,7 @@ def create_eigenvectors(eventWise, jet_params):
     for event_n in range(len(eventWise.X)):
         eventWise.selected_index = event_n
         jets = FormJets.SpectralMean(eventWise, assign=False, dict_jet_params=jet_params)
-        eigenvalues.append(ak.flatten(np.array(jets.eigenvalues)))
+        eigenvalues.append(np.array(jets.eigenvalues).flatten())
         eigenvectors.append(np.copy(jets.eigenvectors))
         del jets
     return eigenvalues, eigenvectors

@@ -32,6 +32,7 @@ def knn(distances, num_neighbours):
         neighbours = neighbours + list(map(list, zip(*neighbours)))
     except TypeError:
         pass  # it was 1d
+    neighbours = neighbours.astype(bool)
     return neighbours
 
 

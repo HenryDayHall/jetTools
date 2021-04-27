@@ -413,6 +413,16 @@ def test_split():
         tst.assert_allclose(ew1.c1, content_1[5:7])
         tst.assert_allclose(ew1.c2, content_2[5:7])
         tst.assert_allclose(ak.flatten(ew1.c3), ak.flatten(content_3[5:7]))
+        
+        flat_ew = ak.flatten(ew1.c4)
+        flat_content = ak.flatten(content_4[5:7])
+        try:
+            flat_ew = ak.flatten(flat_ew)
+            flat_content = ak.flatten(flat_content)
+        except ValueError:  # already flat
+            pass
+        tst.assert_allclose(flat_ew, flat_content)
+        
         tst.assert_allclose(ak.flatten(ak.flatten(ew1.c4)),
                             ak.flatten(ak.flatten(content_4[5:7])))
         assert paths[2] is None
@@ -421,8 +431,16 @@ def test_split():
         tst.assert_allclose(ew3.c1, content_1[7:])
         tst.assert_allclose(ew3.c2, content_2[7:])
         tst.assert_allclose(ak.flatten(ew3.c3), ak.flatten(content_3[7:]))
-        tst.assert_allclose(ak.flatten(ak.flatten(ew3.c4)),
-                            ak.flatten(ak.flatten(content_4[7:])))
+        
+        flat_ew = ak.flatten(ew3.c4)
+        flat_content = ak.flatten(content_4[7:])
+        try:
+            flat_ew = ak.flatten(flat_ew)
+            flat_content = ak.flatten(flat_content)
+        except ValueError:  # already flat
+            pass
+        tst.assert_allclose(flat_ew, flat_content)
+
         assert np.all(["dog" in name for name in paths if name is not None])
         # give multiple lists to check
         # and check it deselects any selected_index
@@ -433,8 +451,16 @@ def test_split():
         tst.assert_allclose(ew0.c1, content_1[:5])
         tst.assert_allclose(ew0.c2, content_2[:5])
         tst.assert_allclose(ak.flatten(ew0.c3), ak.flatten(content_3[:5]))
-        tst.assert_allclose(ak.flatten(ak.flatten(ew0.c4)),
-                            ak.flatten(ak.flatten(content_4[:5])))
+        
+        flat_ew = ak.flatten(ew0.c4)
+        flat_content = ak.flatten(content_4[:5])
+        try:
+            flat_ew = ak.flatten(flat_ew)
+            flat_content = ak.flatten(flat_content)
+        except ValueError:  # already flat
+            pass
+        tst.assert_allclose(flat_ew, flat_content)
+
         # also check it throws an AssertionError if columns are diferent lengths
         try:
             paths = ew.split([0, 5, 7, 7], [5, 7, 7, 10], ["c1", "c3", "c4"] , "dog")
@@ -471,8 +497,14 @@ def test_fragment():
             tst.assert_allclose(ew0.c1, content_1[idxs])
             tst.assert_allclose(ew0.c2, content_2[idxs])
             tst.assert_allclose(ak.flatten(ew0.c3), ak.flatten(content_3[idxs]))
-            tst.assert_allclose(ak.flatten(ak.flatten(ew0.c4)),
-                                ak.flatten(ak.flatten(content_4[idxs])))
+            flat_ew = ak.flatten(ew0.c4)
+            flat_content = ak.flatten(content_4[idxs])
+            try:
+                flat_ew = ak.flatten(flat_ew)
+                flat_content = ak.flatten(flat_content)
+            except ValueError:  # already flat
+                pass
+            tst.assert_allclose(flat_ew, flat_content)
         # we can fragment 2 ways, first by number of fragments
         paths = ew.fragment('c1', fragment_length=3)
         for i, path in enumerate(paths):
@@ -482,8 +514,14 @@ def test_fragment():
             tst.assert_allclose(ew0.c1, content_1[idxs])
             tst.assert_allclose(ew0.c2, content_2[idxs])
             tst.assert_allclose(ak.flatten(ew0.c3), ak.flatten(content_3[idxs]))
-            tst.assert_allclose(ak.flatten(ak.flatten(ew0.c4)),
-                                ak.flatten(ak.flatten(content_4[idxs])))
+            flat_ew = ak.flatten(ew0.c4)
+            flat_content = ak.flatten(content_4[idxs])
+            try:
+                flat_ew = ak.flatten(flat_ew)
+                flat_content = ak.flatten(flat_content)
+            except ValueError:  # already flat
+                pass
+            tst.assert_allclose(flat_ew, flat_content)
 
 
 def test_split_unfinished():

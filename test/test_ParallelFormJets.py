@@ -127,8 +127,14 @@ def test_make_n_working_fragments():
             indices_here = ew_part.JetInputs_Energy.tolist()
             for i in indices_here:
                 expected_indices.remove(i)
-            tst.assert_allclose(ak.flatten(ak.flatten(ew_part.CatJet_Energy)).tolist(),
-                                ak.flatten(ak.flatten(ew.CatJet_Energy[indices_here])).tolist())
+            flat_here = ak.flatten(ew.CatJet_Energy[indices_here])
+            flat_part = ak.flatten(ew_part.CatJet_Energy)
+            try:
+                flat_here = ak.flatten(flat_here)
+                flat_part = ak.flatten(flat_part)
+            except ValueError:  # already flat
+                pass
+            tst.assert_allclose(flat_here.tolist(), flat_part.tolist())
         assert not expected_indices, "Didn't find all the expected indices"
         # if we ask for the same split again it would not do anything
         paths2 = ParallelFormJets.make_n_working_fragments(ew_path, 3, unfinished_jet)
@@ -146,8 +152,14 @@ def test_make_n_working_fragments():
             indices_here = ew_part.JetInputs_Energy.tolist()
             for i in indices_here:
                 expected_indices.remove(i)
-            tst.assert_allclose(ak.flatten(ak.flatten(ew_part.CatJet_Energy)).tolist(),
-                                ak.flatten(ak.flatten(ew.CatJet_Energy[indices_here])).tolist())
+            flat_here = ak.flatten(ew.CatJet_Energy[indices_here])
+            flat_part = ak.flatten(ew_part.CatJet_Energy)
+            try:
+                flat_here = ak.flatten(flat_here)
+                flat_part = ak.flatten(flat_part)
+            except ValueError:  # already flat
+                pass
+            tst.assert_allclose(flat_here.tolist(), flat_part.tolist())
         assert not expected_indices, "Didn't find all the expected indices"
         # remove any existing directories
         [shutil.rmtree(os.path.join(dir_name, name))

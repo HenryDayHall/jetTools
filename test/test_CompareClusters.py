@@ -349,6 +349,7 @@ def test_append_scores():
                                      new=fake_detectable_comparisons):
                 with unittest.mock.patch('jet_tools.TrueTag.add_detectable_fourvector',
                                          new=fake_empty):
+                    import jet_tools
                     CompareClusters.append_scores(ew)
                     tst.assert_allclose(ew.Jet_Bork, [np.inf, np.inf, np.inf])
                     tst.assert_allclose(ew.Jet_Quack[0], [0.5, np.nan])

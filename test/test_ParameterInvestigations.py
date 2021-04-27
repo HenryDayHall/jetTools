@@ -1,11 +1,12 @@
 """ A module to test the Parameter investigations module"""
 import os
-#from ipdb import set_trace as st
+import jet_tools
 import awkward as ak
 from test.tools import TempTestDir
 from jet_tools import Components, ParameterInvestigation
 import numpy.testing as tst
 import numpy as np
+
 
 def test_create_eigenvectors():
     params = {}

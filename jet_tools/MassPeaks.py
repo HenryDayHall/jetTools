@@ -5,7 +5,6 @@ import itertools
 from matplotlib import pyplot as plt
 import matplotlib
 import scipy.spatial
-##from ipdb import set_trace as st
 from jet_tools import Constants, Components, FormShower, PlottingTools, TrueTag, FormJets, InputTools, PDGNames
 
 
@@ -73,10 +72,10 @@ def combined_jet_mass(eventWise, jet_name, jet_idxs, signal_background='both',
     if signal_background == 'both':  # jsut use the jet roots
         input_name = jet_name + '_InputIdx'
         root_name = jet_name + '_RootInputIdx'
-        px = ak.flatten(eventWise.match_indices(jet_name+'_Px', root_name, input_name)[jet_idxs])
-        py = ak.flatten(eventWise.match_indices(jet_name+'_Py', root_name, input_name)[jet_idxs])
-        pz = ak.flatten(eventWise.match_indices(jet_name+'_Pz', root_name, input_name)[jet_idxs])
-        e = ak.flatten(eventWise.match_indices(jet_name+'_Energy', root_name, input_name)[jet_idxs])
+        px = eventWise.match_indices(jet_name+'_Px', root_name, input_name)[jet_idxs]
+        py = eventWise.match_indices(jet_name+'_Py', root_name, input_name)[jet_idxs]
+        pz = eventWise.match_indices(jet_name+'_Pz', root_name, input_name)[jet_idxs]
+        e = eventWise.match_indices(jet_name+'_Energy', root_name, input_name)[jet_idxs]
     else:  # either signal or background
         # need to start by getting jet inputs
         source_idx = eventWise.JetInputs_SourceIdx
@@ -194,7 +193,7 @@ def smallest_angle_parings(eventWise, jet_name, filtered_event_idxs):
         root_name = jet_name + '_RootInputIdx'
         phi = eventWise.match_indices(jet_name+'_Phi', root_name, input_name)[tagged_idxs]
         rapidity = eventWise.match_indices(jet_name+'_Rapidity', root_name, input_name)[tagged_idxs]
-        points = np.vstack((phi, rapidity)).T
+        points = np.concatenate((phi, rapidity), axis=1)
         distances = scipy.spatial.distance.pdist(points)
         closest = np.argmin(distances)
         pairs = [inverse_condensed_indices(closest, num_tags)]

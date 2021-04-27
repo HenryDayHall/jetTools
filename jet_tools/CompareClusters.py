@@ -725,7 +725,7 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
         if name + "_TagMass" not in eventWise.columns:
             tag_content = TrueTag.add_mass_share(eventWise, name, batch_length=np.inf, append=False)
             new_contents.update(tag_content)
-        if not os.path.exists('continue') or time.time() > end_time:
+        if os.path.exists('stop') or time.time() > end_time:
             eventWise.append_hyperparameters(**new_hyperparameters)
             eventWise.append(**new_contents)
             return
@@ -1511,7 +1511,7 @@ def make_scale(content):
             content = [tuple(x) if (hasattr(x, '__iter__') and len(x) == 2) else x
                        for x in content]
         # check this first, becuase non floats make np.isnan throw an error
-        if isinstance(val, (tuple, str, bool)):
+        if isinstance(val, (tuple, str, bool, ak.Array, ak.Record)):
             return make_ordinal_scale(content)
         if val is None or np.isnan(val):
             continue  # then look for another value
