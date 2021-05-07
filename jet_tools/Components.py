@@ -549,16 +549,25 @@ class EventWise:
             ak.to_parquet(self._column_contents, path)
         except Exception as e:
             all_fileds =  ak.fields(self._column_contents)
-            for exclude in all_fileds:
-                new_content = {f: self._column_contents[f]
-                               for f in all_fileds if str(f) != str(exclude)}
-                new_content = ak.zip(new_content, depth_limit=1)
-                try:
-                    ak.to_parquet(new_content, path)
-                except Exception:
-                    continue
-                print(f"Problem is caused by {exclude}")
-            jet_tools.st()
+            #for exclude in all_fileds:
+            #    new_content = {f: self._column_contents[f]
+            #                   for f in all_fileds if str(f) != str(exclude)}
+            #    new_content = ak.zip(new_content, depth_limit=1)
+            #    try:
+            #        ak.to_parquet(new_content, path)
+            #    except Exception:
+            #        continue
+            #    jet_tools.st()
+            #    print(f"Problem is caused by {exclude}")
+            for field1 in all_fileds:
+                for field2 in all_fileds:
+                    new_content = {f: self._column_contents[f] for f in [field1, field2]}
+                    new_content = ak.zip(new_content, depth_limit=1)
+                    try:
+                        ak.to_parquet(new_content, path)
+                    except Exception as ee:
+                        jet_tools.st()
+                        print(f"Problem with {field1} and {field2}")
             print(e)
                 
             
