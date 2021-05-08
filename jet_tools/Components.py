@@ -293,7 +293,7 @@ def update_awkward0_to_1(old_path, new_path=None, delete_old=True):
                 updated = ak.from_awkward0(value)[np.newaxis]
             except TypeError:
                 updated = ak.from_iter([value])
-            new_data[key] = updated
+            new_data[key] = ak.to_regular(updated)
         new_data = ak.zip(new_data, depth_limit=1)
     if new_path is not None:
         ak.to_parquet(new_data, new_path)
@@ -643,7 +643,7 @@ class EventWise:
             for key in new_content:
                 if not isinstance(new_content[key], ak.highlevel.Array):
                     new_content[key] = ak.from_iter(new_content[key])
-                self._column_contents[key] = new_content[key][np.newaxis]
+                self._column_contents[key] = ak.to_regular(new_content[key][np.newaxis])
             self.write(update_git_properties=True)
 
     def append_hyperparameters(self, **new_content):
