@@ -2,11 +2,9 @@
 import pickle
 import warnings
 import os
-##from ipdb import set_trace as st
 import awkward as ak
 import uproot
 import numpy as np
-#from jet_tools import Constants, InputTools
 from jet_tools import Constants, InputTools
 import jet_tools
 import pygit2
@@ -289,11 +287,15 @@ def update_awkward0_to_1(old_path, new_path=None, delete_old=True):
     else:
         new_data = {}
         for key, value in old_data.items():
-            try:
-                updated = ak.from_awkward0(value)[np.newaxis]
-            except TypeError:
-                updated = ak.from_iter([value])
-            new_data[key] = ak.to_regular(updated)
+            if key == 'gitdict':
+                for key, value in value:
+                    new_data["gitdict_" + key] = ak.from_iter([value])
+            else:
+                try:
+                    updated = ak.from_awkward0(value)[np.newaxis]
+                except TypeError:
+                    updated = ak.from_iter([value])
+                new_data[key] = ak.to_regular(updated)
         new_data = ak.zip(new_data, depth_limit=1)
     if new_path is not None:
         ak.to_parquet(new_data, new_path)
@@ -545,31 +547,7 @@ class EventWise:
         # to treat it in the same manner as the hyper parameters
         for key, value in self.git_properties.gitdict.items():
             self._column_contents["gitdict_" + key] = ak.from_iter([value])
-        try:
-            ak.to_parquet(self._column_contents, path)
-        except Exception as e:
-            all_fileds =  ak.fields(self._column_contents)
-            #for exclude in all_fileds:
-            #    new_content = {f: self._column_contents[f]
-            #                   for f in all_fileds if str(f) != str(exclude)}
-            #    new_content = ak.zip(new_content, depth_limit=1)
-            #    try:
-            #        ak.to_parquet(new_content, path)
-            #    except Exception:
-            #        continue
-            #    jet_tools.st()
-            #    print(f"Problem is caused by {exclude}")
-            for field1 in all_fileds:
-                for field2 in all_fileds:
-                    new_content = {f: self._column_contents[f] for f in [field1, field2]}
-                    new_content = ak.zip(new_content, depth_limit=1)
-                    try:
-                        ak.to_parquet(new_content, path)
-                    except Exception as ee:
-                        jet_tools.st()
-                        print(f"Problem with {field1} and {field2}")
-            print(e)
-                
+        ak.to_parquet(self._column_contents, path)
             
     @classmethod
     def from_file(cls, path):
@@ -588,7 +566,7 @@ class EventWise:
         
         """
         if path.endswith(".awkd"):
-            new_path = path[-5:] + ".parquet"
+            new_path = path[:-5] + ".parquet"
             print("Old style data file," +
                   f"will attempt to update {path} to {new_path}")
             update_awkward0_to_1(path, new_path)
