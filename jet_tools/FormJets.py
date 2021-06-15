@@ -133,10 +133,10 @@ def parity(identities_a, coordinates_a, identities_b, coordinates_b):
     indices_in_b = np.where([b in identities_a for b in identities_b])[0]
     indices_in_a = [identities_a.index(b) for b in identities_b[indices_in_b]]
     coordinates_a = coordinates_a[indices_in_a, :n_dims]
-    coordinates_b = coordinates_b[indices_in_b]
+    coordinates_b = coordinates_b[indices_in_b, :n_dims]
     diff = np.sum(np.abs(coordinates_a - coordinates_b), axis=0)
     flipped_diff = np.sum(np.abs(coordinates_a + coordinates_b), axis=0)
-    par = 1 - 2*(flipped_diff<diff)
+    par = 1 - 2*(flipped_diff < diff)
     return par
 
 
@@ -287,7 +287,7 @@ class PseudoJet:
             plt.xlabel(r"Rapidity")
         plt.title("Detected Hits")
         plt.gca().set_facecolor('gray')
-        plt.pause(0.05)#
+        plt.pause(0.05)
         input("Press enter to start pseudojeting")
         while self.currently_avalible > 0:
             removed = self._step_assign_parents()
@@ -4508,46 +4508,63 @@ def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_clas
     plt.show()
 
 
-if __name__ == '__main__':
-    #InputTools.pre_selections = InputTools.PreSelections(
-    #eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.awkd').strip()
-    #eventWise_path = "../megaIgnore/basis_2k.awkd"
-    eventWise_path = "./mini_data/mini.hepmc.awkd"
-    if eventWise_path:
-        eventWise = Components.EventWise.from_file(eventWise_path)
-        event_num = InputTools.get_literal("Event number? ", int)
-        eventWise.selected_index = event_num
-        fast_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0)
-        #traditional_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0, ExpofPTFormat='min')
-        #pseudojets = Traditional(eventWise, fast_jet_params, assign=False)
-        #pseudojets.plt_assign_parents()
+def run_path(eventWise_path):
+    eventWise = Components.EventWise.from_file(eventWise_path)
+    #event_num = InputTools.get_literal("Event number? ", int)
+    #eventWise.selected_index = event_num
+    #fast_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0)
+    #traditional_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0, ExpofPTFormat='min')
+    antiktp4_params = dict(DeltaR=.4, ExpofPTMultiplier=-1, ExpofPTFormat='min')
+    antiktp8_params = dict(DeltaR=.8, ExpofPTMultiplier=-1, ExpofPTFormat='min')
+    #pseudojets = Traditional(eventWise, fast_jet_params, assign=False)
+    #pseudojets.plt_assign_parents()
 
-        #c_class = SpectralKMeans
-        c_class = SpectralFull
-        spectral_jet_params = dict(ExpofPTMultiplier=0,
-                                   ExpofPTPosition='input',
-                                   ExpofPTFormat='Luclus',
-                                   NumEigenvectors=np.inf,
-                                   #StoppingCondition='meandistance',
-                                   EigNormFactor=1.4,
-                                   EigenvalueLimit=0.4,
-                                   #BaseJump=0.05,
-                                   #JumpEigenFactor=10,
-                                   #MaxCutScore=0.2, 
-                                   Laplacien='symmetric',
-                                   DeltaR=1.26,
-                                   AffinityType='exponent',
-                                   AffinityExp=2.,
-                                   Sigma=.15,
-                                   #CombineSize='sum',
-                                   EigDistance='abscos',
-                                   CutoffKNN=5,
-                                   CutoffDistance=None,
-                                   PhyDistance='angular')
-        checkpoint_hyper = {}
-        checkpoint_content = {}
-        eventWise.selected_index = event_num
-        jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
-        jets.plt_assign_parents(simple=True)
-        #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf, checkpoint_hyper=checkpoint_hyper, checkpoint_content=checkpoint_content)
-        #eventWise.append(**checkpoint_content)
+    #c_class = SpectralKMeans
+    #c_class = SpectralFull
+    spectral_jet_params = dict(ExpofPTMultiplier=0,
+                               ExpofPTPosition='input',
+                               ExpofPTFormat='Luclus',
+                               NumEigenvectors=np.inf,
+                               StoppingCondition='meandistance',
+                               EigNormFactor=1.4,
+                               EigenvalueLimit=0.4,
+                               #BaseJump=0.05,
+                               #JumpEigenFactor=10,
+                               #MaxCutScore=0.2, 
+                               Laplacien='symmetric',
+                               DeltaR=1.26,
+                               AffinityType='exponent',
+                               AffinityExp=2.,
+                               Sigma=.15,
+                               CombineSize='sum',
+                               EigDistance='abscos',
+                               CutoffKNN=5,
+                               CutoffDistance=None,
+                               PhyDistance='angular')
+    #checkpoint_hyper = {}
+    #checkpoint_content = {}
+    #eventWise.selected_index = event_num
+    #jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
+    #jets.plt_assign_parents(simple=True)
+    #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf, checkpoint_hyper=checkpoint_hyper, checkpoint_content=checkpoint_content)
+    create_jetInputs(eventWise, filter_functions=[filter_ends, filter_pt_eta],
+                     batch_length=np.inf)
+    cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "SpectralJet", batch_length=np.inf)
+    cluster_multiapply(eventWise, Traditional, antiktp4_params, "AntiKTp4Jet", batch_length=np.inf)
+    cluster_multiapply(eventWise, Traditional, antiktp8_params, "AntiKTp8Jet", batch_length=np.inf)
+    #eventWise.append(**checkpoint_content)
+    #return jets
+
+if __name__ == '__main__':
+    eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.parquet').strip()
+    if eventWise_path:
+        if eventWise_path.endswith('.awkd') or eventWise_path.endswith('.parquet'):
+            run_path(eventWise_path)
+        else:
+            for file_name in os.listdir(eventWise_path):
+                if file_name.endswith('.awkd') or file_name.endswith('.parquet'):
+                    path = os.path.join(eventWise_path, file_name)
+                    print(path)
+                    run_path(path)
+
+
