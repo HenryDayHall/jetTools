@@ -1655,9 +1655,10 @@ def add_all(eventWise, basename=None, inc_mass=False):
         add_mass(eventWise, basename)
 
 
-def last_instance(eventWise, particle_idx):
+def edge_instance(eventWise, *particle_idx, first=True):
     """
-    Find the particle_idx at which the specified particle decays.
+    Find the particle_idx at which the specified particle 
+    first appears or decays.
 
     Parameters
     ----------
@@ -1665,28 +1666,45 @@ def last_instance(eventWise, particle_idx):
         EventWise object containign particles,
         should have an event specifed with selected_index
         
-    particle_idx : int
-        the idx of the particle within the event
+    particle_idx : ints
+        the idxs of the particle within the event
+        Should all be the same MCPID.
+
+    first : bool
+        should the first instance be found (or the final)
 
     Returns
     -------
-    particle_idx : int
-        the idx of the particle in the instance it decays
+    particle_idx : list of int
+        the idx of the particle in the edge instance
+        or instances if there are more than one
 
     """
     assert eventWise.selected_index is not None
-    mcpid = eventWise.MCPID[particle_idx]
-    has_next = True
-    while has_next:
-        children = eventWise.Children[particle_idx]
-        has_next = False
-        for child in children:
-            if eventWise.MCPID[child] == mcpid:
-                has_next = True
-                particle_idx = child
-                break
-    # if we get here there was no child with the mcipd
-    return particle_idx
+    if not particle_idx:
+        return set()
+    particle_idx = list(particle_idx)
+    mcpids = eventWise.MCPID[particle_idx]
+    assert len(set(mcpids)) == 1
+    mcpid = mcpids[0]
+    edges = set()
+    direction = eventWise.Parents if first else eventWise.Children
+    while particle_idx:
+        further = direction[particle_idx]
+        next_particle_idx = set()
+        for i, particles in enumerate(further):
+            if len(particles) == 0:
+                edges.add(particle_idx[i])
+                continue
+            unexplored_mcpid = eventWise.MCPID[particles]
+            if mcpid in unexplored_mcpid:
+                for uparticle, upid in zip(particles, unexplored_mcpid):
+                    if upid == mcpid:
+                        next_particle_idx.add(uparticle)
+            else:
+                edges.add(particle_idx[i])
+        particle_idx = list(next_particle_idx)
+    return edges
 
 
 class RootReadout(EventWise):

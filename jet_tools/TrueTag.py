@@ -79,7 +79,7 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None,
                          include_antiparticles=True):
     """
     Identify tag particles emmited by the hard scattering
-    follows taggable partilces to last tagable decendant
+    follows taggable partilces to first tagable decendant
 
     Parameters
     ----------
@@ -148,27 +148,7 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None,
             possible_tag.append(i)
             hard_parents = hard_idx.intersection(eventWise.Parents[i])
             tag_creators.append(sorted(hard_parents))
-    tag_idx = []
-    creator_idx = []
-    # now if there have decendants in the tag list favour the decendant
-    convergent_roots = 0
-    while len(possible_tag) > 0:
-        possible = possible_tag.pop()
-        creators = tag_creators.pop()
-        eligable_children = [child for child in eventWise.Children[possible]
-                             if eventWise.MCPID[child] in tag_pids]
-        if eligable_children:
-            possible_tag += eligable_children
-            tag_creators += [creators]*len(eligable_children)
-        elif possible not in tag_idx:
-            tag_idx.append(possible)
-            creator_idx.append(creators)
-        else:
-            convergent_roots += 1
-    if convergent_roots:
-        pass
-        #print(f"{convergent_roots} b hadrons merge, may not form expected number of jets")
-    return tag_idx, creator_idx
+    return possible_tag, tag_creators
 
 
 def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, include_antiparticles=True, silent=False, append=True):

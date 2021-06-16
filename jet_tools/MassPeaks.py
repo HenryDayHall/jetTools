@@ -1239,10 +1239,14 @@ def link_tags_to_hard(eventWise, hard_process_pids):
     all_hard_idxs = []
     for pid in hard_process_pids:
         # for each index of the pid find the assocated tags
-        hard_idxs = np.where(np.abs(eventWise.MCPID) == pid)[0]
+        hard_idxs1 = np.where(eventWise.MCPID == pid)[0]
+        hard_idxs2 = np.where(eventWise.MCPID == -pid)[0]
         # ensure we don't take chains
-        hard_idxs = sorted({Components.last_instance(eventWise, idx)
-                            for idx in hard_idxs})
+        hard_idxs = Components.edge_instance(eventWise, *hard_idxs1,
+                                             first=True)
+        hard_idxs.update(Components.edge_instance(eventWise, *hard_idxs2,
+                                                  first=True))
+        hard_idxs = sorted(hard_idxs)
         all_hard_idxs.append(hard_idxs)
         created_tags = [[idx for idx, parents in zip(tags_in_event, tag_parents)
                          if hard_idx in parents]
@@ -1430,7 +1434,6 @@ def semileptonic_descendants_masses(eventWise, use_jetInputs=True):
         # get the w from the hadronic_top
         w_idx = next(idx for idx in eventWise.Children[hadronic_top[event_n]]
                      if abs(eventWise.MCPID[idx]) == 24)
-        w_idx = Components.last_instance(eventWise, w_idx)
         w_decendants = FormShower.descendant_idxs(eventWise, w_idx)
         if use_jetInputs:
             # select only particles that have already been used in sourceidx
@@ -1507,7 +1510,7 @@ def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_sepera
     leptonic_w = next(idx for idx in eventWise.Children[leptonic_top]
                       if abs(mcpid[idx]) == 24)
     # move to the end of it's chain
-    leptonic_w = Components.last_instance(eventWise, leptonic_w)
+    leptonic_w = Components.edge_instance(eventWise, leptonic_w, first=False).pop()
     # then check the missing PT requierment
     neutrino = [idx for idx in eventWise.Children[leptonic_w]
                 if abs(mcpid[idx]) in [12, 14]]

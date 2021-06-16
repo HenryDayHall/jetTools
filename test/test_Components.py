@@ -1083,14 +1083,20 @@ def test_RootReadout():
         assert np.all(rr.Track_Particle >= 0)
     
 
-def test_last_instance():
+def test_edge_instance():
+    # find the last particle
     input_output = [
-            (0, {"MCPID": [1], "Children": [[]]}, 0),  # lone particle return itself
-            (0, {"MCPID": [1, 2], "Children": [[1], []]}, 0),  # particle decays immediatly
-            (0, {"MCPID": [1, 1, 2], "Children": [[1], [2], []]}, 1),  # particle decays after 1 step
-            (1, {"MCPID": [2, 1, 1], "Children": [[], [2], [0]]}, 2),  # particle decays out of order
-            (2, {"MCPID": [2, 1, 1], "Children": [[], [2], [0]]}, 2),  # particle decays out of order
-            (0, {"MCPID": [1, 2, 1], "Children": [[1, 2], [], []]}, 2)]  # multiple children
+            ([0], {"MCPID": [1], "Children": [[]]}, {0}),  # lone particle return itself
+            ([0], {"MCPID": [1, 2], "Children": [[1], []]}, {0}),  # particle decays immediatly
+            ([0], {"MCPID": [1, 1, 2], "Children": [[1], [2], []]}, {1}),  # particle decays after 1 step
+            ([0, 1], {"MCPID": [1, 1, 2], "Children": [[1], [2], []]}, {1}),  # particle decays after 1 step, two particles given
+            ([1], {"MCPID": [2, 1, 1], "Children": [[], [2], [0]]}, {2}),  # particle decays out of order
+            ([2], {"MCPID": [2, 1, 1], "Children": [[], [2], [0]]}, {2}),  # particle decays out of order
+            ([0], {"MCPID": [1, 2, 1], "Children": [[1, 2], [], []]}, {2}),  # multiple children
+            ([0, 2], {"MCPID": [1, 2, 1], "Children": [[1, 2], [], []]}, {2}),  # multiple children, two particles given
+            ([0], {"MCPID": [1, 1, 1], "Children": [[1, 2], [], []]}, {1, 2}),  # multiple ends
+            ([1, 2], {"MCPID": [2, 1, 1], "Children": [[1, 2], [], []]}, {1, 2}),  # multiple ends, two particles given
+            ([1, 2], {"MCPID": [2, 1, 1, 1], "Children": [[1, 2], [], [3], []]}, {1, 3})]  # multiple ends, two particles given
     with TempTestDir("tst") as dir_name:
         # instansation
         save_name = "last.parquet"
@@ -1101,8 +1107,21 @@ def test_last_instance():
                                       columns=list(contents.keys()),
                                       contents=contents)
             ew.selected_index = 0
-            found = Components.last_instance(ew, start)
+            found = Components.edge_instance(ew, *start, first=False)
             assert found == expected, f"For setup {contents}, expected {expected} found {found}"
+            # flip to find first
+            contents["Parents"] = contents["Children"]
+            del contents["Children"]
+            ew = Components.EventWise(os.path.join(dir_name, save_name),
+                                      columns=list(contents.keys()),
+                                      contents=contents)
+            ew.selected_index = 0
+            found = Components.edge_instance(ew, *start, first=True)
+            assert found == expected, f"For setup {contents}, expected {expected} found {found}"
+        # calling on an empty set should return an empty set
+        found = Components.edge_instance(ew)
+        assert len(found) == 0
+
 
 
 def test_fix_nonexistent_columns():

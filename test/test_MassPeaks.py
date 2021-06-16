@@ -569,7 +569,7 @@ def test_link_tags_to_hard():
     contents["Children"] += [[[1], [2], [3], []]]
     contents["MCPID"] += [[10, 10, 5, -5]]
     hard += [[10]]
-    expected_hard += [[[1]]]
+    expected_hard += [[[0]]]
     expected_created += [[[[2]]]]
     contents = {k: ak.from_iter(v) for k, v in contents.items()}
     n_events = len(hard)
