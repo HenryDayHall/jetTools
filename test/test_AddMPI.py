@@ -122,7 +122,49 @@ def test_combine():
         assert returns.Event_n == 1
 
 
-        
+def test_sample_mpi():
+    # 0 events should be a zeros lenght list
+    returns = AddMPI.sample_mpi(0, 0, 0)
+    assert len(returns) == 0
+    returns = AddMPI.sample_mpi(0, 1, 1)
+    assert len(returns) == 0
+    # if the mean is zero, then all event should have 0 len
+    returns = AddMPI.sample_mpi(5, 1, 0)
+    assert len(returns) == 5
+    assert np.all([len(r) == 0 for r in returns])
+    # if the mean is greater than 0 things get varying lengths
+    returns = AddMPI.sample_mpi(50, 4, 3)
+    assert len(returns) == 50
+    assert np.all([i >= 0 and i < 4 for r in returns for i in r])
 
 
+def test_add_mpi():
+    with TempTestDir("tst") as dir_name:
+        # make an eventwise to test with
+        content = {}
+        content["Parents"] = [[[], [0]]]
+        content["Children"] = [[[1], []]]
+        content["Particle_barcode"] = [[1, 2]]
+        content["Start_vertex_barcode"] = [[0, -1]]
+        content["End_vertex_barcode"] = [[-1, 0]]
+        content["Vertex_barcode"] = [[-1]]
+        content["X"] = [[0., 3.]]
+        content["MCPID"] = [[1, 2]]
+        content["Event_n"] = [0]
+        content["Parents"] += [[[], [0], [1]]]
+        content["Children"] += [[[1], [2], []]]
+        content["Particle_barcode"] += [[2, 1, 3]]
+        content["Start_vertex_barcode"] += [[0, -1, -2]]
+        content["End_vertex_barcode"] += [[-1, -2, 0]]
+        content["Vertex_barcode"] += [[-1, -2]]
+        content["X"] += [[2., 5., 6.]]
+        content["MCPID"] += [[9, 8, 10]]
+        content["Event_n"] += [1]
+        ak_content = {name: ak.from_iter(val) for name, val in content.items()}
+        complex_path = os.path.join(dir_name, "complex.parquet")
+        comple = Components.EventWise(complex_path)
+        comple.append(**ak_content)
+
+        returns = AddMPI.add_mpi(comple, comple, 3)
+        assert len(returns.X) == len(comple.X)
 

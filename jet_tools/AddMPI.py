@@ -17,6 +17,25 @@ used_fields = ReadHepmc.Hepmc.event_information_cols +\
 
 
 def combine(base_eventWise, mpi_eventWise, combine_pattern):
+    """
+    Combine noise events from mpi_eventWise with the events in base_eventWise.
+
+    Parameters
+    ----------
+    base_eventWise : EventWise
+        Signal data file with N events.
+    mpi_eventWise : EventWise
+        Noise data file, containing K MPI events.
+    combine_pattern : list of N lists of ints
+        Each of the N sublists contains integers 0 <= i < K
+        indicating the indices of the MPI events
+        which should be combined with each signal event.
+
+    Returns
+    -------
+    new_eventWise : EventWise
+        Combined signal and noise file
+    """
     base_eventWise.selected_index = None
     mpi_eventWise.selected_index = None
     # the base eventwise defiens the number of events
@@ -80,6 +99,8 @@ def combine(base_eventWise, mpi_eventWise, combine_pattern):
             for col in unaltered_cols:
                 new_data[col][event_n] += ak.to_list(getattr(mpi_eventWise,
                                                              col))
+    base_eventWise.selected_index = None
+    mpi_eventWise.selected_index = None
     # make a new eventWise and return it
     new_path = os.path.join(base_eventWise.dir_name,
                             base_eventWise.save_name.replace('.parquet',
@@ -94,6 +115,24 @@ def combine(base_eventWise, mpi_eventWise, combine_pattern):
             
             
 
+def sample_mpi(num_events, num_mpi_samples, mean_mpi_per_event):
+    num_to_select = np.random.poisson(mean_mpi_per_event, num_events)
+    sampling = []
+    for n in num_to_select:
+        if n <= num_mpi_samples:
+            sample = np.random.choice(num_mpi_samples, n, replace=False)
+        else:
+            sample = np.random.choice(num_mpi_samples, n, replace=True)
+        sampling.append(sample)
+    return sampling
 
+
+def add_mpi(base_eventWise, mpi_eventWise, mean_mpi_per_event):
+    base_eventWise.selected_index = None
+    num_events = len(base_eventWise.Parents)
+    mpi_eventWise.selected_index = None
+    num_mpi_samples = len(mpi_eventWise.Parents)
+    sampling = sample_mpi(num_events, num_mpi_samples, mean_mpi_per_event)
+    return combine(base_eventWise, mpi_eventWise, sampling)
 
 
