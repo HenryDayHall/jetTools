@@ -1,0 +1,99 @@
+"""This module is designed to add MPI to a data sample"""
+import os
+import numpy as np
+import jet_tools
+from jet_tools import Components, ReadHepmc
+import awkward as ak
+
+# mpi needs to be added to the eventWise
+# a new combined file will be written
+# only allow specific fields, becuase those are the onles we know how to handle
+used_fields = ReadHepmc.Hepmc.event_information_cols +\
+              ReadHepmc.Hepmc.cross_section_cols +\
+              ReadHepmc.Hepmc.particle_cols +\
+              ReadHepmc.Hepmc.vertex_cols +\
+              ReadHepmc.Hepmc.weight_cols +\
+              ReadHepmc.Hepmc.units_cols
+
+
+def combine(base_eventWise, mpi_eventWise, combine_pattern):
+    base_eventWise.selected_index = None
+    mpi_eventWise.selected_index = None
+    # the base eventwise defiens the number of events
+    try:
+        num_events = len(base_eventWise.Parents)
+    except AttributeError:
+        assert len(base_eventWise.columns) == 0
+        return base_eventWise
+    assert num_events == len(combine_pattern),\
+        f"Combine pattern length {len(combine_pattern)}" +\
+        f" not sutable for base_eventWise length {num_events}"
+    # two kinds of field, hyper parameters and regular columns
+    used_hyperparams = [name for name in used_fields
+                        if name in base_eventWise.hyperparameter_columns]
+    used_columns = [name for name in used_fields
+                    if name in base_eventWise.columns]
+    # the new data will be collected in new columns
+    new_data = {col: ak.to_list(getattr(base_eventWise, col))
+                for col in used_columns}
+    new_hyper= {col: getattr(base_eventWise, col)
+                for col in used_hyperparams}
+    # some columns need adjusting so the barcodes do not overlap in events
+    vertex_barcode_cols = [col for col in base_eventWise.columns
+                           if "vertex_barcode" in col.lower()]
+    particle_barcode_col = "Particle_barcode"
+    index_columns = ["Parents", "Children"]
+    unaltered_cols = [col for col in used_columns
+                      if col not in vertex_barcode_cols + index_columns
+                      and col != particle_barcode_col
+                      and hasattr(new_data[col][0], '__iter__')]
+    for event_n, combine_here in enumerate(combine_pattern):
+        if event_n % 10 == 0:
+            print(f"{event_n/num_events:.0%}", end='\r')
+        base_eventWise.selected_index = event_n
+        lowest_vertex_barcode = np.min(base_eventWise.Vertex_barcode)
+        highest_particle_barcode = np.max(base_eventWise.Particle_barcode)
+        index_shift = len(base_eventWise.Parents)
+        # go through the mpi to add to this event
+        for combine_idx in combine_here:
+            mpi_eventWise.selected_index = combine_idx
+            # add the vertex columns
+            vertex_shift = lowest_vertex_barcode
+            for col in vertex_barcode_cols:
+                shifted_data = ak.to_numpy(getattr(mpi_eventWise, col))
+                # zero is a special case, leave it alone
+                shifted_data[shifted_data != 0] += vertex_shift
+                new_data[col][event_n] += shifted_data.tolist()
+            lowest_vertex_barcode = np.min(new_data["Vertex_barcode"][event_n])
+            # add the particle barcode
+            particle_shift = highest_particle_barcode
+            shifted_data = mpi_eventWise.Particle_barcode + particle_shift
+            highest_particle_barcode = np.max(shifted_data)
+            new_data["Particle_barcode"][event_n] += ak.to_list(shifted_data)
+            # now shift the index columns
+            for col in index_columns:
+                shifted_data = ak.to_list(getattr(mpi_eventWise, col)
+                                          + index_shift)
+                new_data[col][event_n] += shifted_data
+            index_shift += len(shifted_data)
+            # then all the unaltered cols
+            for col in unaltered_cols:
+                new_data[col][event_n] += ak.to_list(getattr(mpi_eventWise,
+                                                             col))
+    # make a new eventWise and return it
+    new_path = os.path.join(base_eventWise.dir_name,
+                            base_eventWise.save_name.replace('.parquet',
+                                                             '_mpi.parquet'))
+    hyperparameter_columns = sorted(new_hyper.keys())
+    columns = sorted(new_data.keys())
+    contents = {**new_hyper, **new_data}
+    new_eventWise = Components.EventWise(new_path, columns=columns,
+                                         hyperparameter_columns=hyperparameter_columns,
+                                         contents=contents)
+    return new_eventWise
+            
+            
+
+
+
+
