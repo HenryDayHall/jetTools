@@ -1,11 +1,10 @@
 import numpy as np
 import jet_tools
-import awkward
+import awkward as ak
 import itertools
 from matplotlib import pyplot as plt
 import matplotlib
 import scipy.spatial
-##from ipdb import set_trace as st
 from jet_tools import Constants, Components, FormShower, PlottingTools, TrueTag, FormJets, InputTools, PDGNames
 
 
@@ -40,7 +39,7 @@ def order_tagged_jets(eventWise, jet_name, filtered_event_idxs, ranking_variable
         return tagged_idxs
     input_name = jet_name + '_InputIdx'
     root_name = jet_name + '_RootInputIdx'
-    ranking_values = eventWise.match_indices(jet_name+'_'+ranking_variable, root_name, input_name).flatten()
+    ranking_values = ak.flatten(eventWise.match_indices(jet_name+'_'+ranking_variable, root_name, input_name))
     order = np.argsort(ranking_values[tagged_idxs])
     return tagged_idxs[order]
 
@@ -73,21 +72,21 @@ def combined_jet_mass(eventWise, jet_name, jet_idxs, signal_background='both',
     if signal_background == 'both':  # jsut use the jet roots
         input_name = jet_name + '_InputIdx'
         root_name = jet_name + '_RootInputIdx'
-        px = eventWise.match_indices(jet_name+'_Px', root_name, input_name)[jet_idxs].flatten()
-        py = eventWise.match_indices(jet_name+'_Py', root_name, input_name)[jet_idxs].flatten()
-        pz = eventWise.match_indices(jet_name+'_Pz', root_name, input_name)[jet_idxs].flatten()
-        e = eventWise.match_indices(jet_name+'_Energy', root_name, input_name)[jet_idxs].flatten()
+        px = eventWise.match_indices(jet_name+'_Px', root_name, input_name)[jet_idxs]
+        py = eventWise.match_indices(jet_name+'_Py', root_name, input_name)[jet_idxs]
+        pz = eventWise.match_indices(jet_name+'_Pz', root_name, input_name)[jet_idxs]
+        e = eventWise.match_indices(jet_name+'_Energy', root_name, input_name)[jet_idxs]
     else:  # either signal or background
         # need to start by getting jet inputs
         source_idx = eventWise.JetInputs_SourceIdx
-        jet_inputs = getattr(eventWise, jet_name + "_InputIdx")[jet_idxs].flatten()
+        jet_inputs = ak.flatten(getattr(eventWise, jet_name + "_InputIdx")[jet_idxs])
         # convert to source_idxs
         jet_inputs = jet_inputs[jet_inputs < len(source_idx)]
         jet_inputs = set(source_idx[jet_inputs])
         if signal_background == 'signal': 
-            use_indices = jet_inputs.intersection(eventWise.DetectableTag_Leaves.flatten())
+            use_indices = jet_inputs.intersection(ak.flatten(eventWise.DetectableTag_Leaves))
         elif signal_background == 'background':
-            use_indices = jet_inputs - set(eventWise.DetectableTag_Leaves.flatten())
+            use_indices = jet_inputs - set(ak.flatten(eventWise.DetectableTag_Leaves))
         else:
             raise ValueError(f"{signal_background} not recognised, should be 'both', 'signal' or 'background'")
         if not use_indices:
@@ -194,7 +193,7 @@ def smallest_angle_parings(eventWise, jet_name, filtered_event_idxs):
         root_name = jet_name + '_RootInputIdx'
         phi = eventWise.match_indices(jet_name+'_Phi', root_name, input_name)[tagged_idxs]
         rapidity = eventWise.match_indices(jet_name+'_Rapidity', root_name, input_name)[tagged_idxs]
-        points = np.vstack((phi, rapidity)).T
+        points = np.concatenate((phi, rapidity), axis=1)
         distances = scipy.spatial.distance.pdist(points)
         closest = np.argmin(distances)
         pairs = [inverse_condensed_indices(closest, num_tags)]
@@ -436,7 +435,7 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
         tagged_jets = tagged_jets[jet_size >= track_cut]
         parent = getattr(eventWise, jet_name + "_Parent")
         pt = getattr(eventWise, jet_name + "_PT")
-        jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten() for i in tagged_jets),
+        jet_pt = np.fromiter((ak.flatten(pt[i][parent[i] == -1]) for i in tagged_jets),
                                dtype=float)
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
         n_jets = len(tagged_jets)
@@ -514,7 +513,7 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
         tagged_jets = tagged_jets[jet_size >= track_cut]
         parent = getattr(eventWise, jet_name + "_Parent")
         pt = getattr(eventWise, jet_name + "_PT")
-        jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten()
+        jet_pt = ak.flatten(np.fromiter((pt[i][parent[i] == -1])
                               for i in tagged_jets),
                                dtype=float)
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
@@ -535,7 +534,7 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
                                          set(in_jets), signal_background,
                                          additional_idxs=additional_idxs)
             combination_masses[-1].append(mass)
-    combination_masses = awkward.fromiter(combination_masses)
+    combination_masses = ak.from_iter(combination_masses)
     return combination_masses
 
 
@@ -569,7 +568,7 @@ def multiplicities(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
         tagged_jets = tagged_jets[jet_size >= track_cut]
         parent = getattr(eventWise, jet_name + "_Parent")
         pt = getattr(eventWise, jet_name + "_PT")
-        jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten()
+        jet_pt = ak.flatten(np.fromiter((pt[i][parent[i] == -1])
                               for i in tagged_jets),
                                dtype=float)
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
@@ -653,7 +652,7 @@ def all_b_mass(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
         tagged_jets = tagged_jets[jet_size >= track_cut]
         parent = getattr(eventWise, jet_name + "_Parent")
         pt = getattr(eventWise, jet_name + "_PT")
-        jet_pt = np.fromiter((pt[i][parent[i] == -1].flatten()
+        jet_pt = ak.flatten(np.fromiter((pt[i][parent[i] == -1])
                               for i in tagged_jets),
                              dtype=float)
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
@@ -1083,7 +1082,7 @@ def plot_PT_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_tag_angl
     ax_array[1, 1].set_title(f"Second and third highest $p_T$ jets")
     ax_array[1, 2].set_title(f"Second highest and lowest $p_T$ jets")
     ax_array[2, 0].set_title(f"Third highest and lowest $p_T$ jets")
-    for ax, pair in zip(ax_array.flatten()[1:-2], all_pair_masses):
+    for ax, pair in zip(ak.flatten(ax_array)[1:-2], all_pair_masses):
         ax.set_xlabel("Mass (GeV)")
         ax.set_ylabel(f"Density")
         ax.hist(pair, bins=100, histtype='step', label=labels, density=True, color=colours)
@@ -1240,10 +1239,14 @@ def link_tags_to_hard(eventWise, hard_process_pids):
     all_hard_idxs = []
     for pid in hard_process_pids:
         # for each index of the pid find the assocated tags
-        hard_idxs = np.where(np.abs(eventWise.MCPID) == pid)[0]
+        hard_idxs1 = np.where(eventWise.MCPID == pid)[0]
+        hard_idxs2 = np.where(eventWise.MCPID == -pid)[0]
         # ensure we don't take chains
-        hard_idxs = sorted({Components.last_instance(eventWise, idx)
-                            for idx in hard_idxs})
+        hard_idxs = Components.edge_instance(eventWise, *hard_idxs1,
+                                             first=True)
+        hard_idxs.update(Components.edge_instance(eventWise, *hard_idxs2,
+                                                  first=True))
+        hard_idxs = sorted(hard_idxs)
         all_hard_idxs.append(hard_idxs)
         created_tags = [[idx for idx, parents in zip(tags_in_event, tag_parents)
                          if hard_idx in parents]
@@ -1269,11 +1272,11 @@ def find_additional_decay_product(eventWise, wanted_pid):
         additional.append([])
         # check for the additional pid that is wanted
         for hard_idxs in creators:
-            children = eventWise.Children[hard_idxs].flatten()
+            children = ak.flatten(eventWise.Children[hard_idxs])
             is_wanted = children[np.abs(eventWise.MCPID[children]) == wanted_pid].tolist()
             additional[-1].append(is_wanted)
     eventWise.selected_index = None
-    additional = awkward.fromiter(additional)
+    additional = ak.from_iter(additional)
     eventWise.append(**{name: additional})
     return additional
 
@@ -1355,8 +1358,8 @@ def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, 
             # add these to arrays
             allocated_tags[pid].append(np.array(created_tags)[order])
             descendants_mass[pid].append(created_mass[order])
-    allocated_tags = {k: awkward.fromiter(v) for k, v in allocated_tags.items()}
-    descendants_mass = {k: awkward.fromiter(v) for k, v in descendants_mass.items()}
+    allocated_tags = {k: ak.from_iter(v) for k, v in allocated_tags.items()}
+    descendants_mass = {k: ak.from_iter(v) for k, v in descendants_mass.items()}
     eventWise.selected_index = None
     append_content = {f"DescendantTags{int(k)}": v
                       for k, v in allocated_tags.items()}
@@ -1380,7 +1383,7 @@ def identify_leptonic_top(eventWise):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_index = event_n
-        tops = [i for i in eventWise.TagCreators.flatten()
+        tops = [i for i in ak.flatten(eventWise.TagCreators)
                 if abs(eventWise.MCPID[i]) == 6]
         # one of these has a W below it
         w = next(i[0] for i in eventWise.TagCreators
@@ -1395,8 +1398,8 @@ def identify_leptonic_top(eventWise):
                 break
             else:
                 stack += eventWise.Parents[check].tolist()
-    leptonic = awkward.fromiter(leptonic)
-    hadronic = awkward.fromiter(hadronic)
+    leptonic = ak.from_iter(leptonic)
+    hadronic = ak.from_iter(hadronic)
     new_content = {leptonic_name: leptonic,
                    hadronic_name: hadronic}
     eventWise.append(**new_content)
@@ -1431,7 +1434,6 @@ def semileptonic_descendants_masses(eventWise, use_jetInputs=True):
         # get the w from the hadronic_top
         w_idx = next(idx for idx in eventWise.Children[hadronic_top[event_n]]
                      if abs(eventWise.MCPID[idx]) == 24)
-        w_idx = Components.last_instance(eventWise, w_idx)
         w_decendants = FormShower.descendant_idxs(eventWise, w_idx)
         if use_jetInputs:
             # select only particles that have already been used in sourceidx
@@ -1457,7 +1459,7 @@ def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_sepera
     # the b jets must be seperate
     mcpid = eventWise.MCPID
     # bjets are created by the tops
-    b_mask = np.abs(mcpid[eventWise.TagCreators.flatten()]) == 6
+    b_mask = np.abs(mcpid[ak.flatten(eventWise.TagCreators)]) == 6
     b_jet_tags = set(eventWise.TagIndex[b_mask])
     jet_tags = getattr(eventWise, jet_name + "_Tags")
     b_jets = [i for i, tags in  enumerate(jet_tags)
@@ -1508,7 +1510,7 @@ def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_sepera
     leptonic_w = next(idx for idx in eventWise.Children[leptonic_top]
                       if abs(mcpid[idx]) == 24)
     # move to the end of it's chain
-    leptonic_w = Components.last_instance(eventWise, leptonic_w)
+    leptonic_w = Components.edge_instance(eventWise, leptonic_w, first=False).pop()
     # then check the missing PT requierment
     neutrino = [idx for idx in eventWise.Children[leptonic_w]
                 if abs(mcpid[idx]) in [12, 14]]

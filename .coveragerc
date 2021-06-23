@@ -52,7 +52,6 @@
 omit =
 	# don't check coverage of tests
 	*/test/*
-	*/example.py
     */.local/*
     /usr/*
 

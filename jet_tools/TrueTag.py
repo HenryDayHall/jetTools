@@ -1,11 +1,11 @@
 """ a collection of scripts to assocate each jet to it's MC truth """
 display = False
-#from ipdb import set_trace as st
+import jet_tools
 if display:
     from jet_tools import FormJets, DrawBarrel
 from jet_tools import Components, InputTools, Constants, FormShower, TrueTag, PDGNames
 import numpy as np
-import awkward
+import awkward as ak
 import os
 import scipy.stats
 
@@ -55,10 +55,10 @@ def allocate(jet_phis, jet_rapidities, tag_phis, tag_rapidities,
         # select only valid jets for comparison
         jet_phis = jet_phis[valid_jets]
         jet_rapidities = jet_rapidities[valid_jets]
-    tag_phis = tag_phis.reshape((-1, 1))
+    tag_phis = ak.to_numpy(tag_phis).reshape((-1, 1))
     phi_distance = tag_phis - jet_phis
     phi_distance = Components.raw_to_angular_distance(phi_distance)
-    tag_rapidities = tag_rapidities.reshape((-1, 1))
+    tag_rapidities = ak.to_numpy(tag_rapidities).reshape((-1, 1))
     rap_distance = tag_rapidities - jet_rapidities
     dist2 = np.square(phi_distance) + np.square(rap_distance)
     try:
@@ -68,7 +68,7 @@ def allocate(jet_phis, jet_rapidities, tag_phis, tag_rapidities,
         return dist2.reshape((0, 0))
     if valid_jets is not None:
         # revert to true indices
-        closest = valid_jets[closest]
+        closest = ak.to_numpy(valid_jets)[closest]
     # remove anything with too large an angle
     dist2_closest = np.min(dist2, axis=1)
     closest[dist2_closest > max_angle2] = -1
@@ -79,7 +79,7 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None,
                          include_antiparticles=True):
     """
     Identify tag particles emmited by the hard scattering
-    follows taggable partilces to last tagable decendant
+    follows taggable partilces to first tagable decendant
 
     Parameters
     ----------
@@ -143,32 +143,12 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None,
                     and eventWise.MCPID[i] in tag_pids]
     tag_creators = [[] for _ in possible_tag]
     # then add things that decay from the hard_idx
-    for i in set(eventWise.Children[list(hard_idx)].flatten()):
+    for i in set(ak.flatten(eventWise.Children[list(hard_idx)])):
         if eventWise.MCPID[i] in tag_pids:
             possible_tag.append(i)
             hard_parents = hard_idx.intersection(eventWise.Parents[i])
             tag_creators.append(sorted(hard_parents))
-    tag_idx = []
-    creator_idx = []
-    # now if there have decendants in the tag list favour the decendant
-    convergent_roots = 0
-    while len(possible_tag) > 0:
-        possible = possible_tag.pop()
-        creators = tag_creators.pop()
-        eligable_children = [child for child in eventWise.Children[possible]
-                             if eventWise.MCPID[child] in tag_pids]
-        if eligable_children:
-            possible_tag += eligable_children
-            tag_creators += [creators]*len(eligable_children)
-        elif possible not in tag_idx:
-            tag_idx.append(possible)
-            creator_idx.append(creators)
-        else:
-            convergent_roots += 1
-    if convergent_roots:
-        pass
-        #print(f"{convergent_roots} b hadrons merge, may not form expected number of jets")
-    return tag_idx, creator_idx
+    return possible_tag, tag_creators
 
 
 def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, include_antiparticles=True, silent=False, append=True):
@@ -225,7 +205,7 @@ def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, incl
                                     include_antiparticles=include_antiparticles)
         tags.append(t)
         creators.append(c)
-    content = {name: awkward.fromiter(tags), creator_name: awkward.fromiter(creators)}
+    content = {name: ak.from_iter(tags), creator_name: ak.from_iter(creators)}
     if append:
         eventWise.append(**content)
     eventWise.selected_index = None
@@ -332,8 +312,8 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
     if start_point >= n_events:
         print("Finished")
         content = {}
-        content[name] = awkward.fromiter(jet_tags)
-        content[namePID] = awkward.fromiter(jet_tagpids)
+        content[name] = ak.from_iter(jet_tags)
+        content[namePID] = ak.from_iter(jet_tagpids)
         if append:
             return
         else:
@@ -354,18 +334,18 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
             break
         eventWise.selected_index = event_n
         # get the tags
-        tags = eventWise.DetectableTag_Roots.flatten().tolist()
+        tags = ak.flatten(eventWise.DetectableTag_Roots).tolist()
         #  Jacan need this to not be a BQuark!!!
         tag_phis = eventWise.Phi[tags]
         tag_raps = eventWise.Rapidity[tags]
         # get the valiables to cut on
-        jet_pt = eventWise.match_indices(jet_name+"_PT", inputidx_name, rootinputidx_name).flatten()
+        jet_pt = ak.flatten(eventWise.match_indices(jet_name+"_PT", inputidx_name, rootinputidx_name))
         if len(jet_pt) == 0:
             num_tracks = []
             valid_jets = []
         else:
             # note this actually counts num pesudojets, but for more than 2 that is sufficient
-            num_tracks = Components.apply_array_func(len, getattr(eventWise, jet_name+"_PT")).flatten()
+            num_tracks = Components.apply_array_func(len, getattr(eventWise, jet_name+"_PT"))
             valid_jets = np.where(num_tracks > min_tracks-0.1)[0]
         jets_tags = [[] for _ in jet_pt]
         if len(tags) > 0 and len(valid_jets) > 0:
@@ -374,9 +354,9 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
             root_name = jet_name + "_RootInputIdx"
             inputidx_name = jet_name + "_InputIdx"
             attr_name = jet_name + "_Phi"
-            jet_phis = eventWise.match_indices(attr_name, root_name, inputidx_name).flatten()
+            jet_phis = ak.flatten(eventWise.match_indices(attr_name, root_name, inputidx_name))
             attr_name = jet_name + "_Rapidity"
-            jet_raps = eventWise.match_indices(attr_name, root_name, inputidx_name).flatten()
+            jet_raps = ak.flatten(eventWise.match_indices(attr_name, root_name, inputidx_name))
             closest_matches = allocate(jet_phis, jet_raps, tag_phis, tag_raps, max_angle2, valid_jets)
         else:
             closest_matches = []
@@ -384,12 +364,12 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
         for match, particle in zip(closest_matches, tags):
             if match != -1:
                 jets_tags[match].append(particle)
-        jet_tags.append(awkward.fromiter(jets_tags))
+        jet_tags.append(ak.from_iter(jets_tags))
         tagpids = [eventWise.MCPID[jet] for jet in tags]
-        jet_tagpids.append(awkward.fromiter(tagpids))
+        jet_tagpids.append(ak.from_iter(tagpids))
     content = {}
-    content[name] = awkward.fromiter(jet_tags)
-    content[namePID] = awkward.fromiter(jet_tagpids)
+    content[name] = ak.from_iter(jet_tags)
+    content[namePID] = ak.from_iter(jet_tagpids)
     hyperparameter_content = {name_tagangle: max_angle}
     if append:
         eventWise.append(**content)
@@ -427,11 +407,11 @@ def percent_pos(jet_idxs, parent_idxs, pos_idxs, weights=None):
     """
     if weights is None:
         weights = np.ones_like(jet_idxs)
-    percents = np.zeros_like(jet_idxs, dtype=float)
+    percents = np.zeros(len(jet_idxs), dtype=float)
     # first gen contain the pos idxs
     percents += [i in pos_idxs for i in jet_idxs]
     this_gen = np.fromiter((i not in parent_idxs for i in jet_idxs), bool)
-    next_gen = np.empty_like(jet_idxs, dtype=bool)
+    next_gen = np.empty(len(jet_idxs), dtype=bool)
     # make jets a list becuase we will index it
     jet_idxs = list(jet_idxs)
     while np.any(this_gen):
@@ -471,14 +451,14 @@ def get_root_rest_energies(root_idxs, energies, pxs, pys, pzs):
         the energies of the particles in the rest frame of the root
     """
     # don't give this empty events, it screws with indexing
-    assert len(root_idxs.flatten()) > 0
+    assert len(ak.flatten(root_idxs)) > 0
     # if we are to use the roots as indices they must have this form
-    assert isinstance(root_idxs, awkward.array.jagged.JaggedArray)
-    momentum = np.vstack((pxs, pys, pzs)).T
+    assert isinstance(root_idxs, (np.ndarray, ak.Array))
+    energies = ak.to_numpy(energies)
     masses2 = energies**2 - pxs**2 - pys**2 - pzs**2
-    pxs = pxs - pxs[root_idxs].flatten()
-    pys = pys - pys[root_idxs].flatten()
-    pzs = pzs - pzs[root_idxs].flatten()
+    pxs = pxs - ak.flatten(pxs[root_idxs])
+    pys = pys - ak.flatten(pys[root_idxs])
+    pzs = pzs - ak.flatten(pzs[root_idxs])
     energies = np.sqrt(masses2 + pxs**2 + pys**2 + pzs**2)
     return energies
 
@@ -527,7 +507,7 @@ def add_inheritance(eventWise, jet_name, batch_length=100, silent=False, append=
             return
         else:
             content = {}
-            content[name] = awkward.fromiter(jet_inhs)
+            content[name] = ak.from_iter(jet_inhs)
             return content
     end_point = min(n_events, start_point+batch_length)
     if not silent:
@@ -546,7 +526,7 @@ def add_inheritance(eventWise, jet_name, batch_length=100, silent=False, append=
         if len(tags_here) > 0:
             parents_idxs = getattr(eventWise, jet_name + "_Parent")
             roots_inputidxs = getattr(eventWise, jet_name + "_RootInputIdx")
-            roots = awkward.fromiter([np.where(jet == root[0])[0] for jet, root
+            roots = ak.from_iter([np.where(jet == root[0])[0] for jet, root
                                       in zip(jets_idxs, roots_inputidxs)])
             energies = getattr(eventWise, jet_name + "_Energy")
             pxs = getattr(eventWise, jet_name + "_Px")
@@ -563,16 +543,17 @@ def add_inheritance(eventWise, jet_name, batch_length=100, silent=False, append=
                 for jet_idx, parent_idx, energy in zip(jets_idxs, parents_idxs, rf_energies):
                     ratings = percent_pos(jet_idx, parent_idx, tag_decendants, energy)
                     inhs_here[-1].append(ratings)
-                inhs_here[-1] = awkward.fromiter(inhs_here[-1])
-                if (inhs_here[-1] > 0).any().any(): # if all the inheritances are 0, then no tags
+                inhs_here[-1] = ak.from_iter(inhs_here[-1])
+                if np.any(np.any(inhs_here[-1] > 0)):
+                    # if all the inheritances are 0, then no tags
                     # decide who gets the tag
                     root_scores = root_energies*inhs_here[-1][roots]
                     tags_here[np.argmax(root_scores)].append(tag_idx)
-        jet_inhs.append(awkward.fromiter(inhs_here))
-        jet_tags.append(awkward.fromiter(tags_here))
+        jet_inhs.append(ak.from_iter(inhs_here))
+        jet_tags.append(ak.from_iter(tags_here))
     content = {}
-    content[name] = awkward.fromiter(jet_inhs)
-    content[tag_name] = awkward.fromiter(jet_tags)
+    content[name] = ak.from_iter(jet_inhs)
+    content[tag_name] = ak.from_iter(jet_tags)
     if append:
         eventWise.append(**content)
     else:
@@ -620,8 +601,8 @@ def add_mass_share(eventWise, jet_name, batch_length=100, silent=False, append=T
             return
         else:
             content = {}
-            content[name] = awkward.fromiter(jet_tagmass2)**0.5
-            content[tag_name] = awkward.fromiter(jet_tags)
+            content[name] = ak.from_iter(jet_tagmass2)**0.5
+            content[tag_name] = ak.from_iter(jet_tags)
             return content
     end_point = min(n_events, start_point+batch_length)
     if not silent:
@@ -659,11 +640,11 @@ def add_mass_share(eventWise, jet_name, batch_length=100, silent=False, append=T
                 if (this_tag > 0).any(): # if all the inheritances are 0, then no tags
                     # decide who gets the tag
                     tags_here[np.argmax(this_tag)].append(tag_idx)
-        jet_tagmass2.append(awkward.fromiter(mass2_here))
-        jet_tags.append(awkward.fromiter(tags_here))
+        jet_tagmass2.append(ak.from_iter(mass2_here))
+        jet_tags.append(ak.from_iter(tags_here))
     content = {}
-    content[name] = awkward.fromiter(jet_tagmass2)**0.5
-    content[tag_name] = awkward.fromiter(jet_tags)
+    content[name] = ak.from_iter(jet_tagmass2)**0.5
+    content[tag_name] = ak.from_iter(jet_tags)
     if append:
         eventWise.append(**content)
     else:
@@ -717,7 +698,7 @@ def add_detectable_fourvector(eventWise, tag_name="TagIndex", silent=False):
         px.append([])
         py.append([])
         pz.append([])
-        unallocated = np.ones_like(tag_idxs, dtype=bool)
+        unallocated = np.ones(len(tag_idxs), dtype=bool)
         while np.any(unallocated):
             position = next(i for i, free in enumerate(unallocated) if free)
             unallocated[position] = False
@@ -739,13 +720,13 @@ def add_detectable_fourvector(eventWise, tag_name="TagIndex", silent=False):
             px[-1].append(np.sum(all_px[detectables]))
             py[-1].append(np.sum(all_py[detectables]))
             pz[-1].append(np.sum(all_pz[detectables]))
-    params = {name+"_Leaves": awkward.fromiter(leaves),
-              "UndetectableTag_Leaves": awkward.fromiter(invisible),
-              name+"_Roots": awkward.fromiter(roots),
-              name+"_Energy": awkward.fromiter(energy),
-              name+"_Px": awkward.fromiter(px),
-              name+"_Py": awkward.fromiter(py),
-              name+"_Pz": awkward.fromiter(pz)}
+    params = {name+"_Leaves": ak.from_iter(leaves),
+              "UndetectableTag_Leaves": ak.from_iter(invisible),
+              name+"_Roots": ak.from_iter(roots),
+              name+"_Energy": ak.from_iter(energy),
+              name+"_Px": ak.from_iter(px),
+              name+"_Py": ak.from_iter(py),
+              name+"_Pz": ak.from_iter(pz)}
     eventWise.append(**params)
 
 

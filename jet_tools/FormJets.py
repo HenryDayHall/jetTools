@@ -7,13 +7,14 @@ import csv
 import scipy
 import scipy.spatial
 import sklearn.cluster
-import awkward
+import awkward as ak
 from matplotlib import pyplot as plt
-import matplotlib
-##from ipdb import set_trace as st
+import jet_tools
 import numpy as np
 from jet_tools import Components, TrueTag, InputTools, Constants, FormShower, PlottingTools
 
+
+# TODO try to rationalise when np should be used vs awkward
 TRUTH_COLOUR = 'limegreen'
 SPECTRAL_COLOUR = 'dodgerblue'
 FAST_COLOUR = 'tomato'
@@ -24,7 +25,14 @@ JET_ALPHA = 0.5
 def knn(distances, num_neighbours):
     order = np.argsort(np.argsort(distances, axis=0), axis=0)
     neighbours = order <= num_neighbours
-    neighbours += neighbours.T
+    # the distances obect can be 1d, in which case we are done
+    # or, we need the transpose becuase it should be symmetric
+    try:
+        # adds a transpose of neighbours to neighbours
+        neighbours = neighbours + list(map(list, zip(*neighbours)))
+    except TypeError:
+        pass  # it was 1d
+    neighbours = neighbours.astype(bool)
     return neighbours
 
 
@@ -125,10 +133,10 @@ def parity(identities_a, coordinates_a, identities_b, coordinates_b):
     indices_in_b = np.where([b in identities_a for b in identities_b])[0]
     indices_in_a = [identities_a.index(b) for b in identities_b[indices_in_b]]
     coordinates_a = coordinates_a[indices_in_a, :n_dims]
-    coordinates_b = coordinates_b[indices_in_b]
+    coordinates_b = coordinates_b[indices_in_b, :n_dims]
     diff = np.sum(np.abs(coordinates_a - coordinates_b), axis=0)
     flipped_diff = np.sum(np.abs(coordinates_a + coordinates_b), axis=0)
-    par = 1 - 2*(flipped_diff<diff)
+    par = 1 - 2*(flipped_diff < diff)
     return par
 
 
@@ -229,16 +237,17 @@ class PseudoJet:
                 rapidity_var = eventWise.JetInputs_PseudoRapidity
             else:
                 rapidity_var = eventWise.JetInputs_Rapidity
-            self._floats = np.vstack((eventWise.JetInputs_PT,
-                                      rapidity_var,
-                                      eventWise.JetInputs_Phi,
-                                      eventWise.JetInputs_Energy,
-                                      eventWise.JetInputs_Px,
-                                      eventWise.JetInputs_Py,
-                                      eventWise.JetInputs_Pz,
-                                      np.zeros(self.n_inputs),  # Join distance
-                                      np.ones(self.n_inputs))).T # Size
-            self._floats = self._floats.tolist()
+            self._floats = [eventWise.JetInputs_PT,
+                            rapidity_var,
+                            eventWise.JetInputs_Phi,
+                            eventWise.JetInputs_Energy,
+                            eventWise.JetInputs_Px,
+                            eventWise.JetInputs_Py,
+                            eventWise.JetInputs_Pz,
+                            np.zeros(self.n_inputs),  # Join distance
+                            np.ones(self.n_inputs)]  # Size
+            # transpose a list of iterables
+            self._floats = list(map(list, zip(*self._floats)))
             # as we go note the root notes of the pseudojets
             self.root_jetInputIdxs = []
         # define the physical distance measure
@@ -278,7 +287,7 @@ class PseudoJet:
             plt.xlabel(r"Rapidity")
         plt.title("Detected Hits")
         plt.gca().set_facecolor('gray')
-        plt.pause(0.05)#
+        plt.pause(0.05)
         input("Press enter to start pseudojeting")
         while self.currently_avalible > 0:
             removed = self._step_assign_parents()
@@ -717,12 +726,12 @@ class PseudoJet:
                 arrays[name].append([])
         for jet in pseudojets:
             assert jet.eventWise == pseudojets[0].eventWise
-            arrays[jet_name + "_RootInputIdx"][event_index].append(awkward.fromiter(jet.root_jetInputIdxs))
+            arrays[jet_name + "_RootInputIdx"][event_index].append(ak.from_iter(jet.root_jetInputIdxs))
             # if an array is deep it needs converting to an awkward array
-            ints = awkward.fromiter(jet._ints)
+            ints = ak.from_iter(jet._ints)
             for col_num, name in enumerate(jet.int_columns):
                 arrays[name.replace('PseudoJet', jet_name)][event_index].append(ints[:, col_num])
-            floats = awkward.fromiter(jet._floats)
+            floats = ak.from_iter(jet._floats)
             for col_num, name in enumerate(jet.float_columns):
                 if "_PerfectDenominator" in name:
                     continue
@@ -773,7 +782,7 @@ class PseudoJet:
         if event_index is None:
             event_index = eventWise.selected_index
         arrays = cls.create_updated_dict(pseudojets, jet_name, event_index, eventWise)
-        arrays = {name: awkward.fromiter(arrays[name]) for name in arrays}
+        arrays = {name: ak.from_iter(arrays[name]) for name in arrays}
         eventWise.append(**arrays)
 
     def check_params(self, eventWise, jet_name=None):
@@ -806,7 +815,9 @@ class PseudoJet:
                     if not same:
                         return False
                 except TypeError:
-                    if written_params[name] != my_params[name]:
+                    if not written_params[name] == my_params[name]:
+                        # small bug in awkward string comparison
+                        # equality works, inequality does not
                         return False
         else:  # save the jets params
             new_hyper = {jet_name + '_' + name: my_params[name] for name in my_params}
@@ -1216,7 +1227,7 @@ class PseudoJet:
         list_input_indices : list of list of int
             input indices idntifying the pseudojets to merge, sorted by pseudojet to be formed
         """
-        array_input_indices = awkward.fromiter(self._jets)
+        array_input_indices = ak.from_iter(self._jets)
         for input_indices in array_input_indices:
             self._merge_complete_jet(input_indices)
             # no need to move the other indices, they are inputidxs, they are not order sensative
@@ -1562,7 +1573,7 @@ class IterativeCone(PseudoJet):
         #raps = np.fromiter((row[self._Rapidity_col] for row in self._floats[self.currently_avalible]),
         #                   dtype=float)
         #rapidity_distance = np.abs(raps - cone_rapidity)
-        local_indices = np.where(distances2.flatten() < self.deltaR2)[0]
+        local_indices = np.where(ak.flatten(distances2) < self.deltaR2)[0]
         return local_indices
     
     def _get_cone_kinematics(self, local_indices):
@@ -1700,7 +1711,7 @@ class Spectral(PseudoJet):
         eigenvectors = self._eigenspace
         if self.EigNormFactor != 0:
             norm_factor = np.clip(self.eigenvalues[-1], 0.001, None)**self.EigNormFactor
-            eigenvectors /= np.array(self.eigenvalues[-1])**0.5
+            eigenvectors /= norm_factor
         return eigenvectors
 
     def _calculate_size(self, indices=None):
@@ -1915,8 +1926,9 @@ class Spectral(PseudoJet):
 
                 """
                 affinity = np.exp(-(distances2**exponent/sigma))
-                affinity[~knn(distances2, knn_cutoff)] = 0
-                affinity[distances2 > distance2_cutoff] = 0
+                affinity = (affinity *
+                            knn(distances2, knn_cutoff) *
+                            (distances2 <= distance2_cutoff))
                 return affinity
         elif self.AffinityType == 'linear':  # this actually makes for relative distances
             def calculate_affinity(distances2):
@@ -1937,9 +1949,9 @@ class Spectral(PseudoJet):
                 affinity = -distances2**0.5
                 # if you don't shift first then if there is only
                 # one non zero connection everything ends up as zero
-                affinity -= np.min(affinity)
-                affinity[~knn(distances2, knn_cutoff)] = 0
-                affinity[distances2 > distance2_cutoff] = 0
+                affinity = ((affinity - np.min(affinity)) *
+                            knn(distances2, knn_cutoff) *
+                            (distances2 <= distance2_cutoff))
                 return affinity
         elif self.AffinityType == 'inverse':
             def calculate_affinity(distances2):
@@ -1958,10 +1970,12 @@ class Spectral(PseudoJet):
 
                 """
                 affinity = distances2**-0.5
-                affinity[~knn(distances2, knn_cutoff)] = 0
-                affinity[distances2 > distance2_cutoff] = 0
+                affinity = (affinity *
+                            knn(distances2, knn_cutoff) *
+                            (distances2 <= distance2_cutoff))
                 mask = np.isinf(affinity)
-                affinity[mask] = np.nan_to_num(affinity[mask])/(2*len(affinity[mask]))
+                affinity[mask] = (np.nan_to_num(affinity[mask])
+                                  / (2*len(affinity[mask])))
                 return affinity
         else:
             raise ValueError(f"affinity type {self.AffinityType} unknown")
@@ -2204,8 +2218,9 @@ class Spectral(PseudoJet):
         if self.CombineSize == 'recalculate':
             self._floats[replace_index][self._Size_col] = self._calculate_size(replace_index)
         # from this get a new line of the laplacien
+        # need to numpy translation to change the diagonal idx?
         new_laplacien = -self.calculate_affinity(new_distances2)
-        new_laplacien[replace_index] = 0.  # need to blank this before summing the laplacien
+        new_laplacien[replace_index] = 0
         new_laplacien[replace_index] = -np.sum(new_laplacien)
         self.alt_diag = np.delete(self.alt_diag, remove_index)
         current_size = self._floats[replace_index][self._Size_col]
@@ -3552,14 +3567,14 @@ def create_jetInputs(eventWise, filter_functions=[filter_obs, filter_pt_eta], ba
         for filter_func in filter_functions:
             idx_selection = filter_func(eventWise, idx_selection)
         contents["JetInputs_SourceIdx"].append(idx_selection)
-        mask_here = np.full_like(eventWise.PT, False, dtype=bool)
+        mask_here = np.full_like(ak.to_numpy(eventWise.PT), False, dtype=bool)
         mask_here[idx_selection] = True
-        mask.append(awkward.fromiter(mask_here))
-    mask = awkward.fromiter(mask).astype(bool)
+        mask.append(mask_here)
+    mask = ak.from_iter(mask)
     eventWise.selected_index = None
     for name, source_name in zip(columns, sources):
         contents[name] += list(getattr(eventWise, source_name)[start_point:end_point][mask])
-    contents = {k:awkward.fromiter(v) for k, v in contents.items()}
+    contents = {k: ak.from_iter(v) for k, v in contents.items()}
     eventWise.append(**contents)
     return end_point == n_events
 
@@ -3586,10 +3601,10 @@ def produce_summary(eventWise, to_file=True):
     assert eventWise.selected_index is not None
     n_inputs = len(eventWise.JetInputs_SourceIdx)
     summary = np.vstack((np.arange(n_inputs),
-                         eventWise.JetInputs_Px,
-                         eventWise.JetInputs_Py,
-                         eventWise.JetInputs_Pz,
-                         eventWise.JetInputs_Energy)).T
+                         ak.to_numpy(eventWise.JetInputs_Px),
+                         ak.to_numpy(eventWise.JetInputs_Py),
+                         ak.to_numpy(eventWise.JetInputs_Pz),
+                         ak.to_numpy(eventWise.JetInputs_Energy))).T
     summary = summary.astype(str)
     if to_file:
         header = f"# summary file for {eventWise}, event {eventWise.selected_index}\n"
@@ -3910,18 +3925,18 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
         new_checkpoints += update_checkpoint_dict(checkpoint_content, checkpoint_hyper,
                                                   jets, check_here)
         if has_eigenvalues:
-            eigenvalues.append(awkward.fromiter(jets.eigenvalues))
+            eigenvalues.append(ak.from_iter(jets.eigenvalues))
         jets = jets.split()
         if not checked and len(jets) > 0:
             assert jets[0].check_params(eventWise), f"Jet parameters don't match recorded parameters for {jet_name}"
             checked = True
         updated_dict = jet_class.create_updated_dict(jets, jet_name, event_n, eventWise, updated_dict)
-    updated_dict = {name: awkward.fromiter(updated_dict[name]) for name in updated_dict}
+    updated_dict = {name: ak.from_iter(updated_dict[name]) for name in updated_dict}
     if new_checkpoints:
-        checkpoint_content = {k: awkward.fromiter(v) for k, v in checkpoint_content.items()}
+        checkpoint_content = {k: ak.from_iter(v) for k, v in checkpoint_content.items()}
         updated_dict.update(checkpoint_content)
     if has_eigenvalues:
-        updated_dict[jet_name + "_Eigenvalues"] = awkward.fromiter(eigenvalues)
+        updated_dict[jet_name + "_Eigenvalues"] = ak.from_iter(eigenvalues)
     eventWise.append(**updated_dict)
     return end_point == n_events
 
@@ -4056,11 +4071,11 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
         # by default all cuts at 30 GeV
         lead_jet_min_pt = other_jet_min_pt = Constants.min_pt
         # look in the eventWise for the light higgs
-        flat_pids = eventWise.MCPID.flatten()
+        flat_pids = ak.flatten(eventWise.MCPID)
         light_higgs_pid = 25
         if light_higgs_pid in flat_pids:  # if we are in a light higgs setup lower cuts
             higgs_idx = flat_pids.tolist().index(light_higgs_pid)
-            light_higgs_mass = eventWise.Generated_mass.flatten()[higgs_idx]
+            light_higgs_mass = ak.flatten(eventWise.Generated_mass)[higgs_idx]
             if light_higgs_mass < 120.:
                 lead_jet_min_pt = Constants.lowlead_min_pt
                 other_jet_min_pt = Constants.lowother_min_pt
@@ -4078,11 +4093,11 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
         jet_pt = []
         for i, j_pt in enumerate(all_jet_pt):
             jet_pt.append(j_pt[jet_parent[i] == -1])
-        jet_pt = awkward.fromiter(jet_pt)
+        jet_pt = ak.from_iter(jet_pt)
     jet_child1 = getattr(eventWise, jet_name + "_Child1")
-    empty = awkward.fromiter([])
+    empty = ak.from_iter([])
     for pts, child1s in zip(jet_pt, jet_child1):
-        pts = pts.flatten()
+        pts = ak.flatten(pts)
         try:
             lead_jet = np.argmax(pts)
         except ValueError:  # no pts
@@ -4093,10 +4108,10 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
         else:
             jet_idxs.append(empty)
             continue
-        long_enough = awkward.fromiter((i for i, children in zip(pt_passes, child1s[pt_passes])
+        long_enough = ak.from_iter((i for i, children in zip(pt_passes, child1s[pt_passes])
                                         if sum(children == -1) >= min_ntracks))
         jet_idxs.append(long_enough)
-    return awkward.fromiter(jet_idxs)
+    return ak.from_iter(jet_idxs)
 
 
 def check_for_jet(eventWise, parameters, name_start=None, pottentials=None):
@@ -4493,45 +4508,63 @@ def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_clas
     plt.show()
 
 
-if __name__ == '__main__':
-    #InputTools.pre_selections = InputTools.PreSelections(
-    #eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.awkd').strip()
-    eventWise_path = "../megaIgnore/basis_2k.awkd"
-    if eventWise_path:
-        eventWise = Components.EventWise.from_file(eventWise_path)
-        event_num = InputTools.get_literal("Event number? ", int)
-        eventWise.selected_index = event_num
-        fast_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0)
-        #traditional_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0, ExpofPTFormat='min')
-        #pseudojets = Traditional(eventWise, fast_jet_params, assign=False)
-        #pseudojets.plt_assign_parents()
+def run_path(eventWise_path):
+    eventWise = Components.EventWise.from_file(eventWise_path)
+    #event_num = InputTools.get_literal("Event number? ", int)
+    #eventWise.selected_index = event_num
+    #fast_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0)
+    #traditional_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0, ExpofPTFormat='min')
+    antiktp4_params = dict(DeltaR=.4, ExpofPTMultiplier=-1, ExpofPTFormat='min')
+    antiktp8_params = dict(DeltaR=.8, ExpofPTMultiplier=-1, ExpofPTFormat='min')
+    #pseudojets = Traditional(eventWise, fast_jet_params, assign=False)
+    #pseudojets.plt_assign_parents()
 
-        #c_class = SpectralKMeans
-        c_class = SpectralFull
-        spectral_jet_params = dict(ExpofPTMultiplier=0,
-                                   ExpofPTPosition='input',
-                                   ExpofPTFormat='Luclus',
-                                   NumEigenvectors=np.inf,
-                                   #StoppingCondition='meandistance',
-                                   EigNormFactor=1.4,
-                                   EigenvalueLimit=0.4,
-                                   #BaseJump=0.05,
-                                   #JumpEigenFactor=10,
-                                   #MaxCutScore=0.2, 
-                                   Laplacien='symmetric',
-                                   DeltaR=1.26,
-                                   AffinityType='exponent',
-                                   AffinityExp=2.,
-                                   Sigma=.15,
-                                   #CombineSize='sum',
-                                   EigDistance='abscos',
-                                   CutoffKNN=5,
-                                   CutoffDistance=None,
-                                   PhyDistance='angular')
-        checkpoint_hyper = {}
-        checkpoint_content = {}
-        eventWise.selected_index = event_num
-        jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
-        jets.plt_assign_parents(simple=True)
-        #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf, checkpoint_hyper=checkpoint_hyper, checkpoint_content=checkpoint_content)
-        #eventWise.append(**checkpoint_content)
+    #c_class = SpectralKMeans
+    #c_class = SpectralFull
+    spectral_jet_params = dict(ExpofPTMultiplier=0,
+                               ExpofPTPosition='input',
+                               ExpofPTFormat='Luclus',
+                               NumEigenvectors=np.inf,
+                               StoppingCondition='meandistance',
+                               EigNormFactor=1.4,
+                               EigenvalueLimit=0.4,
+                               #BaseJump=0.05,
+                               #JumpEigenFactor=10,
+                               #MaxCutScore=0.2, 
+                               Laplacien='symmetric',
+                               DeltaR=1.26,
+                               AffinityType='exponent',
+                               AffinityExp=2.,
+                               Sigma=.15,
+                               CombineSize='sum',
+                               EigDistance='abscos',
+                               CutoffKNN=5,
+                               CutoffDistance=None,
+                               PhyDistance='angular')
+    #checkpoint_hyper = {}
+    #checkpoint_content = {}
+    #eventWise.selected_index = event_num
+    #jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
+    #jets.plt_assign_parents(simple=True)
+    #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf, checkpoint_hyper=checkpoint_hyper, checkpoint_content=checkpoint_content)
+    create_jetInputs(eventWise, filter_functions=[filter_ends, filter_pt_eta],
+                     batch_length=np.inf)
+    cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "SpectralJet", batch_length=np.inf)
+    cluster_multiapply(eventWise, Traditional, antiktp4_params, "AntiKTp4Jet", batch_length=np.inf)
+    cluster_multiapply(eventWise, Traditional, antiktp8_params, "AntiKTp8Jet", batch_length=np.inf)
+    #eventWise.append(**checkpoint_content)
+    #return jets
+
+if __name__ == '__main__':
+    eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.parquet').strip()
+    if eventWise_path:
+        if eventWise_path.endswith('.awkd') or eventWise_path.endswith('.parquet'):
+            run_path(eventWise_path)
+        else:
+            for file_name in os.listdir(eventWise_path):
+                if file_name.endswith('.awkd') or file_name.endswith('.parquet'):
+                    path = os.path.join(eventWise_path, file_name)
+                    print(path)
+                    run_path(path)
+
+

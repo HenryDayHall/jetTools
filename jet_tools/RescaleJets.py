@@ -3,6 +3,7 @@
     The scaling factor varies with the jet PT and jet rapidity"""
 import numpy as np
 import itertools
+import awkward as ak
 #from ipdb import set_trace as st
 
 # from https://stackoverflow.com/a/7997925
@@ -114,14 +115,14 @@ def energy_poly(eventWise, jet_name, n_degrees=2, overwrite=False, append=True):
         eventWise.selected_index = event_n
         tag_pts.append(np.mean(eventWise.PT[eventWise.TagIndex]))
         try:
-            jet_pts.append(np.mean(eventWise.match_indices(pt_name, root_name, inputidx_name).flatten()))
+            jet_pts.append(np.mean(ak.flatten(eventWise.match_indices(pt_name, root_name, inputidx_name))))
         except Exception as e:
             #st()
             eventWise
         tag_rapidities.append(np.mean(eventWise.Rapidity[eventWise.TagIndex]))
-        jet_rapidities.append(np.mean(eventWise.match_indices(rapidity_name, root_name, inputidx_name).flatten()))
+        jet_rapidities.append(np.mean(ak.flatten(eventWise.match_indices(rapidity_name, root_name, inputidx_name))))
         tag_energies.append(np.mean(eventWise.Energy[eventWise.TagIndex]))
-        jet_energies.append(np.mean(eventWise.match_indices(energy_name, root_name, inputidx_name).flatten()))
+        jet_energies.append(np.mean(ak.flatten(eventWise.match_indices(energy_name, root_name, inputidx_name))))
     tag_poly = polyfit2d(np.array(tag_pts), np.array(tag_rapidities), np.array(tag_energies), n_degrees)
     jet_poly = polyfit2d(np.array(jet_pts), np.array(jet_rapidities), np.array(jet_energies), n_degrees)
     energy_poly = tag_poly/jet_poly
@@ -153,12 +154,12 @@ def rescale(eventWise, jet_name, jet_indices):
     assert eventWise.selected_index is not None
     root_name = jet_name + "_RootInputIdx"
     input_name = jet_name + "_InputIdx"
-    pts = eventWise.match_indices(jet_name + "_PT", input_name, root_name).flatten()[jet_indices]
-    rapidities = eventWise.match_indices(jet_name + "_Rapidity", input_name, root_name).flatten()[jet_indices]
-    energies = eventWise.match_indices(jet_name + "_Energy", input_name, root_name).flatten()[jet_indices]
-    pxs = eventWise.match_indices(jet_name + "_Px", input_name, root_name).flatten()[jet_indices]
-    pys = eventWise.match_indices(jet_name + "_Py", input_name, root_name).flatten()[jet_indices]
-    pzs = eventWise.match_indices(jet_name + "_Pz", input_name, root_name).flatten()[jet_indices]
+    pts = ak.flatten(eventWise.match_indices(jet_name + "_PT", input_name, root_name))[jet_indices]
+    rapidities = ak.flatten(eventWise.match_indices(jet_name + "_Rapidity", input_name, root_name))[jet_indices]
+    energies = ak.flatten(eventWise.match_indices(jet_name + "_Energy", input_name, root_name))[jet_indices]
+    pxs = ak.flatten(eventWise.match_indices(jet_name + "_Px", input_name, root_name))[jet_indices]
+    pys = ak.flatten(eventWise.match_indices(jet_name + "_Py", input_name, root_name))[jet_indices]
+    pzs = ak.flatten(eventWise.match_indices(jet_name + "_Pz", input_name, root_name))[jet_indices]
     factor = polyval2d(pts, rapidities, getattr(eventWise, jet_name + "_RescaleEnergy"))
     new_pz = pzs * factor
     new_px = pxs * factor

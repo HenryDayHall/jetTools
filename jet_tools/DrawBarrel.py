@@ -580,7 +580,7 @@ def main():
         jets = FormJets.get_jet_names(eventWise)
         repeat = True
         barrel_radius2 = np.max((eventWise.Track_OuterX**2 +
-                                 eventWise.Track_OuterY**2).flatten())
+                                 eventWise.Track_OuterY**2)))
         barrel_radius = np.sqrt(barrel_radius2)
         half_barrel_length = np.max(np.abs(eventWise.Track_OuterZ.flatten()))
         while repeat:

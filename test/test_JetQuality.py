@@ -6,7 +6,7 @@ import unittest.mock  # for mocker
 from test.tools import TempTestDir
 import numpy as np
 import numpy.testing as tst
-import awkward
+import awkward as ak
 from jet_tools import JetQuality, Components
 
 def test_sorted_masses():
@@ -70,10 +70,10 @@ def test_sorted_masses():
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3], [7, -1, 7], [-1, 10, 10], [13, -1, 13]]]
     # PT order is 2, 0, 1, 4
     expected.append(15)
-    prep_params = {key: awkward.fromiter([awkward.fromiter(e) for e in v]) for key, v in params.items()}
+    prep_params = {key: ak.from_iter([ak.from_iter(e) for e in v]) for key, v in params.items()}
     # check this results in the predicted masses
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**prep_params)
         masses = JetQuality.sorted_masses(eventWise, jet_name,
                                           mass_function='highest pt pair',

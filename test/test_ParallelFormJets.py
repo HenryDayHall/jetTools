@@ -4,13 +4,13 @@ import pytest
 import numpy.testing as tst
 import shutil
 import numpy as np
-#from ipdb import set_trace as st
+import jet_tools
 from jet_tools import ParallelFormJets, Components, FormJets
 from test.tools import TempTestDir
 import unittest.mock
 import time
 import os
-import awkward
+import awkward as ak
 
 def test_make_jet_name():
     expected = "DogJet3"
@@ -51,7 +51,7 @@ def test_worker():
                              new=fake_cluster_multiapply):
         with TempTestDir("tst") as temp_dir:
             jet_name = "GoodJet"
-            ew = Components.EventWise(os.path.join(temp_dir, "file.awkd"))
+            ew = Components.EventWise(os.path.join(temp_dir, "file.parquet"))
             ew.write()
             eventWise_path = os.path.join(temp_dir, ew.save_name)
             # get rid of a continue file if there is one or we will get stuck
@@ -65,7 +65,7 @@ def test_worker():
             # running with progfiling should strill resilt in a profile being made
             ParallelFormJets.worker(eventWise_path, 'continue', 'SpectralMean', jet_name, {}, 13)
             assert len(fake_clusters) == 0
-            assert os.path.exists(eventWise_path.replace('.awkd', '.prof'))
+            assert os.path.exists(eventWise_path.replace('.parquet', '.prof'))
             # now if we run for 10 seconds we expect less that 11 but more than 7
             ParallelFormJets._worker(eventWise_path, time.time()+10, 'SpectralMean', jet_name, {}, 13)
             assert len(fake_clusters) > 7
@@ -93,20 +93,20 @@ def test_make_n_working_fragments():
             ParallelFormJets.make_n_working_fragments(wrong_path, 3, "flob")
         os.remove(wrong_path)
         # now make a real eventWise to play with
-        save_name = "test.awkd"
+        save_name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, save_name))
         ew_path = os.path.join(dir_name, save_name)
         # try with 12 events
         n_events = 12
         params = {}
-        params['Event_n'] = awkward.fromiter(np.arange(n_events))
-        params['JetInputs_Energy'] = awkward.fromiter(np.arange(n_events))
+        params['Event_n'] = ak.from_iter(np.arange(n_events))
+        params['JetInputs_Energy'] = ak.from_iter(np.arange(n_events))
         unfinished_jet = 'DogJet'
         n_unfinished = 6
-        params[unfinished_jet + '_Energy'] = awkward.fromiter(np.random.rand(n_events-n_unfinished))
-        params[unfinished_jet + '_Food'] = awkward.fromiter([np.random.rand(np.random.randint(5)) for _ in range(n_events-n_unfinished)])
+        params[unfinished_jet + '_Energy'] = ak.from_iter(np.random.rand(n_events-n_unfinished))
+        params[unfinished_jet + '_Food'] = ak.from_iter([np.random.rand(np.random.randint(5)) for _ in range(n_events-n_unfinished)])
         finished_jet = 'CatJet'
-        params[finished_jet + '_Energy'] = awkward.fromiter([[awkward.fromiter(np.random.rand(np.random.randint(5)))
+        params[finished_jet + '_Energy'] = ak.from_iter([[ak.from_iter(np.random.rand(np.random.randint(5)))
                                        for _ in range(np.random.randint(5))]
                                       for _ in range(n_events)])
         ew.append(**params)
@@ -127,8 +127,14 @@ def test_make_n_working_fragments():
             indices_here = ew_part.JetInputs_Energy.tolist()
             for i in indices_here:
                 expected_indices.remove(i)
-            tst.assert_allclose(ew_part.CatJet_Energy.flatten().flatten().tolist(),
-                                ew.CatJet_Energy[indices_here].flatten().flatten().tolist())
+            flat_here = ak.flatten(ew.CatJet_Energy[indices_here])
+            flat_part = ak.flatten(ew_part.CatJet_Energy)
+            try:
+                flat_here = ak.flatten(flat_here)
+                flat_part = ak.flatten(flat_part)
+            except ValueError:  # already flat
+                pass
+            tst.assert_allclose(flat_here.tolist(), flat_part.tolist())
         assert not expected_indices, "Didn't find all the expected indices"
         # if we ask for the same split again it would not do anything
         paths2 = ParallelFormJets.make_n_working_fragments(ew_path, 3, unfinished_jet)
@@ -146,8 +152,14 @@ def test_make_n_working_fragments():
             indices_here = ew_part.JetInputs_Energy.tolist()
             for i in indices_here:
                 expected_indices.remove(i)
-            tst.assert_allclose(ew_part.CatJet_Energy.flatten().flatten().tolist(),
-                                ew.CatJet_Energy[indices_here].flatten().flatten().tolist())
+            flat_here = ak.flatten(ew.CatJet_Energy[indices_here])
+            flat_part = ak.flatten(ew_part.CatJet_Energy)
+            try:
+                flat_here = ak.flatten(flat_here)
+                flat_part = ak.flatten(flat_part)
+            except ValueError:  # already flat
+                pass
+            tst.assert_allclose(flat_here.tolist(), flat_part.tolist())
         assert not expected_indices, "Didn't find all the expected indices"
         # remove any existing directories
         [shutil.rmtree(os.path.join(dir_name, name))
@@ -186,7 +198,7 @@ def test_generate_pool():
     # mock _worker, this is tested above
     with unittest.mock.patch('jet_tools.ParallelFormJets._worker', new=fake_worker):
         with TempTestDir("tst") as temp_dir:
-            ew = Components.EventWise(os.path.join(temp_dir, "file.awkd"))
+            ew = Components.EventWise(os.path.join(temp_dir, "file.parquet"))
             ew.append(JetInputs_Energy = np.arange(100))
             eventWise_path = os.path.join(temp_dir, ew.save_name)
             # get rid of a continue file if there is one or we will get stuck
@@ -203,7 +215,7 @@ def test_generate_pool():
             assert found, "One of the processes crashed"
             # now we expect to find a subdirectory containing n_cores - 1 eventWise
             subdir = next(os.path.join(temp_dir, name) for name in os.listdir(temp_dir)
-                          if ".awkd" not in name)
+                          if ".parquet" not in name)
             paths = [os.path.join(subdir, name) for name in os.listdir(subdir)]
             assert len(paths) == n_cores - 1
             # check the ake worker has been run on all of them
@@ -223,7 +235,7 @@ def test_generate_pool():
             assert found, "One of the processes crashed"
             # now we expect to find a subdirectory containing n_cores eventWise
             subdir = next(os.path.join(temp_dir, name) for name in os.listdir(temp_dir)
-                          if ".awkd" not in name)
+                          if ".parquet" not in name)
             paths = [os.path.join(subdir, name) for name in os.listdir(subdir)]
             assert len(paths) == n_cores
             # check the ake worker has been run on all of them
@@ -243,19 +255,19 @@ def test_remove_partial():
         # calling it on no paths should run fine
         ParallelFormJets.remove_partial([])
         # now make a real eventWise to play with
-        save_name = "test1.awkd"
+        save_name = "test1.parquet"
         ew = Components.EventWise(os.path.join(dir_name, save_name))
         ew_path1 = os.path.join(dir_name, save_name)
         paths.append(ew_path1)
         n_events = 12
         params = {}
-        params['Event_n'] = awkward.fromiter(np.arange(n_events))
-        params['JetInputs_InputIdx'] = awkward.fromiter(np.arange(n_events))
+        params['Event_n'] = ak.from_iter(np.arange(n_events))
+        params['JetInputs_InputIdx'] = ak.from_iter(np.arange(n_events))
         unfinished_jet = 'CatJet'
         n_unfinished = 6
-        params[unfinished_jet + '_InputIdx'] = awkward.fromiter(np.random.rand(n_events-n_unfinished))
+        params[unfinished_jet + '_InputIdx'] = ak.from_iter(np.random.rand(n_events-n_unfinished))
         finished_jet = 'CatJetJet'
-        params[finished_jet + '_InputIdx'] = awkward.fromiter(np.random.rand(n_events))
+        params[finished_jet + '_InputIdx'] = ak.from_iter(np.random.rand(n_events))
         ew.append(**params)
         # calling it with the wrong total length should yeild an error
         with pytest.raises(AssertionError):
@@ -278,11 +290,11 @@ def test_remove_partial():
 def test_recombine_eventWise():
     with TempTestDir("tst") as dir_name:
         # make a real eventWise to play with
-        save_name = "test.awkd"
+        save_name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, save_name))
         ew_path = os.path.join(dir_name, save_name)
         n_events = 12
-        ew.append(Event_n=awkward.fromiter(np.arange(n_events)))
+        ew.append(Event_n=ak.from_iter(np.arange(n_events)))
         # calling it on an eventWise that hasn't been split should return the same eventWise
         found = ParallelFormJets.recombine_eventWise(ew_path)
         assert len(found.columns) == 1
@@ -296,7 +308,7 @@ def test_recombine_eventWise():
         preserved = [i in partial.Event_n for i in ew.Event_n]
         assert sum(preserved) == 8
         # there should now be a joined component in fragment_dir
-        assert next(name for name in os.listdir(fragment_dir) if "joined.awkd" in name)
+        assert next(name for name in os.listdir(fragment_dir) if "joined.parquet" in name)
         # repeating the exercize should ignore this joined component
         partial = ParallelFormJets.recombine_eventWise(ew_path)
         preserved = [i in partial.Event_n for i in ew.Event_n]

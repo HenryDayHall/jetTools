@@ -1,7 +1,7 @@
 """ tests for the CompareClusters module """
 import os
 #from ipdb import set_trace as st
-import awkward
+import awkward as ak
 import pytest
 import numpy as np
 from numpy import testing as tst
@@ -35,7 +35,7 @@ def test_soft_equality():
 def test_get_best():
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.awkd"
+        save_name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, save_name))
         with pytest.raises(ValueError):
             CompareClusters.get_best(ew, "Duck")
@@ -74,10 +74,10 @@ def test_get_particle_jet_labels():
     params["JetInputs_Px"] += [[0., 0.5, 0.1]]
     params[jet_name + "_InputIdx"] += [[[2], [0, 1]]]
     expected += [[1, 1, 0]]
-    params = {key: awkward.fromiter(value) for key, value in params.items()}
+    params = {key: ak.from_iter(value) for key, value in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.awkd"
+        save_name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, save_name))
         ew.append(**params)
         labels = CompareClusters.get_particle_jet_labels(ew, jet_name)
@@ -91,33 +91,33 @@ def test_add_bg_mass():
     # Energy Px Py Pz
     params = {}
     # an empty event should have 0 mass
-    params["TagIndex"] = [awkward.fromiter([3,4])]
-    params["JetInputs_SourceIdx"] = [awkward.fromiter([])]
-    params["DetectableTag_Leaves"] = [awkward.fromiter([])]
-    params["Energy"] = [awkward.fromiter([])]
-    params["Px"] = [awkward.fromiter([])]
-    params["Py"] = [awkward.fromiter([])]
-    params["Pz"] = [awkward.fromiter([])]
+    params["TagIndex"] = [ak.from_iter([3,4])]
+    params["JetInputs_SourceIdx"] = [ak.from_iter([])]
+    params["DetectableTag_Leaves"] = [ak.from_iter([])]
+    params["Energy"] = [ak.from_iter([])]
+    params["Px"] = [ak.from_iter([])]
+    params["Py"] = [ak.from_iter([])]
+    params["Pz"] = [ak.from_iter([])]
     # an event with no jet_inputs should also have no mass
-    params["TagIndex"] += [awkward.fromiter([1,2,3,4])]
-    params["JetInputs_SourceIdx"] += [awkward.fromiter([])]
-    params["DetectableTag_Leaves"] += [awkward.fromiter([[5, 6], [7,8]])]
-    params["Energy"] += [awkward.fromiter([0, 0, 3, 0, 0, 0, 1, 10, 9])]
-    params["Px"] += [awkward.fromiter([0, 0, 1, 0, 0, 0, 1, 0, -3])]
-    params["Py"] += [awkward.fromiter([0, 0, 1, 1, 0, 0, -1, 0, 3])]
-    params["Pz"] += [awkward.fromiter([0, 0, 0, 0, 0, 0, 1, 1, 3])]
+    params["TagIndex"] += [ak.from_iter([1,2,3,4])]
+    params["JetInputs_SourceIdx"] += [ak.from_iter([])]
+    params["DetectableTag_Leaves"] += [ak.from_iter([[5, 6], [7,8]])]
+    params["Energy"] += [ak.from_iter([0, 0, 3, 0, 0, 0, 1, 10, 9])]
+    params["Px"] += [ak.from_iter([0, 0, 1, 0, 0, 0, 1, 0, -3])]
+    params["Py"] += [ak.from_iter([0, 0, 1, 1, 0, 0, -1, 0, 3])]
+    params["Pz"] += [ak.from_iter([0, 0, 0, 0, 0, 0, 1, 1, 3])]
     # a standard event can have mass
-    params["TagIndex"] += [awkward.fromiter([1,2,3,4])]
-    params["JetInputs_SourceIdx"] += [awkward.fromiter([2, 6, 7])]
-    params["DetectableTag_Leaves"] += [awkward.fromiter([[5, 6], [7,8]])]
-    params["Energy"] += [awkward.fromiter([0, 0, 3, 0, 0, 0, 1, 10, 9])]
-    params["Px"] += [awkward.fromiter([0, 0, 1, 0, 0, 0, 1, 0, -3])]
-    params["Py"] += [awkward.fromiter([0, 0, 1, 1, 0, 0, -1, 0, 3])]
-    params["Pz"] += [awkward.fromiter([0, 0, 0, 0, 0, 0, 1, 1, 3])]
+    params["TagIndex"] += [ak.from_iter([1,2,3,4])]
+    params["JetInputs_SourceIdx"] += [ak.from_iter([2, 6, 7])]
+    params["DetectableTag_Leaves"] += [ak.from_iter([[5, 6], [7,8]])]
+    params["Energy"] += [ak.from_iter([0, 0, 3, 0, 0, 0, 1, 10, 9])]
+    params["Px"] += [ak.from_iter([0, 0, 1, 0, 0, 0, 1, 0, -3])]
+    params["Py"] += [ak.from_iter([0, 0, 1, 1, 0, 0, -1, 0, 3])]
+    params["Pz"] += [ak.from_iter([0, 0, 0, 0, 0, 0, 1, 1, 3])]
     expected = [0, 0, np.sqrt(9 - 2)]
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.awkd"
+        save_name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, save_name))
         ew.append(**params)
         # settign a selected index should not screw things up
@@ -138,85 +138,85 @@ def test_get_detectable_comparisons():
     # Jet_SignalMassRatio Jet_BGMassRatio Jet_PercentFound
     # an empty event should be nan
     params = {}
-    params["TagIndex"] = [awkward.fromiter([])]
-    params["JetInputs_SourceIdx"] = [awkward.fromiter([])]
-    params["DetectableTag_Roots"] = [awkward.fromiter([])]
-    params["DetectableTag_Leaves"] = [awkward.fromiter([])]
-    params["DetectableTag_Energy"] = [awkward.fromiter([])]
-    params["DetectableTag_Px"] = [awkward.fromiter([])]
-    params["DetectableTag_Py"] = [awkward.fromiter([])]
-    params["DetectableTag_Pz"] = [awkward.fromiter([])]
-    params["Energy"] = [awkward.fromiter([])]
-    params["Px"] = [awkward.fromiter([])]
-    params["Py"] = [awkward.fromiter([])]
-    params["Pz"] = [awkward.fromiter([])]
-    params["Jet_Energy"] = [awkward.fromiter([])]
-    params["Jet_Px"] = [awkward.fromiter([])]
-    params["Jet_Py"] = [awkward.fromiter([])]
-    params["Jet_Pz"] = [awkward.fromiter([])]
-    params["Jet_Parent"] = [awkward.fromiter([])]
-    params["Jet_TagMass"] = [awkward.fromiter([])]
-    params["Jet_InputIdx"] = [awkward.fromiter([])]
-    params["Jet_Tags"] = [awkward.fromiter([])]
+    params["TagIndex"] = [ak.from_iter([])]
+    params["JetInputs_SourceIdx"] = [ak.from_iter([])]
+    params["DetectableTag_Roots"] = [ak.from_iter([])]
+    params["DetectableTag_Leaves"] = [ak.from_iter([])]
+    params["DetectableTag_Energy"] = [ak.from_iter([])]
+    params["DetectableTag_Px"] = [ak.from_iter([])]
+    params["DetectableTag_Py"] = [ak.from_iter([])]
+    params["DetectableTag_Pz"] = [ak.from_iter([])]
+    params["Energy"] = [ak.from_iter([])]
+    params["Px"] = [ak.from_iter([])]
+    params["Py"] = [ak.from_iter([])]
+    params["Pz"] = [ak.from_iter([])]
+    params["Jet_Energy"] = [ak.from_iter([])]
+    params["Jet_Px"] = [ak.from_iter([])]
+    params["Jet_Py"] = [ak.from_iter([])]
+    params["Jet_Pz"] = [ak.from_iter([])]
+    params["Jet_Parent"] = [ak.from_iter([])]
+    params["Jet_TagMass"] = [ak.from_iter([])]
+    params["Jet_InputIdx"] = [ak.from_iter([])]
+    params["Jet_Tags"] = [ak.from_iter([])]
     expected_distances = [[[], [], []]]
     expected_sig = [[]]
     expected_bg = [[]]
     expected_percent = [np.nan]
     # an event with tags but no jets
-    params["TagIndex"] += [awkward.fromiter([3, 4])]
-    params["JetInputs_SourceIdx"] += [awkward.fromiter([])]
-    params["DetectableTag_Roots"] += [awkward.fromiter([[3], [4]])]
-    params["DetectableTag_Leaves"] += [awkward.fromiter([[], []])]
-    params["DetectableTag_Energy"] += [awkward.fromiter([0., 0.])]
-    params["DetectableTag_Px"] += [awkward.fromiter([0., 0.])]
-    params["DetectableTag_Py"] += [awkward.fromiter([0., 0.])]
-    params["DetectableTag_Pz"] += [awkward.fromiter([0., 0.])]
-    params["Energy"] += [awkward.fromiter([])]
-    params["Px"] += [awkward.fromiter([])]
-    params["Py"] += [awkward.fromiter([])]
-    params["Pz"] += [awkward.fromiter([])]
-    params["Jet_Energy"] += [awkward.fromiter([])]
-    params["Jet_Px"] += [awkward.fromiter([])]
-    params["Jet_Py"] += [awkward.fromiter([])]
-    params["Jet_Pz"] += [awkward.fromiter([])]
-    params["Jet_Parent"] += [awkward.fromiter([])]
-    params["Jet_TagMass"] += [awkward.fromiter([])]
-    params["Jet_InputIdx"] += [awkward.fromiter([])]
-    params["Jet_Tags"] += [awkward.fromiter([])]
+    params["TagIndex"] += [ak.from_iter([3, 4])]
+    params["JetInputs_SourceIdx"] += [ak.from_iter([])]
+    params["DetectableTag_Roots"] += [ak.from_iter([[3], [4]])]
+    params["DetectableTag_Leaves"] += [ak.from_iter([[], []])]
+    params["DetectableTag_Energy"] += [ak.from_iter([0., 0.])]
+    params["DetectableTag_Px"] += [ak.from_iter([0., 0.])]
+    params["DetectableTag_Py"] += [ak.from_iter([0., 0.])]
+    params["DetectableTag_Pz"] += [ak.from_iter([0., 0.])]
+    params["Energy"] += [ak.from_iter([])]
+    params["Px"] += [ak.from_iter([])]
+    params["Py"] += [ak.from_iter([])]
+    params["Pz"] += [ak.from_iter([])]
+    params["Jet_Energy"] += [ak.from_iter([])]
+    params["Jet_Px"] += [ak.from_iter([])]
+    params["Jet_Py"] += [ak.from_iter([])]
+    params["Jet_Pz"] += [ak.from_iter([])]
+    params["Jet_Parent"] += [ak.from_iter([])]
+    params["Jet_TagMass"] += [ak.from_iter([])]
+    params["Jet_InputIdx"] += [ak.from_iter([])]
+    params["Jet_Tags"] += [ak.from_iter([])]
     expected_distances += [[[np.nan, np.nan], [np.nan, np.nan], [np.nan, np.nan]]]
     expected_sig += [[np.nan, np.nan]]
     expected_bg += [[np.nan, np.nan]]
     expected_percent += [0.]
     # the only thing that changes in the next 3 events is the tags
     repeat = 4
-    params["TagIndex"] += [awkward.fromiter([3,4])] * repeat
-    params["JetInputs_SourceIdx"] += [awkward.fromiter([1, 2, 4, 5, 6, 8])] * repeat
-    params["DetectableTag_Roots"] += [awkward.fromiter([[3], [4]])] * repeat
-    params["DetectableTag_Leaves"] += [awkward.fromiter([[2, 4], [5]])] * repeat
-    params["DetectableTag_Energy"] += [awkward.fromiter([5., 10.])] * repeat
-    params["DetectableTag_Px"] += [awkward.fromiter([0., 0.])] * repeat
-    params["DetectableTag_Py"] += [awkward.fromiter([1., -1.])] * repeat
-    params["DetectableTag_Pz"] += [awkward.fromiter([3., 4.])] * repeat
+    params["TagIndex"] += [ak.from_iter([3,4])] * repeat
+    params["JetInputs_SourceIdx"] += [ak.from_iter([1, 2, 4, 5, 6, 8])] * repeat
+    params["DetectableTag_Roots"] += [ak.from_iter([[3], [4]])] * repeat
+    params["DetectableTag_Leaves"] += [ak.from_iter([[2, 4], [5]])] * repeat
+    params["DetectableTag_Energy"] += [ak.from_iter([5., 10.])] * repeat
+    params["DetectableTag_Px"] += [ak.from_iter([0., 0.])] * repeat
+    params["DetectableTag_Py"] += [ak.from_iter([1., -1.])] * repeat
+    params["DetectableTag_Pz"] += [ak.from_iter([3., 4.])] * repeat
     # InputIdx                             0   1   2   3   4   5   6   7   8
-    params["Energy"] += [awkward.fromiter([3., 4., 4., 2., 1.,10., 6., 9., 6.])] * repeat
-    params["Px"] +=     [awkward.fromiter([0., 1.,-1., 2., 1., 0.,-1., 0., 5.])] * repeat
-    params["Py"] +=     [awkward.fromiter([0., 0., 3., 0.,-2.,-1., 0., 0., 0.])] * repeat
-    params["Pz"] +=     [awkward.fromiter([1., 3., 2.,-1., 1., 4., 1., 0., 0.])] * repeat
-    params["Jet_Energy"] = [awkward.fromiter([[4., 1., 5.], [10.], [12., 6., 6.]])] * repeat
-    params["Jet_Px"] = [awkward.fromiter([[-1., 1., 0.], [0.], [4., -1., 5.]])] * repeat
-    params["Jet_Py"] = [awkward.fromiter([[3., -2., 1.], [-1.], [0., 0., 0.]])] * repeat
-    params["Jet_Pz"] = [awkward.fromiter([[2., 1., 3.], [4.], [1., 1., 0.]])] * repeat
-    params["Jet_Parent"] += [awkward.fromiter([[10, 10, -1], [-1], [-1, 40, 40]])] * repeat
-    params["Jet_TagMass"] += [awkward.fromiter([[1., 0.], [0., 1.]])] * repeat
-    params["Jet_InputIdx"] += [awkward.fromiter([[1, 2, 10], [3], [40, 4, 5]])] * repeat
+    params["Energy"] += [ak.from_iter([3., 4., 4., 2., 1.,10., 6., 9., 6.])] * repeat
+    params["Px"] +=     [ak.from_iter([0., 1.,-1., 2., 1., 0.,-1., 0., 5.])] * repeat
+    params["Py"] +=     [ak.from_iter([0., 0., 3., 0.,-2.,-1., 0., 0., 0.])] * repeat
+    params["Pz"] +=     [ak.from_iter([1., 3., 2.,-1., 1., 4., 1., 0., 0.])] * repeat
+    params["Jet_Energy"] = [ak.from_iter([[4., 1., 5.], [10.], [12., 6., 6.]])] * repeat
+    params["Jet_Px"] = [ak.from_iter([[-1., 1., 0.], [0.], [4., -1., 5.]])] * repeat
+    params["Jet_Py"] = [ak.from_iter([[3., -2., 1.], [-1.], [0., 0., 0.]])] * repeat
+    params["Jet_Pz"] = [ak.from_iter([[2., 1., 3.], [4.], [1., 1., 0.]])] * repeat
+    params["Jet_Parent"] += [ak.from_iter([[10, 10, -1], [-1], [-1, 40, 40]])] * repeat
+    params["Jet_TagMass"] += [ak.from_iter([[1., 0.], [0., 1.]])] * repeat
+    params["Jet_InputIdx"] += [ak.from_iter([[1, 2, 10], [3], [40, 4, 5]])] * repeat
     # a perfect event should return a perfect score
-    params["Jet_Tags"] += [awkward.fromiter([[3], [4], []])]
+    params["Jet_Tags"] += [ak.from_iter([[3], [4], []])]
     expected_distances += [[[0, 0], [0, 0], [0, 0]]]
     expected_sig += [[1, 1]]
     expected_bg += [[0., 0.]]
     expected_percent += [1.]
     # a perfectly imperfect event should return the worst score
-    params["Jet_Tags"] += [awkward.fromiter([[], [], [3]])]
+    params["Jet_Tags"] += [ak.from_iter([[], [], [3]])]
     
     # detectable tag is at [5, 0, 1, 3], matched jet is at [12, 4, 0, 1]
     (tag_phi, jet_phi), (tag_pt, jet_pt) = Components.pxpy_to_phipt(np.array([0., 4.]),
@@ -235,7 +235,7 @@ def test_get_detectable_comparisons():
     expected_bg += [[mass_jet3/total_bg, 0.]]
     expected_percent += [0.5]
     # a mixed event returns a score that can be calculated
-    params["Jet_Tags"] += [awkward.fromiter([[], [4], [3]])]
+    params["Jet_Tags"] += [ak.from_iter([[], [4], [3]])]
     expected_distances += [[[phi_distance, 0], [abs(tag_pt-jet_pt), 0],
                             [abs(jet_rapidity-tag_rapidity), 0]]]
     expected_sig += [[0, 1]]
@@ -243,20 +243,20 @@ def test_get_detectable_comparisons():
     expected_percent += [1.]
     # in an event where a jet has tags from two diferent shower clusters it should
     # be assocated witht he one where it has greates inheritance
-    params["Jet_Tags"] += [awkward.fromiter([[], [4, 3], []])]
+    params["Jet_Tags"] += [ak.from_iter([[], [4, 3], []])]
     # the other one will simply be unfound
     expected_distances += [[[np.nan, 0], [np.nan, 0],
                             [np.nan, 0]]]
     expected_sig += [[0, 1]]
     expected_bg += [[0., 0.]]
     expected_percent += [.5]
-    params = {key: awkward.fromiter(val) for key,val in params.items()}
+    params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.awkd"
+        save_name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, save_name))
         ew.append(**params)
-        jet_idxs = awkward.fromiter([[], [], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2]])
+        jet_idxs = ak.from_iter([[], [], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2]])
         CompareClusters.get_detectable_comparisons(ew, "Jet", jet_idxs, True)
         for event_n in range(len(expected_percent)):
             ew.selected_index = event_n
@@ -283,9 +283,9 @@ def fake_quality_width_fraction(eventWise, name, mass):
 
 def fake_detectable_comparisons(eventWise, name, jet_idx, append):
     scores = {}
-    scores[name + "_Bork"] = awkward.fromiter([np.inf, np.inf, np.inf])
-    scores[name + "_Quack"] = awkward.fromiter([[0.5, np.nan], [0.5, -np.inf], []])
-    scores[name + "_SeperateMask"] = awkward.fromiter([False, True, True])
+    scores[name + "_Bork"] = ak.from_iter([np.inf, np.inf, np.inf])
+    scores[name + "_Quack"] = ak.from_iter([[0.5, np.nan], [0.5, -np.inf], []])
+    scores[name + "_SeperateMask"] = ak.from_iter([False, True, True])
     return scores
 
 def fake_empty(*args, **kwargs):
@@ -295,51 +295,51 @@ def test_append_scores():
     # set up as for filter jets
     params = {}
     # event 0
-    params['Jet_InputIdx'] = [awkward.fromiter([])]
-    params['Jet_Parent'] = [awkward.fromiter([])]
-    params['Jet_Child1'] = [awkward.fromiter([])]
-    params['Jet_PT'] =     [awkward.fromiter([])]
-    params['Energy'] = [awkward.fromiter([])]
-    params['Px'] = [awkward.fromiter([])]
-    params['Py'] = [awkward.fromiter([])]
-    params['Pz'] = [awkward.fromiter([])]
-    params['Children'] = [awkward.fromiter([])]
-    params['Parents'] = [awkward.fromiter([])]
-    params['MCPID'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['TagIndex'] = [awkward.fromiter([])]
+    params['Jet_InputIdx'] = [ak.from_iter([])]
+    params['Jet_Parent'] = [ak.from_iter([])]
+    params['Jet_Child1'] = [ak.from_iter([])]
+    params['Jet_PT'] =     [ak.from_iter([])]
+    params['Energy'] = [ak.from_iter([])]
+    params['Px'] = [ak.from_iter([])]
+    params['Py'] = [ak.from_iter([])]
+    params['Pz'] = [ak.from_iter([])]
+    params['Children'] = [ak.from_iter([])]
+    params['Parents'] = [ak.from_iter([])]
+    params['MCPID'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['TagIndex'] = [ak.from_iter([])]
     # event 1
-    params['Jet_InputIdx'] = [awkward.fromiter([[0], [1, 2, 3, 4, 5]])]
-    params['Jet_Parent'] += [awkward.fromiter([[-1], [-1, 1, 1, 2, 2]])]
-    params['Jet_Child1'] += [awkward.fromiter([[-1], [1, 2, -1, -1, -1]])]
-    params['Jet_PT'] +=     [awkward.fromiter([[50.,], [0.2, 0.1, 0., 0., .1]])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(6))]
-    params['Energy'] += [awkward.fromiter([30., 10., 20., 70., 20., 10., 45., 56., 40., 25.])]
-    params['Px'] += [awkward.fromiter([3., 0., 2., 1., 2., -1., 0., 3., -1., 0.])]
-    params['Py'] += [awkward.fromiter([3., 0., 2., 2., 2., 1., -1., -3., 0., -1.])]
-    params['Pz'] += [awkward.fromiter([3., 0., 2., 0., 2., 2., -5., -2., 1., 0.])]
-    params['Children'] += [awkward.fromiter([[], [3], [],  [5], [], [],  [2, 7, 8, 9], [], [], [], []])]
-    params['Parents'] +=  [awkward.fromiter([[], [],  [6], [1], [], [3], [],           [6],[6],[6],[]])]
-    params['MCPID'] +=    [awkward.fromiter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
-    params['TagIndex'] += [awkward.fromiter([1, 6])]
+    params['Jet_InputIdx'] = [ak.from_iter([[0], [1, 2, 3, 4, 5]])]
+    params['Jet_Parent'] += [ak.from_iter([[-1], [-1, 1, 1, 2, 2]])]
+    params['Jet_Child1'] += [ak.from_iter([[-1], [1, 2, -1, -1, -1]])]
+    params['Jet_PT'] +=     [ak.from_iter([[50.,], [0.2, 0.1, 0., 0., .1]])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(6))]
+    params['Energy'] += [ak.from_iter([30., 10., 20., 70., 20., 10., 45., 56., 40., 25.])]
+    params['Px'] += [ak.from_iter([3., 0., 2., 1., 2., -1., 0., 3., -1., 0.])]
+    params['Py'] += [ak.from_iter([3., 0., 2., 2., 2., 1., -1., -3., 0., -1.])]
+    params['Pz'] += [ak.from_iter([3., 0., 2., 0., 2., 2., -5., -2., 1., 0.])]
+    params['Children'] += [ak.from_iter([[], [3], [],  [5], [], [],  [2, 7, 8, 9], [], [], [], []])]
+    params['Parents'] +=  [ak.from_iter([[], [],  [6], [1], [], [3], [],           [6],[6],[6],[]])]
+    params['MCPID'] +=    [ak.from_iter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
+    params['TagIndex'] += [ak.from_iter([1, 6])]
     # event 2
-    params['Jet_InputIdx'] = [awkward.fromiter([[0], [1, 2, 3]])]
-    params['Jet_Parent'] += [awkward.fromiter([[-1], [-1, 1, 1]])]
-    params['Jet_Child1'] += [awkward.fromiter([[-1], [1, -1, -1]])]
-    params['Jet_PT'] +=     [awkward.fromiter([[50.,], [21., 0.1, 0.]])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(6))]
-    params['Energy'] += [awkward.fromiter([30., 10., 20., 70., 20., 10., 45., 56., 40., 25.])]
-    params['Px'] += [awkward.fromiter([3., 0., 2., 1., 2., -1., 0., 3., -1., 0.])]
-    params['Py'] += [awkward.fromiter([3., 0., 2., 2., 2., 1., -1., -3., 0., -1.])]
-    params['Pz'] += [awkward.fromiter([3., 0., 2., 0., 2., 2., -5., -2., 1., 0.])]
-    params['Children'] += [awkward.fromiter([[], [3], [],  [5], [], [],  [2, 7, 8, 9], [], [], [], []])]
-    params['Parents'] +=  [awkward.fromiter([[], [],  [6], [1], [], [3], [],           [6],[6],[6],[]])]
-    params['MCPID'] +=    [awkward.fromiter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
-    params['TagIndex'] += [awkward.fromiter([1, 6])]
-    params = {key: awkward.fromiter(val) for key,val in params.items()}
+    params['Jet_InputIdx'] = [ak.from_iter([[0], [1, 2, 3]])]
+    params['Jet_Parent'] += [ak.from_iter([[-1], [-1, 1, 1]])]
+    params['Jet_Child1'] += [ak.from_iter([[-1], [1, -1, -1]])]
+    params['Jet_PT'] +=     [ak.from_iter([[50.,], [21., 0.1, 0.]])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(6))]
+    params['Energy'] += [ak.from_iter([30., 10., 20., 70., 20., 10., 45., 56., 40., 25.])]
+    params['Px'] += [ak.from_iter([3., 0., 2., 1., 2., -1., 0., 3., -1., 0.])]
+    params['Py'] += [ak.from_iter([3., 0., 2., 2., 2., 1., -1., -3., 0., -1.])]
+    params['Pz'] += [ak.from_iter([3., 0., 2., 0., 2., 2., -5., -2., 1., 0.])]
+    params['Children'] += [ak.from_iter([[], [3], [],  [5], [], [],  [2, 7, 8, 9], [], [], [], []])]
+    params['Parents'] +=  [ak.from_iter([[], [],  [6], [1], [], [3], [],           [6],[6],[6],[]])]
+    params['MCPID'] +=    [ak.from_iter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
+    params['TagIndex'] += [ak.from_iter([1, 6])]
+    params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.awkd"
+        save_name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, save_name))
         ew.append(**params)
         # mock JetQuality.quality_width_fracton and get_detectable_comparisons
@@ -349,6 +349,7 @@ def test_append_scores():
                                      new=fake_detectable_comparisons):
                 with unittest.mock.patch('jet_tools.TrueTag.add_detectable_fourvector',
                                          new=fake_empty):
+                    import jet_tools
                     CompareClusters.append_scores(ew)
                     tst.assert_allclose(ew.Jet_Bork, [np.inf, np.inf, np.inf])
                     tst.assert_allclose(ew.Jet_Quack[0], [0.5, np.nan])
@@ -368,15 +369,15 @@ def test_tabulate_scores():
     params2["CatJet_QualityWidth"] = np.inf
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name1 = "test1.awkd"
-        save_name2 = "test2.awkd"
+        save_name1 = "test1.parquet"
+        save_name2 = "test2.parquet"
         ew1 = Components.EventWise(os.path.join(dir_name, save_name1))
         ew1.append_hyperparameters(**params1)
-        ew1.append(DogJet_InputIdx = awkward.fromiter([[]]))
+        ew1.append(DogJet_InputIdx = ak.from_iter([[]]))
         path1 = os.path.join(dir_name, save_name1)
         ew2 = Components.EventWise(os.path.join(dir_name, save_name2))
         ew2.append_hyperparameters(**params2)
-        ew2.append(CatJet_InputIdx = awkward.fromiter([[]]))
+        ew2.append(CatJet_InputIdx = ak.from_iter([[]]))
         path2 = os.path.join(dir_name, save_name2)
         all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores([path1, path2])
         assert len(all_cols) == len(table[0])
@@ -454,7 +455,7 @@ def test_make_scale():
     # finally check the behavior with tuples
     inp = [None, ('knn', 5), ('knn', 4), ('distance', 0), ('distance', 2)]
     # make the test scale
-    inp = awkward.fromiter(inp)
+    inp = ak.from_iter(inp)
     positions, scale_positions, scale_labels = CompareClusters.make_scale(inp)
     assert positions[1] > positions[2]
     assert positions[4] > positions[3]

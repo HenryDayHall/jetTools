@@ -2,7 +2,7 @@
 from jet_tools import AreaMeasures, Components, FormShower
 import numpy as np
 import os
-import awkward
+import awkward as ak
 import numpy.testing as tst
 from test.tools import TempTestDir
 
@@ -31,7 +31,6 @@ def test_width():
     tst.assert_allclose(found, np.max(expected))
 
 
-
 def test_descendant_widths():
     # check a normal case
     jetinputs_sourceidx = [0, 5, 6, 7]
@@ -43,24 +42,22 @@ def test_descendant_widths():
                "Children": children,
                "Rapidity": rapidity,
                "Phi": phi}
-    content = {k: awkward.fromiter([v]) for k, v in content.items()}
+    content = {k: ak.from_iter([v]) for k, v in content.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**content)
         eventWise.selected_index = 0
         root_idxs = [0, 1, 4, 10]
         found = AreaMeasures.decendants_width(eventWise, *root_idxs)
         tst.assert_allclose(found, np.sqrt(2))
         # check what happens if no decndants are found
-        content["JetInputs_SourceIdx"]= awkward.fromiter([[]])
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        content["JetInputs_SourceIdx"]= ak.from_iter([[]])
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**content)
         eventWise.selected_index = 0
         root_idxs = [0, 1, 4, 10]
         found = AreaMeasures.decendants_width(eventWise, *root_idxs)
         tst.assert_allclose(found, 0.)
-        
-
 
 
 def test_append_tag_shower_widths():
@@ -76,15 +73,15 @@ def test_append_tag_shower_widths():
                "Children": children,
                "Rapidity": rapidity,
                "Phi": phi}
-    content = {k: awkward.fromiter([v]) for k, v in content.items()}
+    content = {k: ak.from_iter([v]) for k, v in content.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**content)
         AreaMeasures.append_tag_shower_widths(eventWise)
         eventWise.selected_index = None
         expected = [0., np.sqrt(2), 0., 0.]
         tst.assert_allclose(eventWise.TagWidth[0], expected)
-        
+
 
 def test_append_tag_jet_widths():
     # check a normal case
@@ -103,9 +100,9 @@ def test_append_tag_jet_widths():
                "DogJet_Rapidity": rapidity,
                "DogJet_Tags": tags,
                "DogJet_Phi": phi}
-    content = {k: awkward.fromiter([v]) for k, v in content.items()}
+    content = {k: ak.from_iter([v]) for k, v in content.items()}
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**content)
         AreaMeasures.append_tag_jet_widths(eventWise, "DogJet", signal_only=False)
         AreaMeasures.append_tag_jet_widths(eventWise, "DogJet", signal_only=True)

@@ -22,6 +22,6 @@ jobs:
                   python -m pip install --upgrade pip
                   pip install -r requirements.txt
                   pip install pytest
-                  pip install coverage
+                  pip install pytest-cov
             - name: Run tests with pytest
-              run: coverage run -m pytest -p no:warnings
+              run: pytest --cov=jet_tools test/

@@ -68,7 +68,7 @@ def worker(*args, **kwargs):
         eventWise_path = args[0]
     else:
         eventWise_path = kwargs['eventWise_path']
-    profiling_path = eventWise_path.replace('awkd', 'prof')
+    profiling_path = eventWise_path.replace('parquet', 'prof')
     cProfile.runctx("_worker(*args, **kwargs)", globals(), locals(), profiling_path)
 
 
@@ -149,7 +149,7 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
     ----------
     eventWise_path : str
         path to the dataset to be split, can be 
-        an awkd file, or a directory containgin a number of awkd files
+        an parquet file, or a directory containgin a number of parquet files
     n_fragments : int
         number of fragemtns required.
     jet_name : str
@@ -161,27 +161,31 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
         is everything is finished returns True
         else returns a list of paths to the unfinihed fragments
     """
-    # if an awkd file is given, and a progress directory exists, change to that
-    if eventWise_path.endswith('awkd') and os.path.exists(eventWise_path[:-5]+"_progress"):
-        #print("This awkd has already been split into progress")
-        eventWise_path = eventWise_path[:-5]+"_progress"
+    # if an parquet file is given, and a progress directory exists, change to that
+    file_suffix = ".parquet"
+    if (eventWise_path.endswith(file_suffix) and 
+            os.path.exists(eventWise_path[:-len(file_suffix)]+"_progress")):
+        #print("This parquet has already been split into progress")
+        eventWise_path = eventWise_path[:-len(file_suffix)]+"_progress"
         # inside this directory, whatever is called progress1 is the thing we want
         # becuase that is the unfinished part
         unfinished_part = next(name for name in os.listdir(eventWise_path)
-                              if 'progress1' in name)
+                               if 'progress1' in name)
         eventWise_path = os.path.join(eventWise_path, unfinished_part)
     # same logic to fragment
-    if eventWise_path.endswith('awkd') and os.path.exists(eventWise_path[:-5]+"_fragment"):
-        #print("This awkd has already been split into fragments")
-        eventWise_path = eventWise_path[:-5]+"_fragment"
-    if not eventWise_path.endswith('.awkd'):  # this is probably a dir name
+    if (eventWise_path.endswith(file_suffix) and
+            os.path.exists(eventWise_path[:-len(file_suffix)]+"_fragment")):
+        #print("This parquet has already been split into fragments")
+        eventWise_path = eventWise_path[:-len(file_suffix)]+"_fragment"
+    if not eventWise_path.endswith(file_suffix):  # this is probably a dir name
         if not os.path.isdir(eventWise_path):
             raise FileNotFoundError(f"eventWise_path {eventWise_path} is neither a directory name not the path to an eventWise")
         # remove a joined component if it exists
         in_eventWise_path = os.listdir(eventWise_path)
         # if it has alredy been joined erase that
         try:
-            joined_name = next(name for name in in_eventWise_path if name.endswith("joined.awkd"))
+            joined_name = next(name for name in in_eventWise_path
+                               if name.endswith("joined" + file_suffix))
             os.remove(os.path.join(eventWise_path, joined_name))
             print("Removed previous joined component")
         except (StopIteration, OSError) as e:
@@ -191,23 +195,27 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
         # these indicate existing splits
         leaf_dir = os.path.split(eventWise_path)[-1]
         sub_dir = [name for name in os.listdir(eventWise_path)
-                   if name.startswith(leaf_dir) and os.path.isdir(os.path.join(eventWise_path, name))]
+                   if name.startswith(leaf_dir) and
+                   os.path.isdir(os.path.join(eventWise_path, name))]
         while sub_dir:
             #print(f"Entering {sub_dir[0]}")
             eventWise_path = os.path.join(sub_dir[0])
             sub_dir = [name for name in os.listdir(eventWise_path)
-                       if name.startswith(sub_dir[0]) and os.path.isdir(os.path.join(eventWise_path, name))]
+                       if name.startswith(sub_dir[0]) and
+                       os.path.isdir(os.path.join(eventWise_path, name))]
         existing_fragments = [name for name in os.listdir(eventWise_path)
-                              if name.endswith(".awkd")]
+                              if name.endswith(file_suffix)]
         if len(existing_fragments) == 0:
             raise FileNotFoundError(f"Directory {eventWise_path} has no eventWise file in")
         elif len(existing_fragments) == 1:
             #print("Path contains one eventWise")
-            eventWise_path = os.path.join(eventWise_path, existing_fragments[0])
+            eventWise_path = os.path.join(eventWise_path,
+                                          existing_fragments[0])
         elif len(existing_fragments) == n_fragments:
             #print("Path already contains correct number of eventWise. (may be semicomplete)")
             # the correct number of fragments already exists
-            all_paths = [os.path.join(eventWise_path, fragment) for fragment in existing_fragments]
+            all_paths = [os.path.join(eventWise_path, fragment) for fragment
+                         in existing_fragments]
             return all_paths
         else:  #there are a number of fragments, not equal to the desired number
             print(f"Path contains {len(existing_fragments)} eventWise.")
@@ -219,7 +227,8 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
                 fragment_path = os.path.join(eventWise_path, fragment)
                 ew_fragment = Components.EventWise.from_file(fragment_path)
                 if jet_components is None:
-                    jet_components = [name for name in ew_fragment.columns if name.startswith(jet_name)]
+                    jet_components = [name for name in ew_fragment.columns
+                                      if name.startswith(jet_name)]
                 finished_path, unfinished_path = ew_fragment.split_unfinished("JetInputs_Energy", jet_components)
                 if unfinished_path is not None:
                     unfinished_fragments.append(os.path.split(unfinished_path)[1])
@@ -279,7 +288,7 @@ def generate_pool(eventWise_path, jet_class, jet_params, jet_name, leave_one_fre
     ----------
     eventWise_path : str
         path to the dataset to be split, can be 
-        an awkd file, or a directory containgin a number of awkd files
+        an parquet file, or a directory containgin a number of parquet files
     jet_class : str or callable
         The algorithm to do the clustering.
         If it's a string it is the algorithms name
@@ -404,13 +413,15 @@ def recombine_eventWise(eventWise_path):
         the combined processed dataset
     
     """
-    split_dir = eventWise_path[:-5]+"_fragment"
+    file_suffix = ".parquet"
+    split_dir = eventWise_path[:-len(file_suffix)]+"_fragment"
     if not os.path.exists(split_dir):
         return Components.EventWise.from_file(eventWise_path)
     in_split_dir = os.listdir(split_dir)
     # if it has alredy been joined erase that
     try:
-        joined_name = next(name for name in in_split_dir if name.endswith("joined.awkd"))
+        joined_name = next(name for name in in_split_dir
+                           if name.endswith("joined" + file_suffix))
         os.remove(os.path.join(split_dir, joined_name))
     except (StopIteration, OSError) as e:
         pass
@@ -602,7 +613,7 @@ def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_paramet
     run_list(eventWise_path, end_time, class_list, param_list, name_list)
     if time.time() > end_time:
         return
-    fragment_path = eventWise_path.replace(".awkd", "_fragment")
+    fragment_path = eventWise_path.replace(".parquet", "_fragment")
     fragments = [os.path.join(fragment_path, name) for name in os.listdir(fragment_path)]
     average_columns = []
     if dijet_mass is not None:
@@ -847,7 +858,7 @@ def monte_carlo(eventWise_path, end_time, jet_class=None, fixed_parameters=None)
 
 
 if __name__ == '__main__':
-    eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.awkd')
+    eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.parquet')
     duration = InputTools.get_time("How long to make clusters for (negative for unending)? ")
     if duration < 0:
         end_time = np.Inf

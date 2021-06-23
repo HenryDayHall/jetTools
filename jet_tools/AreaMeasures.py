@@ -1,7 +1,7 @@
 """ Compare physical properties of jets and showers """
 import os
 import scipy.spatial
-import awkward
+import awkward as ak
 from matplotlib import pyplot as plt
 import numpy as np
 from jet_tools import FormShower, TrueTag, FormJets, Components, PlottingTools
@@ -30,6 +30,9 @@ def width(linear, cyclic):
     """
     if len(linear) < 2:
         return 0.
+    # will need numpy features, so ensure everything is np
+    cyclic = ak.to_numpy(cyclic)
+    linear = ak.to_numpy(linear)
     cyclic_x = np.mean(np.cos(cyclic))
     cyclic_y = np.mean(np.sin(cyclic))
     mean_cyclic = np.arctan2(cyclic_y, cyclic_x)
@@ -120,7 +123,7 @@ def append_tag_shower_widths(eventWise, silent=True):
         tag_idxs = eventWise.TagIndex
         widths_here = [decendants_width(eventWise, idx) for idx in tag_idxs]
         widths.append(widths_here)
-    widths = awkward.fromiter(widths)
+    widths = ak.from_iter(widths)
     eventWise.append(**{name: widths})
 
 
@@ -177,9 +180,9 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
         is_leaf = getattr(eventWise, jet_name + "_Child1")[tagged] == -1
         if signal_only:
             source_idx = eventWise.JetInputs_SourceIdx
-            detectable = eventWise.DetectableTag_Leaves.flatten()
+            detectable = eventWise.DetectableTag_Leaves
             input_idxs = getattr(eventWise, jet_name+"_InputIdx")[tagged]
-            signal = awkward.fromiter([[False if idx >= len(source_idx)  # not signal if not source
+            signal = ak.from_iter([[False if idx >= len(source_idx)  # not signal if not source
                                         else source_idx[idx] in detectable
                                         for idx in jet]
                                        for jet in input_idxs])
@@ -193,7 +196,7 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
         #    st()
         #    width(rapidity[largest], phi[largest])
         widths.append(widths_here)
-    widths = awkward.fromiter(widths)
+    widths = ak.from_iter(widths)
     eventWise.append(**{name: widths})
 
 

@@ -10,7 +10,7 @@ import scipy.spatial
 import scipy.stats
 import sklearn.metrics
 import time
-import awkward
+import awkward as ak
 from matplotlib import pyplot as plt
 import matplotlib
 
@@ -252,14 +252,14 @@ def append_phys_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
     print("Making global data")
     if "JetInputs_ShowerDistance" not in eventWise.columns:
         relatives = closest_relative(eventWise)
-        eventWise.append(JetInputs_ShowerDistance=awkward.fromiter(relatives))
+        eventWise.append(JetInputs_ShowerDistance=ak.from_iter(relatives))
     else:
         relatives = eventWise.JetInputs_ShowerDistance
         relatives = [np.array(rel, dtype=int) for rel in relatives.tolist()]
     eventWise.selected_index = None
     if "JetInputs_PairLabels" not in eventWise.columns:
         labels = label_parings(eventWise)
-        eventWise.append(JetInputs_PairLabels=awkward.fromiter(labels))
+        eventWise.append(JetInputs_PairLabels=ak.from_iter(labels))
     else:
         labels = eventWise.JetInputs_PairLabels
         # these have to be made into lists, else they don't work as masks
@@ -267,7 +267,7 @@ def append_phys_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
     eventWise.selected_index = None
     if "JetInputs_PairCrossings" not in eventWise.columns:
         crossings = label_crossings(labels)
-        eventWise.append(JetInputs_PairCrossings=awkward.fromiter(crossings))
+        eventWise.append(JetInputs_PairCrossings=ak.from_iter(crossings))
     else:
         crossings = eventWise.JetInputs_PairCrossings
         # these have to be made into lists, else they don't work as masks
@@ -299,7 +299,7 @@ def append_phys_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
                                                eventWise.JetInputs_Rapidity,
                                                eventWise.JetInputs_PT,
                                                params["ExpofPTMultiplier"])
-                new_content[distance_name] = awkward.fromiter(distances)
+                new_content[distance_name] = ak.from_iter(distances)
             else:
                 eventWise.selected_index = None
                 distances = [np.array(dis) for dis in getattr(eventWise, distance_name).tolist()]
@@ -312,17 +312,17 @@ def append_phys_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
                     ranks = []; aucs = []
                     for event_n, dis in enumerate(distances):
                         relevent = dis[:, either[event_n]]
-                        rel = either_relatives[event_n].flatten()
-                        lab = ~either_labels[event_n].flatten()
-                        ranks.append([scipy.stats.spearmanr(metric.flatten(), rel)[0]
+                        rel = ak.flatten(either_relatives[event_n])
+                        lab = ~ak.flatten(either_labels[event_n])
+                        ranks.append([scipy.stats.spearmanr(ak.flatten(metric), rel)[0]
                                       for metric in relevent])
                         try:
-                            aucs.append([sklearn.metrics.roc_auc_score(lab, metric.flatten())
+                            aucs.append([sklearn.metrics.roc_auc_score(lab, ak.flatten(metric))
                                          for metric in relevent])
                         except ValueError:  # means there is only one class going
                             aucs.append([np.nan for metric in relevent])
-                new_content[rank_name] = awkward.fromiter(ranks)
-                new_content[auc_name] = awkward.fromiter(aucs)
+                new_content[rank_name] = ak.from_iter(ranks)
+                new_content[auc_name] = ak.from_iter(aucs)
             if (jet_n+5)%save_interval == 0 and new_content:
                 eventWise.append_hyperparameters(**new_hyper)
                 new_hyper = {}
@@ -362,7 +362,7 @@ def append_affinity_input_metrics(eventWise, duration=np.inf):
     print("Making global data")
     if "JetInputs_ShowerDistance" not in eventWise.columns:
         relatives = closest_relative(eventWise)
-        eventWise.append(JetInputs_ShowerDistance=awkward.fromiter(relatives))
+        eventWise.append(JetInputs_ShowerDistance=ak.from_iter(relatives))
     else:
         relatives = eventWise.JetInputs_ShowerDistance
         relatives = [np.array(rel, dtype=int) for rel in relatives.tolist()]
@@ -384,9 +384,9 @@ def append_affinity_input_metrics(eventWise, duration=np.inf):
             # create the scores
             rank_name = name + "_DistanceAffinityRank"
             if rank_name not in eventWise.columns:
-                ranks = [np.nan if aff is None else scipy.stats.spearmanr(aff.flatten(), np.exp(-rel).flatten())[0]
+                ranks = [np.nan if aff is None else scipy.stats.spearmanr(ak.flatten(aff), ak.flatten(np.exp(-rel)))[0]
                          for aff, rel in zip(affinities, relatives)]
-                new_content[rank_name] = awkward.fromiter(ranks)
+                new_content[rank_name] = ak.from_iter(ranks)
             if (jet_n+5)%save_interval == 0 and new_content:
                 eventWise.append(**new_content)
                 new_content = {}
@@ -492,7 +492,7 @@ def plot_phys_overall(eventWise, *jet_names):
                    "Normed difference": "_DifferencePhysDistance"}
     num_scores = len(score_types)
     fig, ax_arr = plt.subplots(num_scores, 1)
-    for score_name, ax in zip(score_types, ax_arr.flatten()):
+    for score_name, ax in zip(score_types, ak.flatten(ax_arr)):
         for jet_n, name in enumerate(jet_names):
             score = np.array(getattr(eventWise, name + score_types[score_name]).tolist())
             score[np.isnan(score)] = 0.
@@ -593,8 +593,8 @@ def append_eig_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
     if "JetInputs_PairLabels" not in eventWise.columns:
         labels = label_parings(eventWise)
         relatives = closest_relative(eventWise)
-        eventWise.append(JetInputs_PairLabels=awkward.fromiter(labels), 
-                         JetInputs_ShowerDistance=awkward.fromiter(relatives))
+        eventWise.append(JetInputs_PairLabels=ak.from_iter(labels), 
+                         JetInputs_ShowerDistance=ak.from_iter(relatives))
     else:
         labels = eventWise.JetInputs_PairLabels
         relatives = eventWise.JetInputs_ShowerDistance
@@ -615,8 +615,8 @@ def append_eig_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
         eigenvector_name = name + "_InitialEigenvectors"
         if eigenvalue_name not in eventWise.columns:
             values, vectors = create_eigenvectors(eventWise, params)
-            new_content[eigenvalue_name] = awkward.fromiter(values)
-            new_content[eigenvector_name] = awkward.fromiter(vectors)
+            new_content[eigenvalue_name] = ak.from_iter(values)
+            new_content[eigenvector_name] = ak.from_iter(vectors)
         else:
             eventWise.selected_index = None
             values = getattr(eventWise, eigenvalue_name)
@@ -636,7 +636,7 @@ def append_eig_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
                 vectors = new_vectors
                 del new_vectors
             seperations = get_seperations(vectors, values)
-            new_content[seperation_name] = awkward.fromiter(seperations)
+            new_content[seperation_name] = ak.from_iter(seperations)
         else:
             eventWise.selected_index = None
             seperations = getattr(eventWise, seperation_name)
@@ -649,17 +649,17 @@ def append_eig_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
                 warnings.simplefilter('ignore')
                 ranks = []; aucs = []
                 for i, sep in enumerate(seperations):
-                    rel = relatives[i].flatten()
-                    lab = ~labels[i].flatten()
-                    ranks.append([scipy.stats.spearmanr(metric.flatten(), rel)[0]
+                    rel = ak.flatten(relatives[i])
+                    lab = ak.flatten(~labels[i])
+                    ranks.append([scipy.stats.spearmanr(ak.flatten(metric), rel)[0]
                                   for metric in sep])
                     try:
-                        aucs.append([sklearn.metrics.roc_auc_score(lab, metric.flatten())
+                        aucs.append([sklearn.metrics.roc_auc_score(lab, ak.flatten(metric))
                                      for metric in sep])
                     except ValueError:  # means there is only one class going
                         aucs.append([np.nan for metric in sep])
-            new_content[name + "_DistanceEigRank"] = awkward.fromiter(ranks)
-            new_content[name + "_LabelEigAUC"] = awkward.fromiter(aucs)
+            new_content[name + "_DistanceEigRank"] = ak.from_iter(ranks)
+            new_content[name + "_LabelEigAUC"] = ak.from_iter(aucs)
         if (i+5)%save_interval == 0 and new_content:
             eventWise.append_hyperparameters(**new_hyper)
             new_hyper = {}
@@ -702,9 +702,9 @@ def plot_eig_event(eventWise, event_num, *jet_names):
     jet_colours = [jet_map((i+0.5)/num_jets) for i in range(num_jets)]
     # get global data
     eventWise.selected_index = event_num
-    label_mask = eventWise.JetInputs_PairLabels.flatten()
+    label_mask = ak.flatten(eventWise.JetInputs_PairLabels)
     label_markers = ['o', 'v']
-    distances = eventWise.JetInputs_ShowerDistance.flatten()
+    distances = ak.flatten(eventWise.JetInputs_ShowerDistance)
     # going to plot each seperation on it's own axis against the shower distances
     # represent the jets as colours and the labels as shapes
     # put the rank and the auc in the legend
@@ -725,7 +725,7 @@ def plot_eig_event(eventWise, event_num, *jet_names):
     for metric_n, metric in enumerate(eig_metric_names):
         legend_ax, plot_ax = plot_arr[metric_n]
         for name, colour in zip(jet_names, jet_colours):
-            seperations = getattr(eventWise, name + "_EigSeperation")[metric_n].flatten()
+            seperations = ak.flatten(getattr(eventWise, name + "_EigSeperation")[metric_n])
             rank = getattr(eventWise, name+"_DistanceEigRank")[metric_n]
             auc = getattr(eventWise, name+"_LabelEigAUC")[metric_n]
             plot_ax.scatter(distances[label_mask], seperations[label_mask], s=marker_size,
@@ -1044,7 +1044,7 @@ def append_cutoff_metrics(eventWise, jet_names, jet_param_list, duration=np.inf)
     eventWise.selected_index = None
     if "JetInputs_PairLabels" not in eventWise.columns:
         labels = label_parings(eventWise)
-        eventWise.append(JetInputs_PairLabels=awkward.fromiter(labels))
+        eventWise.append(JetInputs_PairLabels=ak.from_iter(labels))
     else:
         labels = eventWise.JetInputs_PairLabels
         # these have to be made into lists, else they don't work as masks
@@ -1052,7 +1052,7 @@ def append_cutoff_metrics(eventWise, jet_names, jet_param_list, duration=np.inf)
     eventWise.selected_index = None
     if "JetInputs_PairCrossings" not in eventWise.columns:
         crossings = label_crossings(labels)
-        eventWise.append(JetInputs_PairCrossings=awkward.fromiter(crossings))
+        eventWise.append(JetInputs_PairCrossings=ak.from_iter(crossings))
     else:
         crossings = eventWise.JetInputs_PairCrossings
         # these have to be made into lists, else they don't work as masks
@@ -1078,8 +1078,8 @@ def append_cutoff_metrics(eventWise, jet_names, jet_param_list, duration=np.inf)
             if linked_name not in eventWise.columns:
                 eventWise.selected_index = None
                 is_linked, percent_sparcity = get_linked(eventWise, params)
-                new_content[linked_name] = awkward.fromiter(is_linked)
-                new_content[sparcity_name] = awkward.fromiter(percent_sparcity)
+                new_content[linked_name] = ak.from_iter(is_linked)
+                new_content[sparcity_name] = ak.from_iter(percent_sparcity)
             else:
                 eventWise.selected_index = None
                 is_linked = [np.array(linked) for linked in
@@ -1091,8 +1091,8 @@ def append_cutoff_metrics(eventWise, jet_names, jet_param_list, duration=np.inf)
             if isolated_name not in eventWise.columns:
                 eventWise.selected_index = None
                 isolated, percent_isolated = get_isolated(is_linked, labels)
-                new_content[isolated_name] = awkward.fromiter(isolated)
-                new_content[pisolated_name] = awkward.fromiter(percent_isolated)
+                new_content[isolated_name] = ak.from_iter(isolated)
+                new_content[pisolated_name] = ak.from_iter(percent_isolated)
             else:
                 eventWise.selected_index = None
                 isolated = [np.array(isolated) for isolated in
@@ -1159,7 +1159,7 @@ def plot_cutoff_event(eventWise, event_num, jet_names=None):
     PlottingTools.make_inputs_table(eventWise, jet_names, ax_arr[0, 0], jet_inputs)
     for blank_ax in ax_arr[0, 1:]:
         PlottingTools.hide_axis(blank_ax)
-    jets_axis = ax_arr[1:].flatten()
+    jets_axis = ak.flatten(ax_arr[1:])
     # now the other axis should contain the plots
     for jet_n, jet_name in enumerate(jet_names):
         ax = jets_axis[jet_n]

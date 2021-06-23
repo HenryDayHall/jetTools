@@ -1,46 +1,47 @@
 """ A module to test the Parameter investigations module"""
 import os
-#from ipdb import set_trace as st
-import awkward
+import jet_tools
+import awkward as ak
 from test.tools import TempTestDir
 from jet_tools import Components, ParameterInvestigation
 import numpy.testing as tst
 import numpy as np
 
+
 def test_create_eigenvectors():
     params = {}
     # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['JetInputs_Energy'] = [awkward.fromiter([])]
-    params['JetInputs_Px'] = [awkward.fromiter([])]
-    params['JetInputs_Py'] = [awkward.fromiter([])]
-    params['JetInputs_Pz'] = [awkward.fromiter([])]
+    params['X'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['JetInputs_Energy'] = [ak.from_iter([])]
+    params['JetInputs_Px'] = [ak.from_iter([])]
+    params['JetInputs_Py'] = [ak.from_iter([])]
+    params['JetInputs_Pz'] = [ak.from_iter([])]
     # event 1  # just one particle should still work
-    params['X'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3.])]
+    params['X'] += [ak.from_iter(np.arange(1))]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(1))]
+    params['JetInputs_Energy'] += [ak.from_iter([30.])]
+    params['JetInputs_Px'] += [ak.from_iter([3.])]
+    params['JetInputs_Py'] += [ak.from_iter([3.])]
+    params['JetInputs_Pz'] += [ak.from_iter([3.])]
     # event 2  # two totally seperated particles shoudl produce totaly sperated results
-    params['X'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30., 40.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3., 3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3., -3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3., -3.])]
+    params['X'] += [ak.from_iter(np.arange(1))]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(1))]
+    params['JetInputs_Energy'] += [ak.from_iter([30., 40.])]
+    params['JetInputs_Px'] += [ak.from_iter([3., 3.])]
+    params['JetInputs_Py'] += [ak.from_iter([3., -3.])]
+    params['JetInputs_Pz'] += [ak.from_iter([3., -3.])]
     # event 3  # standard event
-    params['X'] += [awkward.fromiter(np.arange(6))]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(6))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30., 10., 20., 70., 20., 10.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3., 0., 2., 1., 2., -1.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3., 0., 2., 2., 2., 1.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3., 0., 2., 0., 2., 2.])]
+    params['X'] += [ak.from_iter(np.arange(6))]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(6))]
+    params['JetInputs_Energy'] += [ak.from_iter([30., 10., 20., 70., 20., 10.])]
+    params['JetInputs_Px'] += [ak.from_iter([3., 0., 2., 1., 2., -1.])]
+    params['JetInputs_Py'] += [ak.from_iter([3., 0., 2., 2., 2., 1.])]
+    params['JetInputs_Pz'] += [ak.from_iter([3., 0., 2., 0., 2., 2.])]
     # invarient_mass                      873  100  388   4859, 388, 94
     # shifted energy                       30   10   20   70 sqrt(393) sqrt(103)
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         Components.add_phi(eventWise, "JetInputs")
         Components.add_PT(eventWise, "JetInputs")
@@ -68,37 +69,37 @@ def test_label_parings():
     # will need BQuarkIdx, Children, Parents, X, JetInputs_SourceIdx
     params = {}
     # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['BQuarkIdx'] = [awkward.fromiter([])]
-    params['Children'] = [awkward.fromiter([])]
-    params['Parents'] = [awkward.fromiter([])]
+    params['X'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['BQuarkIdx'] = [ak.from_iter([])]
+    params['Children'] = [ak.from_iter([])]
+    params['Parents'] = [ak.from_iter([])]
     # event 1  # no jet inputs
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([])]
-    params['BQuarkIdx'] += [awkward.fromiter([0])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([])]
+    params['BQuarkIdx'] += [ak.from_iter([0])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 2 all b decendents, but only one jet input
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['BQuarkIdx'] += [awkward.fromiter([0])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['BQuarkIdx'] += [ak.from_iter([0])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 no b decendents
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['BQuarkIdx'] += [awkward.fromiter([])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['BQuarkIdx'] += [ak.from_iter([])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 some b decendents
-    params['X'] += [awkward.fromiter([3,4,5,1,1,1])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2, 4, 5])]
-    params['BQuarkIdx'] += [awkward.fromiter([3])]
-    params['Children'] += [awkward.fromiter([[1], [2], [], [4, 5], [], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1], [], [3], [3]])]
+    params['X'] += [ak.from_iter([3,4,5,1,1,1])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2, 4, 5])]
+    params['BQuarkIdx'] += [ak.from_iter([3])]
+    params['Children'] += [ak.from_iter([[1], [2], [], [4, 5], [], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1], [], [3], [3]])]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         labels = ParameterInvestigation.label_parings(eventWise)
         # first 2 should contain nothing
@@ -122,32 +123,32 @@ def test_closest_relative():
     # need X, JetInputs_SourceIdx, Children
     params = {}
     # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['Children'] = [awkward.fromiter([])]
-    params['Parents'] = [awkward.fromiter([])]
+    params['X'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['Children'] = [ak.from_iter([])]
+    params['Parents'] = [ak.from_iter([])]
     # event 1  # no jet inputs
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 2 # only one jet input
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 no b decendents
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([1, 2])]
-    params['Children'] += [awkward.fromiter([[1,2], [], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [0]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([1, 2])]
+    params['Children'] += [ak.from_iter([[1,2], [], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [0]])]
     # event 3 some b decendents
-    params['X'] += [awkward.fromiter([3,4,5,1,1,1])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2, 4, 5])]
-    params['Children'] += [awkward.fromiter([[1, 5], [2, 3], [], [4, 5], [], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1], [1], [3], [3]])]
+    params['X'] += [ak.from_iter([3,4,5,1,1,1])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2, 4, 5])]
+    params['Children'] += [ak.from_iter([[1, 5], [2, 3], [], [4, 5], [], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1], [1], [3], [3]])]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         relatives = ParameterInvestigation.closest_relative(eventWise)
         # first 2 should contain nothing
@@ -225,37 +226,37 @@ def test_label_crossings():
     # will need BQuarkIdx, Children, Parents, X, JetInputs_SourceIdx
     params = {}
     # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['BQuarkIdx'] = [awkward.fromiter([])]
-    params['Children'] = [awkward.fromiter([])]
-    params['Parents'] = [awkward.fromiter([])]
+    params['X'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['BQuarkIdx'] = [ak.from_iter([])]
+    params['Children'] = [ak.from_iter([])]
+    params['Parents'] = [ak.from_iter([])]
     # event 1  # no jet inputs
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([])]
-    params['BQuarkIdx'] += [awkward.fromiter([0])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([])]
+    params['BQuarkIdx'] += [ak.from_iter([0])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 2 all b decendents, but only one jet input
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['BQuarkIdx'] += [awkward.fromiter([0])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['BQuarkIdx'] += [ak.from_iter([0])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 no b decendents
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['BQuarkIdx'] += [awkward.fromiter([])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['BQuarkIdx'] += [ak.from_iter([])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 some b decendents
-    params['X'] += [awkward.fromiter([3,4,5,1,1,1])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2, 4, 5])]
-    params['BQuarkIdx'] += [awkward.fromiter([3])]
-    params['Children'] += [awkward.fromiter([[1], [2], [], [4, 5], [], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1], [], [3], [3]])]
+    params['X'] += [ak.from_iter([3,4,5,1,1,1])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2, 4, 5])]
+    params['BQuarkIdx'] += [ak.from_iter([3])]
+    params['Children'] += [ak.from_iter([[1], [2], [], [4, 5], [], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1], [], [3], [3]])]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         labels = ParameterInvestigation.label_parings(eventWise)
         crossings = ParameterInvestigation.label_crossings(labels)
@@ -361,42 +362,42 @@ def test_physical_distances():
 def test_get_linked():
     params = {}
     # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['JetInputs_Energy'] = [awkward.fromiter([])]
-    params['JetInputs_Px'] = [awkward.fromiter([])]
-    params['JetInputs_Py'] = [awkward.fromiter([])]
-    params['JetInputs_Pz'] = [awkward.fromiter([])]
+    params['X'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['JetInputs_Energy'] = [ak.from_iter([])]
+    params['JetInputs_Px'] = [ak.from_iter([])]
+    params['JetInputs_Py'] = [ak.from_iter([])]
+    params['JetInputs_Pz'] = [ak.from_iter([])]
     # event 1  # just one particle should still work
-    params['X'] += [awkward.fromiter([0.])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3.])]
+    params['X'] += [ak.from_iter([0.])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(1))]
+    params['JetInputs_Energy'] += [ak.from_iter([30.])]
+    params['JetInputs_Px'] += [ak.from_iter([3.])]
+    params['JetInputs_Py'] += [ak.from_iter([3.])]
+    params['JetInputs_Pz'] += [ak.from_iter([3.])]
     # event 2  # two totally identical particles
-    params['X'] += [awkward.fromiter([0., 0.])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(2))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30., 30.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3., 3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3., 3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3., 3.])]
+    params['X'] += [ak.from_iter([0., 0.])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(2))]
+    params['JetInputs_Energy'] += [ak.from_iter([30., 30.])]
+    params['JetInputs_Px'] += [ak.from_iter([3., 3.])]
+    params['JetInputs_Py'] += [ak.from_iter([3., 3.])]
+    params['JetInputs_Pz'] += [ak.from_iter([3., 3.])]
     # event 3  # two totally seperated particles should get cut off by distance
-    params['X'] += [awkward.fromiter([0., 0.])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(2))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30., 40.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3., 3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3., -3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3., -3.])]
+    params['X'] += [ak.from_iter([0., 0.])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(2))]
+    params['JetInputs_Energy'] += [ak.from_iter([30., 40.])]
+    params['JetInputs_Px'] += [ak.from_iter([3., 3.])]
+    params['JetInputs_Py'] += [ak.from_iter([3., -3.])]
+    params['JetInputs_Pz'] += [ak.from_iter([3., -3.])]
     # event 4 particles progressivly futher apart
-    params['X'] += [awkward.fromiter(np.arange(6).astype(float))]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(6))]
-    params['JetInputs_Energy'] += [awkward.fromiter(np.arange(6)*50. + 1.)]
-    params['JetInputs_Px'] += [awkward.fromiter(np.arange(6.))]
-    params['JetInputs_Py'] += [awkward.fromiter(np.arange(6., 0., -1.))]
-    params['JetInputs_Pz'] += [awkward.fromiter(np.arange(6)*5.)]
+    params['X'] += [ak.from_iter(np.arange(6).astype(float))]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(6))]
+    params['JetInputs_Energy'] += [ak.from_iter(np.arange(6)*50. + 1.)]
+    params['JetInputs_Px'] += [ak.from_iter(np.arange(6.))]
+    params['JetInputs_Py'] += [ak.from_iter(np.arange(6., 0., -1.))]
+    params['JetInputs_Pz'] += [ak.from_iter(np.arange(6)*5.)]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         Components.add_phi(eventWise, "JetInputs")
         Components.add_PT(eventWise, "JetInputs")
