@@ -1,4 +1,4 @@
-![Travis (.org)](https://img.shields.io/travis/HenryDayHall/jetTools)
+![Travis (.com)](https://travis-ci.com/HenryDayHall/jetTools.svg?branch=master)
 ![Codecov](https://img.shields.io/codecov/c/gh/HenryDayHall/jetTools)
 # Tools for jet physics
 
