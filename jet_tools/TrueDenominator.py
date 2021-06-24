@@ -15,8 +15,8 @@ def get_visible_children(eventWise):
 
               
 def sort_overlap(visibles, roots, eventWise):
-    visibles = visibles.astype(int)
-    momentums = np.vstack((eventWise.Px[roots], eventWise.Py[roots], eventWise.Rapidity[roots])).T
+    visibles = ak.values_astype(visibles, int)
+    momentums = np.array((eventWise.Px[roots], eventWise.Py[roots], eventWise.Rapidity[roots])).T
     all_visibles = sorted(set(ak.flatten(visibles)))
     new_visibles = [[] for _ in roots]
     for i, vis in enumerate(all_visibles):
@@ -110,8 +110,6 @@ def solution_to_jet(eventWise, idealised_jet_clusters=None, jet_name=None):
         updated_dict = FormJets.Traditional.create_updated_dict(jet, jet_name, event_n, eventWise, updated_dict)
     updated_dict = {name: ak.from_iter(updated_dict[name]) for name in updated_dict}
     eventWise.append(**updated_dict)
-
-
 
 
 if __name__ == '__main__':
