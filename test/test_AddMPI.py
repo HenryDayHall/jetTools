@@ -41,7 +41,8 @@ def test_combine():
         content["Start_vertex_barcode"] = [[0, -1]]
         content["End_vertex_barcode"] = [[-1, 0]]
         content["Vertex_barcode"] = [[-1]]
-        content["X"] = [[0., 3.]]
+        content["Px"] = [[0., 3.]]
+        content["Z"] = [[0.]]
         content["MCPID"] = [[1, 2]]
         content["Event_n"] = [0]
         ak_content = {name: ak.from_iter(val) for name, val in content.items()}
@@ -50,10 +51,14 @@ def test_combine():
         simple.append(**ak_content)
         # putting it in with an empty mpi shoudl result in no change
         returns = AddMPI.combine(simple, empty, [[]])
-        assert len(returns.X) == 1
+        assert len(returns.Px) == 1
         for col in returns.columns:
+            if col == "Is_pileup":
+                continue
             found = getattr(returns, col)
             assert np.all(found == ak.from_iter(content[col]))
+        assert np.all(~returns.Is_pileup[0])
+
 
         # simplist addition
         returns = AddMPI.combine(simple, simple, [[0]])
@@ -70,11 +75,13 @@ def test_combine():
         assert np.all(returns.End_vertex_barcode == end_vertex_barcode)
         vertex_barcode = ak.from_iter([-1, -2])
         assert np.all(returns.Vertex_barcode == vertex_barcode)
-        x = ak.from_iter([0., 3., 0., 3.])
-        assert np.all(returns.X == x)
+        px = ak.from_iter([0., 3., 0., 3.])
+        assert np.all(returns.Px == px)
         MCPID = ak.from_iter([1, 2, 1, 2])
         assert np.all(returns.MCPID == MCPID)
         assert returns.Event_n == 0
+        assert np.all(returns.Is_pileup ==
+                      np.array([False, False, True, True]))
 
         # now make a more complex, 2 event mpi data
         content["Parents"] += [[[], [0], [1]]]
@@ -83,7 +90,8 @@ def test_combine():
         content["Start_vertex_barcode"] += [[0, -1, -2]]
         content["End_vertex_barcode"] += [[-1, -2, 0]]
         content["Vertex_barcode"] += [[-1, -2]]
-        content["X"] += [[2., 5., 6.]]
+        content["Px"] += [[2., 5., 6.]]
+        content["Z"] += [[2., 5.]]
         content["MCPID"] += [[9, 8, 10]]
         content["Event_n"] += [1]
         ak_content = {name: ak.from_iter(val) for name, val in content.items()}
@@ -97,10 +105,13 @@ def test_combine():
         returns.selected_index = 0
         for col in returns.columns:
             found = getattr(returns, col)
+            if col == "Is_pileup":
+                continue
             if col == "Event_n":
                 assert found == content[col][0]
             else:
                 assert np.all(found == ak.from_iter(content[col][0]))
+        assert np.all(~returns.Is_pileup)
         # the second event shoudl have additions
         returns.selected_index = 1
         parents = ak.from_iter([[], [0], [1], [], [3], [4], [], [6]])
@@ -115,11 +126,52 @@ def test_combine():
         assert np.all(returns.End_vertex_barcode == end_vertex_barcode)
         vertex_barcode = ak.from_iter([-1, -2, -3, -4, -5])
         assert np.all(returns.Vertex_barcode == vertex_barcode)
-        x = ak.from_iter([2., 5., 6., 2., 5., 6., 0., 3])
-        assert np.all(returns.X == x)
+        px = ak.from_iter([2., 5., 6., 2., 5., 6., 0., 3])
+        assert np.all(returns.Px == px)
         MCPID = ak.from_iter([9, 8, 10, 9, 8, 10, 1, 2])
         assert np.all(returns.MCPID == MCPID)
         assert returns.Event_n == 1
+        assert np.all(returns.Is_pileup ==
+                      np.array([False, False, False,
+                                True, True, True,
+                                True, True]))
+
+
+def test_shifted_data():
+    # check the shifted_data function on it's own
+    # shouldn't choke on an empty list
+    returns = AddMPI.displace_vertices(np.array([]), 0.)
+    assert len(returns) == 0
+    # shouldn't change anything with 0 shift
+    returns = AddMPI.displace_vertices(np.ones(3), 0.)
+    tst.assert_allclose(returns, np.ones(3))
+    # nothing shoudl eb changed more than the shift
+    max_z_shift = 0.2
+    returns = AddMPI.displace_vertices(np.ones(3), max_z_shift)
+    assert np.all(abs(returns - np.ones(3)) < max_z_shift)
+
+    with TempTestDir("tst") as dir_name:
+        # make a simple base with just one event
+        content = {}
+        content["Parents"] = [[[], [0]]]
+        content["Children"] = [[[1], []]]
+        content["Particle_barcode"] = [[1, 2]]
+        content["Start_vertex_barcode"] = [[0, -1]]
+        content["End_vertex_barcode"] = [[-1, 0]]
+        content["Vertex_barcode"] = [[-1, -2]]
+        content["Z"] = [[0., 3.]]
+        content["Px"] = [[0.1, 3.]]
+        content["Event_n"] = [0]
+        ak_content = {name: ak.from_iter(val) for name, val in content.items()}
+        simple_path = os.path.join(dir_name, "simple.parquet")
+        simple = Components.EventWise(simple_path)
+        simple.append(**ak_content)
+        # simplist addition
+        max_z_shift = 3.
+        returns = AddMPI.combine(simple, simple, [[0]], max_z_shift)
+        returns.selected_index = 0
+        z = ak.from_iter([0., 3., 0., 3.])
+        assert np.all(abs(returns.Z - z) <= max_z_shift)
 
 
 def test_sample_mpi():
@@ -148,7 +200,8 @@ def test_add_mpi():
         content["Start_vertex_barcode"] = [[0, -1]]
         content["End_vertex_barcode"] = [[-1, 0]]
         content["Vertex_barcode"] = [[-1]]
-        content["X"] = [[0., 3.]]
+        content["Z"] = [[0.]]
+        content["Px"] = [[0., 3.]]
         content["MCPID"] = [[1, 2]]
         content["Event_n"] = [0]
         content["Parents"] += [[[], [0], [1]]]
@@ -157,7 +210,8 @@ def test_add_mpi():
         content["Start_vertex_barcode"] += [[0, -1, -2]]
         content["End_vertex_barcode"] += [[-1, -2, 0]]
         content["Vertex_barcode"] += [[-1, -2]]
-        content["X"] += [[2., 5., 6.]]
+        content["Z"] += [[2., 5.]]
+        content["Px"] += [[2., 5., 6.]]
         content["MCPID"] += [[9, 8, 10]]
         content["Event_n"] += [1]
         ak_content = {name: ak.from_iter(val) for name, val in content.items()}
@@ -166,5 +220,5 @@ def test_add_mpi():
         comple.append(**ak_content)
 
         returns = AddMPI.add_mpi(comple, comple, 3)
-        assert len(returns.X) == len(comple.X)
+        assert len(returns.Z) == len(comple.Z)
 

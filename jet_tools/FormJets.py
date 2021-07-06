@@ -1706,14 +1706,6 @@ class Spectral(PseudoJet):
         if assign:
             self.assign_parents()
 
-    @property
-    def eigenvectors(self):
-        eigenvectors = self._eigenspace
-        if self.EigNormFactor != 0:
-            norm_factor = np.clip(self.eigenvalues[-1], 0.001, None)**self.EigNormFactor
-            eigenvectors /= norm_factor
-        return eigenvectors
-
     def _calculate_size(self, indices=None):
         if indices is None:
             indices = range(self.currently_avalible)
@@ -1828,7 +1820,7 @@ class Spectral(PseudoJet):
         Also find the distances in eigenspace and the eigenvalues.
         """
         if np.sum(np.abs(self._affinity), initial=0) == 0.:
-            self._eigenspace = np.eye(self.currently_avalible)
+            self.embeddingspace = np.eye(self.currently_avalible)
             self.eigenvalues = np.ones(self.currently_avalible)
             # everything is seperated
             self.root_jetInputIdxs = [row[self._InputIdx_col] for row in
@@ -1881,19 +1873,18 @@ class Spectral(PseudoJet):
         # now the trivial eigenvector should eb removed
         # also remove any eigenvectors with eigenvalus over the limit
         # assuming that leaves at least 1 iegenvector
-        under_limit = int(np.sum(eigenvalues < self.EigenvalueLimit)
-                          *np.log(self.currently_avalible))
+        under_limit = np.sum(eigenvalues < self.EigenvalueLimit)
         under_limit = max(under_limit, 1)
         eigenvalues = eigenvalues[:under_limit]
         eigenvectors = eigenvectors[:, :under_limit]
         self.eigenvalues.append(eigenvalues)
         # at the start the eigenspace positions are the eigenvectors
-        self._eigenspace = np.copy(eigenvectors)
+        self.embeddingspace = np.copy(eigenvectors)
         if self.EigNormFactor != 0:
             norm_factor = np.clip(self.eigenvalues[-1], 0.001, None)**self.EigNormFactor
-            self._eigenspace /= norm_factor
+            self.embeddingspace /= norm_factor
         # now treating the rows of this matrix as the new points get euclidien distances
-        self._distances2 = self.eigenspace_distance2(self._eigenspace, self._eigenspace, self._starting_position, self._starting_position)
+        self._distances2 = self.eigenspace_distance2(self.embeddingspace, self.embeddingspace, self._starting_position, self._starting_position)
         # if the clustering is not going to stop at 1 we must put something in the diagonal
         if self.beam_particle or self.conductance:  # in he case of a beam particle we stop the clustering when
             # our particle reaches the beam particle
@@ -2169,7 +2160,7 @@ class Spectral(PseudoJet):
         self._ints.append(pseudojet_ints)
         self._floats.append(pseudojet_floats)
         # remove from the affinity and eiegnspace
-        self._eigenspace = np.delete(self._eigenspace, pseudojet_index, axis=0)
+        self.embeddingspace = np.delete(self.embeddingspace, pseudojet_index, axis=0)
         self._affinity = np.delete(self._affinity, pseudojet_index, axis=0)
         self._affinity = np.delete(self._affinity, pseudojet_index, axis=1)
         # remove the alt diag
@@ -2231,15 +2222,15 @@ class Spectral(PseudoJet):
         self.alt_diag[replace_index] = new_alt_diag
         new_laplacien = self.alt_diag * (new_laplacien * new_alt_diag)
         # remove from the eigenspace and the affinity
-        self._eigenspace = np.delete(self._eigenspace, (remove_index), axis=0)
+        self.embeddingspace = np.delete(self.embeddingspace, (remove_index), axis=0)
         self._affinity = np.delete(self._affinity, (remove_index), axis=0)
         self._affinity = np.delete(self._affinity, (remove_index), axis=1)
         # and make its position in vector space
-        new_position = np.dot(self._eigenspace.T, new_laplacien)
-        self._eigenspace[replace_index] = new_position
+        new_position = np.dot(self.embeddingspace.T, new_laplacien)
+        self.embeddingspace[replace_index] = new_position
         # get the new disntance in eigenspace
         new_row = self._floats[replace_index]
-        new_distances2 = self.eigenspace_distance2(self._eigenspace, new_position, avalible_floats, new_row)
+        new_distances2 = self.eigenspace_distance2(self.embeddingspace, new_position, avalible_floats, new_row)
         if self.beam_particle or self.conductance:
             new_distances2[replace_index] = np.inf
         else:
@@ -2410,8 +2401,8 @@ class Spectral(PseudoJet):
         # draw each eigen axis:
         for ax, dim1, dim2 in eig_ax:
             avali = self.currently_avalible  # excludes beam particle
-            ax.scatter(self._eigenspace[:avali, dim1],
-                       self._eigenspace[:avali, dim2],
+            ax.scatter(self.embeddingspace[:avali, dim1],
+                       self.embeddingspace[:avali, dim2],
                        self.Size*size_multipler,
                        c=colours_now)
             ax.set_xlabel(f"dimension {dim1 + 1}")
@@ -2475,7 +2466,7 @@ class Spectral(PseudoJet):
                             np.tril_indices_from(self._distances2, -1)]))
                 # delete items in the eigenspace axis
                 identities = self.InputIdx[:self.currently_avalible]
-                embedding_space = np.array(self._eigenspace)
+                embedding_space = np.array(self.embeddingspace)
                 if previous_embedding_space is not None:
                     try:
                         par = parity(previous_identities,
@@ -2638,7 +2629,7 @@ class Indicator(Spectral):
         Calculate the embedding of the currently_avalible pseudojets in eignspace
         """
         if np.sum(np.abs(self._affinity)) == 0.:
-            self._eigenspace = np.eye(self.currently_avalible)
+            self.embeddingspace = np.eye(self.currently_avalible)
             self.eigenvalues = np.ones(self.currently_avalible)
             # everything is seperated
             self.root_jetInputIdxs += [row[self._InputIdx_col] for row in
@@ -2689,7 +2680,7 @@ class Indicator(Spectral):
         eigenvalues = np.delete(eigenvalues, to_remove)
         self.eigenvalues.append(eigenvalues)
         # at the start the eigenspace positions are the eigenvectors
-        self._eigenspace = eigenvectors
+        self.embeddingspace = eigenvectors
 
     def _recalculate_one(self, remove_index, replace_index):
         """
@@ -2702,13 +2693,13 @@ class Indicator(Spectral):
         """
         Take a single step to join pseudojets
         """
-        self._encoding = np.zeros_like(self._eigenspace, dtype=int)
+        self._encoding = np.zeros_like(self.embeddingspace, dtype=int)
         required_jump = self.BaseJump + np.abs(self.eigenvalues)[0]*self.JumpEigenFactor
         # make a vector to store the jumps in
         jumps = np.zeros(self._encoding.shape[0], dtype=bool)
         self.max_jump = 0.
         # for sanities sake loop over the eigenvectors
-        for i, eigenvector in enumerate(self._eigenspace.T):
+        for i, eigenvector in enumerate(self.embeddingspace.T):
             # zero the jumps
             jumps[:] = 0
             # the eigenvector needs to be sorted in a way that makes it possible to 'unsort'
@@ -2742,7 +2733,7 @@ class Indicator(Spectral):
         """
         # precalculate some quantities, becuase the step will change them
         previously_avalible = self.currently_avalible
-        eigenspace = np.copy(self._eigenspace)
+        eigenspace = np.copy(self.embeddingspace)
         eigenvalues = np.copy(self.eigenvalues[0])
         num_eigs = eigenspace.shape[1]
         shapes = ['v', 's', '*', 'D', 'P', 'X']
@@ -2895,7 +2886,7 @@ class Splitting(Indicator):
         super()._set_eigenspace()
         if self.currently_avalible:
             # an order will need to be derived from this
-            self._order = np.argsort(self._eigenspace[:, -1])
+            self._order = np.argsort(self.embeddingspace[:, -1])
             # in this order positions will get assigned to jets over time
             self._avaliable = list(range(self.currently_avalible))
             # _avaliable refrances the indices in order that have yet to be assigned
@@ -3004,7 +2995,7 @@ class Splitting(Indicator):
         """
         # precalculate some quantities, becuase the step will change them
         previously_avalible = self.currently_avalible
-        eigenspace = np.copy(self._eigenspace)
+        eigenspace = np.copy(self.embeddingspace)
         eigenvalues = np.copy(self.eigenvalues[0])
         # work out which points are tag decendants
         tag_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
@@ -3022,7 +3013,7 @@ class Splitting(Indicator):
         phi = np.array([self._floats[row][self._Phi_col] for row
                         in range(self.currently_avalible)])
         while self.currently_avalible:
-            if self._NumEigenvectors > self._eigenspace.shape[1]:
+            if self._NumEigenvectors > self.embeddingspace.shape[1]:
                 return # cant get this eigenvector
             # take a step
             self._step_assign_parents()
@@ -3180,14 +3171,14 @@ class SpectralMean(Spectral):
         if self.CombineSize == 'recalculate':
             self._floats[replace_index][self._Size_col] = self._calculate_size(replace_index)
         # and make its position in eigenspace
-        new_position = (self._eigenspace[remove_index] + self._eigenspace[replace_index])*0.5
+        new_position = (self.embeddingspace[remove_index] + self.embeddingspace[replace_index])*0.5
         # Changed -> simply delete the eigenspace line
-        self._eigenspace = np.delete(self._eigenspace, remove_index, axis=0)
-        self._eigenspace[replace_index] = new_position
+        self.embeddingspace = np.delete(self.embeddingspace, remove_index, axis=0)
+        self.embeddingspace[replace_index] = new_position
         # get the new disntance in eigenspace
         new_row = self._floats[replace_index]
         avalible_floats = self._floats[:self.currently_avalible]
-        new_distances2 = self.eigenspace_distance2(self._eigenspace, new_position, avalible_floats, new_row)
+        new_distances2 = self.eigenspace_distance2(self.embeddingspace, new_position, avalible_floats, new_row)
         if self.beam_particle or self.conductance:
             new_distances2[replace_index] = np.inf
         else:
@@ -3295,10 +3286,10 @@ class SpectralKMeans(Spectral):
         """
         num_particles = self.currently_avalible
         #num_jets = np.sum(self.eigenvalues[-1] < self.EigenvalueLimit)*np.log(num_particles)
-        num_jets = self._eigenspace.shape[1]   # currently set as equal to the above
+        num_jets = self.embeddingspace.shape[1]   # currently set as equal to the above
         #old_num_jets = len(self.eventWise.SolJet_Energy)
         kmeans = Custom_KMeans(self.eigenspace_distance2)
-        score, allocations, centeroids = kmeans.fit(num_jets, self._eigenspace)
+        score, allocations, centeroids = kmeans.fit(num_jets, self.embeddingspace)
         self._jets = [self.InputIdx[allocations==i] for i in range(num_jets)]
         self._merge_complete_jets()
         return score
@@ -3375,13 +3366,13 @@ class SpectralKMeans(Spectral):
         mean_distance = np.nanmean(np.sqrt(all_distance))
         ax_limits = []
 
-        num_eigdims = self._eigenspace.shape[1]
+        num_eigdims = self.embeddingspace.shape[1]
         eig_ax = [(ax, (2*i)%num_eigdims, (2*i+1)%num_eigdims)
                   for i, ax in enumerate(ax_arr[1])]
         for ax, dim1, dim2 in eig_ax:
-            dim1 = dim1 % self._eigenspace.shape[1]
-            dim2 = dim2 % self._eigenspace.shape[1]
-            ax.scatter(self._eigenspace[:, dim1], self._eigenspace[:, dim2],
+            dim1 = dim1 % self.embeddingspace.shape[1]
+            dim2 = dim2 % self.embeddingspace.shape[1]
+            ax.scatter(self.embeddingspace[:, dim1], self.embeddingspace[:, dim2],
                        self.Size*size_multipler,
                        c=colours_now)
             ax.set_xlabel(f"dim {dim1}")
@@ -3395,7 +3386,7 @@ class SpectralKMeans(Spectral):
             ax_limits.append(limits)
         ax.set_title(f"Num eigenvectors = {self.NumEigenvectors}")
         #num_jets = np.sum(self.eigenvalues[-1] < self.EigenvalueLimit)*np.log(num_particles)
-        num_jets = self._eigenspace.shape[1]   # currently set as equal to the above
+        num_jets = self.embeddingspace.shape[1]   # currently set as equal to the above
         print(num_jets)
         print(self.eigenvalues[-1][self.eigenvalues[-1]<self.EigenvalueLimit])
         num_jets = max(num_jets, 1)
@@ -3404,7 +3395,7 @@ class SpectralKMeans(Spectral):
         plt.pause(1.)
         # Do the computation
         kmeans = Custom_KMeans(self.eigenspace_distance2)
-        score, allocations, centeroids = kmeans.fit(num_jets, self._eigenspace)
+        score, allocations, centeroids = kmeans.fit(num_jets, self.embeddingspace)
         eig_ax[1][0].set_title(f"Score = {score}")
         # plot the centeroids
         allocation_truth = [np.mean(truth_order[allocations == i]) for i in range(num_jets)]
@@ -3517,7 +3508,7 @@ def filter_pt_eta(eventWise, existing_idx_selection, min_pt=.5, max_eta=2.5):
     return updated_selection
 
 
-def create_jetInputs(eventWise, filter_functions=[filter_obs, filter_pt_eta], batch_length=1000):
+def create_jetInputs(eventWise, filter_functions=[filter_ends, filter_pt_eta], batch_length=1000):
     """
     Add to the eventWise a set of particles prefixed by JetInputs
     which pass all criteria required to be used in jet clustering.
@@ -4339,7 +4330,7 @@ def plot_eigenspace(eventWise, event_n, spectral_jet_params, eigendim1, eigendim
     tag_decendants = FormShower.descendant_idxs(eventWise, *eventWise.TagIndex)
     # make the spectral jet and get transformed coordinates
     pseudojet_spectral = spectral_class(eventWise, **spectral_jet_params)
-    eigenspace = pseudojet_spectral._eigenspace
+    eigenspace = pseudojet_spectral.embeddingspace
     input_idx = list(pseudojet_spectral.InputIdx)
     energies = np.fromiter((row[pseudojet_spectral._Energy_col] for row in pseudojet_spectral._floats),
                            dtype=float)

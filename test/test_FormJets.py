@@ -1028,8 +1028,8 @@ def test_set_eigenspace_distances():
                                          'NumEigenvectors': 1,
                                          'DeltaR': dr}, jet_class)
         # check that there is an eigenvector with the pattern [x, y, y]
-        assert jets._eigenspace.shape[1] == 1
-        eigenvector = jets._eigenspace[:, 0]
+        assert jets.embeddingspace.shape[1] == 1
+        eigenvector = jets.embeddingspace[:, 0]
         assert not np.isclose(eigenvector[0], eigenvector[1])
         assert np.isclose(eigenvector[1], eigenvector[2])
         # try again with 2 in ech group
@@ -1044,8 +1044,8 @@ def test_set_eigenspace_distances():
                                          'NumEigenvectors': 1,
                                          'DeltaR': dr}, jet_class)
         # check that there is an eigenvector with the pattern [x, x, y, y]
-        assert jets._eigenspace.shape[1] == 1
-        eigenvector = jets._eigenspace[:, 0]
+        assert jets.embeddingspace.shape[1] == 1
+        eigenvector = jets.embeddingspace[:, 0]
         assert not np.isclose(eigenvector[0], eigenvector[2])
         assert np.isclose(eigenvector[0], eigenvector[1])
         assert np.isclose(eigenvector[2], eigenvector[3])
@@ -1067,14 +1067,14 @@ def test_set_eigenspace_distances():
                                                      'EigDistance': distype}, FormJets.Spectral)
                     # check that distance obtained from this is correct
                     if distype == 'euclidien':
-                        distances2 = np.array([[np.sum((row-col)**2) for row in jets._eigenspace]
-                                              for col in jets._eigenspace])
+                        distances2 = np.array([[np.sum((row-col)**2) for row in jets.embeddingspace]
+                                              for col in jets.embeddingspace])
                     elif distype == 'spherical':
                         warnings.filterwarnings('ignore')
                         distances2 = np.array([[np.arccos(np.sum(row*col)/
                                                           (np.linalg.norm(row)*np.linalg.norm(col)))
-                                                for row in jets._eigenspace]
-                                              for col in jets._eigenspace])
+                                                for row in jets.embeddingspace]
+                                              for col in jets.embeddingspace])
                     if exp_pos == 'eigenspace':
                         pts = np.fromiter((row[jets._PT_col] for row in jets._floats), dtype=float)
                         factors = np.array([[min(pt1**(2*exp_mul), pt2**(2*exp_mul)) for pt1 in pts]
@@ -1093,7 +1093,7 @@ def test_set_eigenspace_distances():
             if ltype == 'symmetric':
                 alt_diag = np.diag(np.diag(diagonal)**(-0.5))
                 laplacien = np.matmul(alt_diag, np.matmul(laplacien, alt_diag))
-            for eigenvalue, eigenvector in zip(jets.eigenvalues[0], jets._eigenspace.T):
+            for eigenvalue, eigenvector in zip(jets.eigenvalues[0], jets.embeddingspace.T):
                 lhs = ak.flatten(np.matmul(laplacien, eigenvector.reshape((-1, 1))))
                 rhs = eigenvalue*eigenvector
                 tst.assert_allclose(lhs, rhs)
@@ -1116,7 +1116,7 @@ def test_merge_remove_pseudojets():
     ints[1, jets._Child2_col] = 3
     jets._ints = ints.tolist()
     # save teh eigen space and distances befor the merge
-    old_eigenspace = np.copy(jets._eigenspace)
+    old_eigenspace = np.copy(jets.embeddingspace)
     old_distance = np.copy(jets._distances2)
     #  start by merging rows  1 and 2
     i0, i1 = 1, 2
@@ -1143,9 +1143,9 @@ def test_merge_remove_pseudojets():
     # check the bottom left
     tst.assert_allclose(old_distance[3:, 0], jets._distances2[2:, 0])
     # the first row of the eigenspac should eb unchanged
-    tst.assert_allclose(old_eigenspace[0], jets._eigenspace[0])
+    tst.assert_allclose(old_eigenspace[0], jets.embeddingspace[0])
     # and all after the second
-    tst.assert_allclose(old_eigenspace[3:], jets._eigenspace[2:])
+    tst.assert_allclose(old_eigenspace[3:], jets.embeddingspace[2:])
 
 
 def internal_set_affinity(jets, param_dict):
@@ -1350,35 +1350,35 @@ def test_SP_recalculate_one():
     deltaR=0.4
     jets = make_simple_jets(floats, {'DeltaR':0.4}, FormJets.Spectral)
     replace, remove = 0, 1
-    old_eigenspace = np.delete(jets._eigenspace, remove, axis=0)
+    old_eigenspace = np.delete(jets.embeddingspace, remove, axis=0)
     jets._merge_pseudojets(remove, replace, 0)
     # check form
-    assert jets._eigenspace.shape == (n_rows-1, n_rows-1)
+    assert jets.embeddingspace.shape == (n_rows-1, n_rows-1)
     assert jets._distances2.shape == (n_rows-1, n_rows-1)
     # check they moved
-    assert not np.allclose(jets._eigenspace, old_eigenspace)
+    assert not np.allclose(jets.embeddingspace, old_eigenspace)
     # again, with a symmetric laplacien
     jets = make_simple_jets(floats, {'deltar':0.4,
                                      'laplacien':'symmetric'}, FormJets.Spectral)
     replace, remove = 0, 1
-    old_eigenspace = np.delete(jets._eigenspace, remove, axis=0)
+    old_eigenspace = np.delete(jets.embeddingspace, remove, axis=0)
     jets._merge_pseudojets(remove, replace, 0)
     # check form
-    assert jets._eigenspace.shape == (n_rows-1, n_rows-1)
+    assert jets.embeddingspace.shape == (n_rows-1, n_rows-1)
     assert jets._distances2.shape == (n_rows-1, n_rows-1)
     # check they moved
-    assert not np.allclose(jets._eigenspace, old_eigenspace)
+    assert not np.allclose(jets.embeddingspace, old_eigenspace)
     # again with a beam particle
     jets = make_simple_jets(floats, {'DeltaR':0.4,
                                      'StoppingCondition': "beamparticle"}, FormJets.Spectral)
     replace, remove = 0, 1
-    old_eigenspace = np.delete(jets._eigenspace, remove, axis=0)
+    old_eigenspace = np.delete(jets.embeddingspace, remove, axis=0)
     jets._merge_pseudojets(remove, replace, 0)
     # check form
-    assert jets._eigenspace.shape == (n_rows, n_rows)
+    assert jets.embeddingspace.shape == (n_rows, n_rows)
     assert jets._distances2.shape == (n_rows, n_rows)
     # check they moved
-    assert not np.allclose(jets._eigenspace, old_eigenspace)
+    assert not np.allclose(jets.embeddingspace, old_eigenspace)
 
 
 def test_conductance_check():
@@ -1507,12 +1507,12 @@ def test_SM_recalculate_one():
             err_msg += f", {row[jets._Pz_col]}\n"
         # make the recalculaton
         replace, remove = 0, 1
-        expected_position = (jets._eigenspace[remove] + jets._eigenspace[replace])/2
+        expected_position = (jets.embeddingspace[remove] + jets.embeddingspace[replace])/2
         jets._merge_pseudojets(remove, replace, 0)
-        tst.assert_allclose(expected_position, jets._eigenspace[replace], err_msg=err_msg+"Eigenspace wrong")
+        tst.assert_allclose(expected_position, jets.embeddingspace[replace], err_msg=err_msg+"Eigenspace wrong")
         # now caculate all distances
-        distances2 = np.array([[np.sum((row-col)**2) for col in jets._eigenspace]
-                               for row in jets._eigenspace])
+        distances2 = np.array([[np.sum((row-col)**2) for col in jets.embeddingspace]
+                               for row in jets.embeddingspace])
         np.fill_diagonal(distances2, deltaR**2)
         tst.assert_allclose(jets._distances2, distances2, err_msg=err_msg+"Distance2 wrong")
         # try with a pt in the eigenspace
@@ -1527,12 +1527,12 @@ def test_SM_recalculate_one():
         combined_PT2 = (floats[remove, jets._Px_col] + floats[replace, jets._Px_col])**2 +\
                        (floats[remove, jets._Py_col] + floats[replace, jets._Py_col])**2
         pt_list[0] = combined_PT2**exp_mul
-        expected_position = (jets._eigenspace[remove] + jets._eigenspace[replace])/2
+        expected_position = (jets.embeddingspace[remove] + jets.embeddingspace[replace])/2
         jets._merge_pseudojets(remove, replace, 0)
-        tst.assert_allclose(expected_position, jets._eigenspace[replace], err_msg=err_msg+"Eigenspace wrong")
+        tst.assert_allclose(expected_position, jets.embeddingspace[replace], err_msg=err_msg+"Eigenspace wrong")
         # now caculate all distances
-        distances2 = np.array([[min(pta, ptb)*np.sum((row-col)**2) for col, pta in zip(jets._eigenspace, pt_list)]
-                               for row, ptb in zip(jets._eigenspace, pt_list)])
+        distances2 = np.array([[min(pta, ptb)*np.sum((row-col)**2) for col, pta in zip(jets.embeddingspace, pt_list)]
+                               for row, ptb in zip(jets.embeddingspace, pt_list)])
         distances2 *= invarient_mass**(-2*exp_mul)
         np.fill_diagonal(distances2, deltaR**2)
         tst.assert_allclose(jets._distances2, distances2, err_msg=err_msg+"Distance2 wrong")
@@ -1540,9 +1540,9 @@ def test_SM_recalculate_one():
         exp_mul = 0.5
         jets = make_simple_jets(floats, {'DeltaR':0.4,
                                          'StoppingCondition':'beamparticle'}, FormJets.SpectralMean)
-        expected_position = (jets._eigenspace[remove] + jets._eigenspace[replace])/2
+        expected_position = (jets.embeddingspace[remove] + jets.embeddingspace[replace])/2
         jets._merge_pseudojets(remove, replace, 0)
-        tst.assert_allclose(expected_position, jets._eigenspace[replace], err_msg=err_msg+"Eigenspace wrong")
+        tst.assert_allclose(expected_position, jets.embeddingspace[replace], err_msg=err_msg+"Eigenspace wrong")
     
 
 # SpectralFull ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1556,12 +1556,12 @@ def test_SF_recalculate_one():
     jets = make_simple_jets(floats, {'DeltaR':0.4}, FormJets.SpectralFull)
     replace, remove = 0, 1
     assert len(jets._distances2) == n_rows
-    assert len(jets._eigenspace) == n_rows
+    assert len(jets.embeddingspace) == n_rows
     jets._merge_pseudojets(remove, replace, 0)
     # now check that the eigenspace and the distances have shrunk,
     # as the eigenspace itself is already tested that should be fine
     assert len(jets._distances2) == n_rows-1
-    assert len(jets._eigenspace) == n_rows-1
+    assert len(jets.embeddingspace) == n_rows-1
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
