@@ -3470,6 +3470,9 @@ def filter_ends(eventWise, existing_idx_selection):
     return new_selection
 
 
+def filter_neutrinos(eventWise, existing_idx_selection):
+    pass
+
 def filter_pt_eta(eventWise, existing_idx_selection, min_pt=.5, max_eta=2.5):
     """
     Filter particle in an eventWise data structure that have enough pt
