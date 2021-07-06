@@ -11,7 +11,7 @@ import awkward as ak
 from matplotlib import pyplot as plt
 import jet_tools
 import numpy as np
-from jet_tools import Components, TrueTag, InputTools, Constants, FormShower, PlottingTools
+from jet_tools import Components, TrueTag, InputTools, Constants, FormShower, PlottingTools, FormJetInputs
 
 
 # TODO try to rationalise when np should be used vs awkward
@@ -62,9 +62,9 @@ class Custom_KMeans:
                 score, aloc, cen = self._attempt(n_clusters)
             except:
                 print("?")
-                #st()
                 score, aloc, cen = self._attempt(n_clusters)
             if np.isclose(score, min_score):
+                # the elif condition below will always be hit first
                 allocations.append(aloc)
                 centeroids.append(cen)
                 scores.append(score)
@@ -3421,158 +3421,6 @@ class SpectralKMeans(Spectral):
         input()
 
 
-def filter_obs(eventWise, existing_idx_selection):
-    """
-    Filter particle in an eventWise data structure to select only the observable particles
-    those being the ones that left a trace in the detector.
-
-    Parameters
-    ----------
-    eventWise : EventWise
-        data structure
-    existing_idx_selection : list of ints
-        any preexisting selection results
-
-    Returns
-    -------
-    new_selection : list of ints
-        the indices of the selected particles
-    """
-    assert eventWise.selected_index is not None
-    has_track = eventWise.Particle_Track[existing_idx_selection.tolist()] >= 0
-    has_tower = eventWise.Particle_Tower[existing_idx_selection.tolist()] >= 0
-    observable = np.logical_or(has_track, has_tower)
-    new_selection = existing_idx_selection[observable]
-    return new_selection
-
-
-def filter_ends(eventWise, existing_idx_selection):
-    """
-    Filter particle in an eventWise data structure to select only the particles
-    that have not decayed in the end state.
-
-    Parameters
-    ----------
-    eventWise : EventWise
-        data structure
-    existing_idx_selection : list of ints
-        any preexisting selection results
-
-    Returns
-    -------
-    new_selection : list of ints
-        the indices of the selected particles
-    """
-    assert eventWise.selected_index is not None
-    is_end = [len(c) == 0 for c in
-              eventWise.Children[existing_idx_selection.tolist()]]
-    new_selection = existing_idx_selection[is_end]
-    return new_selection
-
-
-def filter_neutrinos(eventWise, existing_idx_selection):
-    pass
-
-def filter_pt_eta(eventWise, existing_idx_selection, min_pt=.5, max_eta=2.5):
-    """
-    Filter particle in an eventWise data structure that have enough pt
-    and a small enough barrel angle.
-
-    Parameters
-    ----------
-    eventWise : EventWise
-        data structure
-    existing_idx_selection : list of ints
-        any preexisting selection results
-    min_pt : float
-        smallest pt permissable in a particle
-        (Default value = .5)
-    max_eta : float
-        larges abs value of pseudorapidity in a particle
-        (Default value = 2.5)
-
-    Returns
-    -------
-    new_selection : list of ints
-        the indices of the selected particles
-    """
-    assert eventWise.selected_index is not None
-    # filter PT
-    sufficient_pt = eventWise.PT[existing_idx_selection.tolist()] > min_pt
-    updated_selection = existing_idx_selection[sufficient_pt]
-    if "Pseudorapidity" in eventWise.columns:
-        pseudorapidity_here = eventWise.Pseudorapidity[updated_selection.tolist()]
-    else:
-        theta_here = Components.ptpz_to_theta(eventWise.PT[updated_selection.tolist()],
-                                              eventWise.Pz[updated_selection.tolist()])
-        pseudorapidity_here = Components.theta_to_pseudorapidity(theta_here)
-    pseudorapidity_choice = np.abs(pseudorapidity_here) < max_eta
-    updated_selection = updated_selection[pseudorapidity_choice.tolist()]
-    return updated_selection
-
-
-def create_jetInputs(eventWise, filter_functions=[filter_ends, filter_pt_eta], batch_length=1000):
-    """
-    Add to the eventWise a set of particles prefixed by JetInputs
-    which pass all criteria required to be used in jet clustering.
-
-    Parameters
-    ----------
-    eventWise : EventWise
-        data structure
-    filter_functions : list of callabels
-        callabels with the same signature as filter_pt_eta
-        that should reduce down the list of list of particle indices
-        to those that are sutable as jet inputs
-        (Default value = [filter_obs, filter_pt_eta])
-    batch_length : int
-        how many particles to checks
-        (Default value = 1000)
-
-    """
-    # decide on run range
-    eventWise.selected_index = None
-    n_events = len(eventWise.Energy)
-    start_point = len(getattr(eventWise, "JetInputs_Energy", []))
-    if start_point >= n_events:
-        print("Finished")
-        return True
-    end_point = min(n_events, start_point+batch_length)
-    print(f" Will stop at {end_point/n_events:.1%}")
-    # sort out olumn names
-    sources = ["PT", "Rapidity", "Phi", "Energy", "Px", "Py", "Pz"]
-    for s in sources:
-        if not hasattr(eventWise, s):
-            print(f"EventWise lacks {s}")
-            sources.remove(s)
-    columns = ["JetInputs_" + c for c in sources]
-    columns.append("JetInputs_SourceIdx")
-    # the source column gives indices in the origin
-    # construct the observable filter in advance
-    contents = {"JetInputs_SourceIdx": list(getattr(eventWise, "JetInputs_SourceIdx", []))}
-    for name in columns:
-        contents[name] = list(getattr(eventWise, name, []))
-    mask = []
-    for event_n in range(start_point, end_point):
-        if event_n % 100 == 0:
-            print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
-        idx_selection = np.arange(len(eventWise.PT))
-        for filter_func in filter_functions:
-            idx_selection = filter_func(eventWise, idx_selection)
-        contents["JetInputs_SourceIdx"].append(idx_selection)
-        mask_here = np.full_like(ak.to_numpy(eventWise.PT), False, dtype=bool)
-        mask_here[idx_selection] = True
-        mask.append(mask_here)
-    mask = ak.from_iter(mask)
-    eventWise.selected_index = None
-    for name, source_name in zip(columns, sources):
-        contents[name] += list(getattr(eventWise, source_name)[start_point:end_point][mask])
-    contents = {k: ak.from_iter(v) for k, v in contents.items()}
-    eventWise.append(**contents)
-    return end_point == n_events
-
-
 def produce_summary(eventWise, to_file=True):
     """
     Create a csv of the jet inputs for one event.
@@ -4327,8 +4175,7 @@ def plot_eigenspace(eventWise, event_n, spectral_jet_params, eigendim1, eigendim
     ax.grid(c='dimgrey', ls='--')
     # create inputs if needed
     if "JetInputs_Energy" not in eventWise.columns:
-        filter_funcs = [filter_ends, filter_pt_eta]
-        create_jetInputs(eventWise, filter_funcs)
+        FormJetInputs.create_jetInputs(eventWise)
     # get the tag_decendants
     tag_decendants = FormShower.descendant_idxs(eventWise, *eventWise.TagIndex)
     # make the spectral jet and get transformed coordinates
@@ -4406,8 +4253,7 @@ def plot_realspace(eventWise, event_n, list_jets, list_jet_classes=None, list_je
     ax.grid(c='dimgrey', ls='--')
     # create inputs if needed
     if "JetInputs_Energy" not in eventWise.columns:
-        filter_funcs = [filter_ends, filter_pt_eta]
-        create_jetInputs(eventWise, filter_funcs)
+        FormJetInputs.create_jetInputs(eventWise)
     # add tags if needed
     if "TagIndex" not in eventWise.columns:
         TrueTag.add_tag_particles(eventWise)
@@ -4541,8 +4387,7 @@ def run_path(eventWise_path):
     #jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
     #jets.plt_assign_parents(simple=True)
     #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf, checkpoint_hyper=checkpoint_hyper, checkpoint_content=checkpoint_content)
-    create_jetInputs(eventWise, filter_functions=[filter_ends, filter_pt_eta],
-                     batch_length=np.inf)
+    FormJetInputs.create_jetInputs(eventWise, batch_length=np.inf)
     cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "SpectralJet", batch_length=np.inf)
     cluster_multiapply(eventWise, Traditional, antiktp4_params, "AntiKTp4Jet", batch_length=np.inf)
     cluster_multiapply(eventWise, Traditional, antiktp8_params, "AntiKTp8Jet", batch_length=np.inf)

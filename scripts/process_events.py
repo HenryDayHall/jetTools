@@ -1,7 +1,7 @@
 #hepmc_dir = "/scratch/hadh1g17/MG5_aMC_v2_6_7/ttsemileptonic/Events/run_02/tag_1_pythia8_events.hepmc"
 #hepmc_dir = "../megaIgnore/ttsemileptonic_pt4.hepmc"
 hepmc_dir = "/home/henry/Programs/MG5_aMC_v2_9_2/ttsemileptonic3/Events/run_03/tag_1_pythia8_events.hepmc"
-from jet_tools import ReadHepmc, Components, FormJets, TrueTag, MassPeaks
+from jet_tools import ReadHepmc, Components, FormJets, TrueTag, MassPeaks, FormJetInputs
 import numpy as np
 
 hepmc = ReadHepmc.Hepmc(hepmc_dir, 0, np.inf)
@@ -16,7 +16,7 @@ Components.add_all(hepmc)
 print()
 print("Creating jet inputs")
 print()
-FormJets.create_jetInputs(hepmc, [FormJets.filter_ends, FormJets.filter_pt_eta], np.inf)
+FormJetInputs.create_jetInputs(hepmc)
 jet_names = []
 jet_name = "AntiKTp8Jet"
 jet_names.append(jet_name)

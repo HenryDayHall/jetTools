@@ -535,7 +535,7 @@ def test_split_unfinished():
         content_2 = ak.from_iter(np.random.rand(n_events-n_unfinished))
         content_3 = ak.from_iter([np.random.rand(np.random.randint(5)) for _ in range(n_events)])
         content_4 = ak.from_iter([[ak.from_iter(np.random.rand(np.random.randint(5)))
-                                       for _ in range(np.random.randint(5))]
+                                       for _ in range(np.random.randint(5)+1)]
                                       for _ in range(n_events)])
         ew.append(c1=content_1, c2=content_2, c3=content_3, c4=content_4)
         paths = ew.split_unfinished('c1', 'c2')

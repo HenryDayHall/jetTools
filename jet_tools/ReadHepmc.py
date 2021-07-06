@@ -356,7 +356,7 @@ class Hepmc(Components.EventWise):
 def main():
     """ """
     input_file = InputTools.get_file_name("Input file? ", 'hepmc').strip()
-    new_name = InputTools.get_file_name("Output file? ", 'awkd').strip()
+    new_name = InputTools.get_file_name("Output file? ", 'parquet').strip()
     dir_name, save_name = os.path.split(input_file)
     new_dir_name, new_save_name = os.path.split(new_name)
     print(f"Reading {save_name}")

@@ -51,7 +51,7 @@ def charged_indices(pids):
     return indices
 
 
-def filter_pileup(eventWise, current_index_selection,
+def filter_pileup(eventWise, existing_idx_selection,
                   vertex_resolution_mm=75e-3, z_units='mm'):
     """ Filter charged pileup tracks.j
 
@@ -67,11 +67,11 @@ def filter_pileup(eventWise, current_index_selection,
     if z_units.lower().strip() != 'mm':
         raise NotImplementedError(f"Need conversion to {z_units}")
     assert eventWise.selected_index is not None
-    pids = eventWise.MCPID[current_index_selection]
-    charged = np.array(current_index_selection)[charged_indices(pids)]
+    pids = eventWise.MCPID[existing_idx_selection]
+    charged = np.array(existing_idx_selection)[charged_indices(pids)]
     zs = get_vertex_z(eventWise, charged)
     is_pileup = charged[np.abs(zs) > vertex_resolution_mm]
-    current_index_selection = [i for i in current_index_selection if
-                               i not in is_pileup]
-    return current_index_selection
+    existing_idx_selection = [i for i in existing_idx_selection if
+                              i not in is_pileup]
+    return existing_idx_selection
     
