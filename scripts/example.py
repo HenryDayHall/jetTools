@@ -1,7 +1,7 @@
 # some generic, unintresting imports
 import numpy as np
 import os
-from jet_tools import InputTools, FormJets, Components
+from jet_tools import InputTools, FormJets, Components, FormJetInputs
 from ipdb import set_trace # to allow interactiverty
 
 def interactive():
@@ -142,20 +142,18 @@ if InputTools.yesNo_question("Do you want to cluster the jets with Anti-kt? "):
         print("based on the particles that actually have been picked up by the detector.")
         print(" > filter1 = FormJets.filter_obs")
         filter1 = FormJets.filter_obs
+        print("Next, we select a filter that will remove particles with rapidity > 2.5")
+        print("(high rapidities will miss the silicon tracker)")
+        print("and PT < 0.5 (low PT is not reconstructed well enough to use)")
+        filter2 = FormJets.filter_pt_eta
+        filters = [filter1, filter2]
     else:
-        print("As there is no detector data to work on we will consider all particles that")
-        print("exist at the end of the shower.")
-        print(" > filter1 = FormJets.filter_ends")
-        filter1 = FormJets.filter_ends
-    input("press enter to continue\n...")
-    print("Next, we select a filter that will remove particles with rapidity > 2.5")
-    print("(high rapidities will miss the silicon tracker)")
-    print("and PT < 0.5 (low PT is not reconstructed well enough to use)")
-    filter2 = FormJets.filter_pt_eta
+        print("For pure HepMC data, the default settings are fine")
+        filters = None
     input("press enter to continue\n...")
     print("After applying these filters isolate the particles that can be used to form jets;")
-    print(" > FormJets.create_jetInputs(eventWise, [filter1, filter2], batch_length=np.inf)")
-    FormJets.create_jetInputs(eventWise, [filter1, filter2], batch_length=np.inf)
+    print(" > FormJetInputs.create_jetInputs(eventWise, filters, batch_length=np.inf)")
+    FormJetInputs.create_jetInputs(eventWise, filters, batch_length=np.inf)
     print("the eventwise now has various attributes that start with the word 'JetInputs_'")
     print("the clustering algorithm will look for these.")
     print(" > eventWise.JetInputs_Px")

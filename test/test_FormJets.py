@@ -1028,8 +1028,8 @@ def test_set_eigenspace_distances():
                                          'NumEigenvectors': 1,
                                          'DeltaR': dr}, jet_class)
         # check that there is an eigenvector with the pattern [x, y, y]
-        assert jets._eigenspace.shape[1] == 1
-        eigenvector = jets._eigenspace[:, 0]
+        assert jets.embeddingspace.shape[1] == 1
+        eigenvector = jets.embeddingspace[:, 0]
         assert not np.isclose(eigenvector[0], eigenvector[1])
         assert np.isclose(eigenvector[1], eigenvector[2])
         # try again with 2 in ech group
@@ -1044,8 +1044,8 @@ def test_set_eigenspace_distances():
                                          'NumEigenvectors': 1,
                                          'DeltaR': dr}, jet_class)
         # check that there is an eigenvector with the pattern [x, x, y, y]
-        assert jets._eigenspace.shape[1] == 1
-        eigenvector = jets._eigenspace[:, 0]
+        assert jets.embeddingspace.shape[1] == 1
+        eigenvector = jets.embeddingspace[:, 0]
         assert not np.isclose(eigenvector[0], eigenvector[2])
         assert np.isclose(eigenvector[0], eigenvector[1])
         assert np.isclose(eigenvector[2], eigenvector[3])
@@ -1067,14 +1067,14 @@ def test_set_eigenspace_distances():
                                                      'EigDistance': distype}, FormJets.Spectral)
                     # check that distance obtained from this is correct
                     if distype == 'euclidien':
-                        distances2 = np.array([[np.sum((row-col)**2) for row in jets._eigenspace]
-                                              for col in jets._eigenspace])
+                        distances2 = np.array([[np.sum((row-col)**2) for row in jets.embeddingspace]
+                                              for col in jets.embeddingspace])
                     elif distype == 'spherical':
                         warnings.filterwarnings('ignore')
                         distances2 = np.array([[np.arccos(np.sum(row*col)/
                                                           (np.linalg.norm(row)*np.linalg.norm(col)))
-                                                for row in jets._eigenspace]
-                                              for col in jets._eigenspace])
+                                                for row in jets.embeddingspace]
+                                              for col in jets.embeddingspace])
                     if exp_pos == 'eigenspace':
                         pts = np.fromiter((row[jets._PT_col] for row in jets._floats), dtype=float)
                         factors = np.array([[min(pt1**(2*exp_mul), pt2**(2*exp_mul)) for pt1 in pts]
@@ -1093,7 +1093,7 @@ def test_set_eigenspace_distances():
             if ltype == 'symmetric':
                 alt_diag = np.diag(np.diag(diagonal)**(-0.5))
                 laplacien = np.matmul(alt_diag, np.matmul(laplacien, alt_diag))
-            for eigenvalue, eigenvector in zip(jets.eigenvalues[0], jets._eigenspace.T):
+            for eigenvalue, eigenvector in zip(jets.eigenvalues[0], jets.embeddingspace.T):
                 lhs = ak.flatten(np.matmul(laplacien, eigenvector.reshape((-1, 1))))
                 rhs = eigenvalue*eigenvector
                 tst.assert_allclose(lhs, rhs)
@@ -1116,7 +1116,7 @@ def test_merge_remove_pseudojets():
     ints[1, jets._Child2_col] = 3
     jets._ints = ints.tolist()
     # save teh eigen space and distances befor the merge
-    old_eigenspace = np.copy(jets._eigenspace)
+    old_eigenspace = np.copy(jets.embeddingspace)
     old_distance = np.copy(jets._distances2)
     #  start by merging rows  1 and 2
     i0, i1 = 1, 2
@@ -1143,9 +1143,9 @@ def test_merge_remove_pseudojets():
     # check the bottom left
     tst.assert_allclose(old_distance[3:, 0], jets._distances2[2:, 0])
     # the first row of the eigenspac should eb unchanged
-    tst.assert_allclose(old_eigenspace[0], jets._eigenspace[0])
+    tst.assert_allclose(old_eigenspace[0], jets.embeddingspace[0])
     # and all after the second
-    tst.assert_allclose(old_eigenspace[3:], jets._eigenspace[2:])
+    tst.assert_allclose(old_eigenspace[3:], jets.embeddingspace[2:])
 
 
 def internal_set_affinity(jets, param_dict):
@@ -1350,35 +1350,35 @@ def test_SP_recalculate_one():
     deltaR=0.4
     jets = make_simple_jets(floats, {'DeltaR':0.4}, FormJets.Spectral)
     replace, remove = 0, 1
-    old_eigenspace = np.delete(jets._eigenspace, remove, axis=0)
+    old_eigenspace = np.delete(jets.embeddingspace, remove, axis=0)
     jets._merge_pseudojets(remove, replace, 0)
     # check form
-    assert jets._eigenspace.shape == (n_rows-1, n_rows-1)
+    assert jets.embeddingspace.shape == (n_rows-1, n_rows-1)
     assert jets._distances2.shape == (n_rows-1, n_rows-1)
     # check they moved
-    assert not np.allclose(jets._eigenspace, old_eigenspace)
+    assert not np.allclose(jets.embeddingspace, old_eigenspace)
     # again, with a symmetric laplacien
     jets = make_simple_jets(floats, {'deltar':0.4,
                                      'laplacien':'symmetric'}, FormJets.Spectral)
     replace, remove = 0, 1
-    old_eigenspace = np.delete(jets._eigenspace, remove, axis=0)
+    old_eigenspace = np.delete(jets.embeddingspace, remove, axis=0)
     jets._merge_pseudojets(remove, replace, 0)
     # check form
-    assert jets._eigenspace.shape == (n_rows-1, n_rows-1)
+    assert jets.embeddingspace.shape == (n_rows-1, n_rows-1)
     assert jets._distances2.shape == (n_rows-1, n_rows-1)
     # check they moved
-    assert not np.allclose(jets._eigenspace, old_eigenspace)
+    assert not np.allclose(jets.embeddingspace, old_eigenspace)
     # again with a beam particle
     jets = make_simple_jets(floats, {'DeltaR':0.4,
                                      'StoppingCondition': "beamparticle"}, FormJets.Spectral)
     replace, remove = 0, 1
-    old_eigenspace = np.delete(jets._eigenspace, remove, axis=0)
+    old_eigenspace = np.delete(jets.embeddingspace, remove, axis=0)
     jets._merge_pseudojets(remove, replace, 0)
     # check form
-    assert jets._eigenspace.shape == (n_rows, n_rows)
+    assert jets.embeddingspace.shape == (n_rows, n_rows)
     assert jets._distances2.shape == (n_rows, n_rows)
     # check they moved
-    assert not np.allclose(jets._eigenspace, old_eigenspace)
+    assert not np.allclose(jets.embeddingspace, old_eigenspace)
 
 
 def test_conductance_check():
@@ -1507,12 +1507,12 @@ def test_SM_recalculate_one():
             err_msg += f", {row[jets._Pz_col]}\n"
         # make the recalculaton
         replace, remove = 0, 1
-        expected_position = (jets._eigenspace[remove] + jets._eigenspace[replace])/2
+        expected_position = (jets.embeddingspace[remove] + jets.embeddingspace[replace])/2
         jets._merge_pseudojets(remove, replace, 0)
-        tst.assert_allclose(expected_position, jets._eigenspace[replace], err_msg=err_msg+"Eigenspace wrong")
+        tst.assert_allclose(expected_position, jets.embeddingspace[replace], err_msg=err_msg+"Eigenspace wrong")
         # now caculate all distances
-        distances2 = np.array([[np.sum((row-col)**2) for col in jets._eigenspace]
-                               for row in jets._eigenspace])
+        distances2 = np.array([[np.sum((row-col)**2) for col in jets.embeddingspace]
+                               for row in jets.embeddingspace])
         np.fill_diagonal(distances2, deltaR**2)
         tst.assert_allclose(jets._distances2, distances2, err_msg=err_msg+"Distance2 wrong")
         # try with a pt in the eigenspace
@@ -1527,12 +1527,12 @@ def test_SM_recalculate_one():
         combined_PT2 = (floats[remove, jets._Px_col] + floats[replace, jets._Px_col])**2 +\
                        (floats[remove, jets._Py_col] + floats[replace, jets._Py_col])**2
         pt_list[0] = combined_PT2**exp_mul
-        expected_position = (jets._eigenspace[remove] + jets._eigenspace[replace])/2
+        expected_position = (jets.embeddingspace[remove] + jets.embeddingspace[replace])/2
         jets._merge_pseudojets(remove, replace, 0)
-        tst.assert_allclose(expected_position, jets._eigenspace[replace], err_msg=err_msg+"Eigenspace wrong")
+        tst.assert_allclose(expected_position, jets.embeddingspace[replace], err_msg=err_msg+"Eigenspace wrong")
         # now caculate all distances
-        distances2 = np.array([[min(pta, ptb)*np.sum((row-col)**2) for col, pta in zip(jets._eigenspace, pt_list)]
-                               for row, ptb in zip(jets._eigenspace, pt_list)])
+        distances2 = np.array([[min(pta, ptb)*np.sum((row-col)**2) for col, pta in zip(jets.embeddingspace, pt_list)]
+                               for row, ptb in zip(jets.embeddingspace, pt_list)])
         distances2 *= invarient_mass**(-2*exp_mul)
         np.fill_diagonal(distances2, deltaR**2)
         tst.assert_allclose(jets._distances2, distances2, err_msg=err_msg+"Distance2 wrong")
@@ -1540,9 +1540,9 @@ def test_SM_recalculate_one():
         exp_mul = 0.5
         jets = make_simple_jets(floats, {'DeltaR':0.4,
                                          'StoppingCondition':'beamparticle'}, FormJets.SpectralMean)
-        expected_position = (jets._eigenspace[remove] + jets._eigenspace[replace])/2
+        expected_position = (jets.embeddingspace[remove] + jets.embeddingspace[replace])/2
         jets._merge_pseudojets(remove, replace, 0)
-        tst.assert_allclose(expected_position, jets._eigenspace[replace], err_msg=err_msg+"Eigenspace wrong")
+        tst.assert_allclose(expected_position, jets.embeddingspace[replace], err_msg=err_msg+"Eigenspace wrong")
     
 
 # SpectralFull ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1556,12 +1556,12 @@ def test_SF_recalculate_one():
     jets = make_simple_jets(floats, {'DeltaR':0.4}, FormJets.SpectralFull)
     replace, remove = 0, 1
     assert len(jets._distances2) == n_rows
-    assert len(jets._eigenspace) == n_rows
+    assert len(jets.embeddingspace) == n_rows
     jets._merge_pseudojets(remove, replace, 0)
     # now check that the eigenspace and the distances have shrunk,
     # as the eigenspace itself is already tested that should be fine
     assert len(jets._distances2) == n_rows-1
-    assert len(jets._eigenspace) == n_rows-1
+    assert len(jets.embeddingspace) == n_rows-1
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1588,178 +1588,6 @@ def test_cluster_edge_cases():
         # the degenrate pair
         jet = make_simple_jets(SimpleClusterSamples.two_degenerate['floats'],
                                jet_params, jet_class=jet_class, assign=True)
-
-
-def test_filter_obs():
-    with TempTestDir("filter_obs") as dir_name:
-        name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, name),
-                                  columns=["Particle_Tower", "Particle_Track"],
-                contents={"Particle_Track": AwkdArrays.event_ints, "Particle_Tower": AwkdArrays.event_ints})
-        ew.selected_index = 0
-        input_outputs = [
-                ([], []),
-                ([0], [0]),
-                ([0, 1], [0, 1])]
-        for inp, expected in input_outputs:
-            out = FormJets.filter_obs(ew, np.array(inp))
-            tst.assert_allclose(out, expected)
-        all_unseen = ak.from_iter([[-1, -1], [-1]])
-        ew = Components.EventWise(os.path.join(dir_name, name),
-                columns=["Particle_Tower", "Particle_Track"],
-                contents={"Particle_Track": AwkdArrays.event_ints, "Particle_Tower": all_unseen})
-        ew.selected_index = 0
-        input_outputs = [
-                ([], []),
-                ([0], [0]),
-                ([0, 1], [0, 1])]
-        for inp, expected in input_outputs:
-            out = FormJets.filter_obs(ew, np.array(inp))
-            tst.assert_allclose(out, expected)
-        ew = Components.EventWise(os.path.join(dir_name, name),
-                columns=["Particle_Tower", "Particle_Track"],
-                contents={"Particle_Track": all_unseen, "Particle_Tower": AwkdArrays.event_ints})
-        ew.selected_index = 0
-        input_outputs = [
-                ([], []),
-                ([0], [0]),
-                ([0, 1], [0, 1])]
-        for inp, expected in input_outputs:
-            out = FormJets.filter_obs(ew, np.array(inp))
-            tst.assert_allclose(out, expected)
-        ew = Components.EventWise(os.path.join(dir_name, name),
-                columns=["Particle_Tower", "Particle_Track"],
-                contents={"Particle_Track": all_unseen, "Particle_Tower": all_unseen})
-        ew.selected_index = 0
-        input_outputs = [
-                ([], []),
-                ([0], []),
-                ([0, 1], [])]
-        for inp, expected in input_outputs:
-            out = FormJets.filter_obs(ew, np.array(inp))
-            tst.assert_allclose(out, expected)
-        one_unseen = ak.from_iter([[-1, 1], [2]])
-        ew = Components.EventWise(os.path.join(dir_name, name),
-                columns=["Particle_Tower", "Particle_Track"],
-                contents={"Particle_Track": one_unseen, "Particle_Tower": all_unseen})
-        ew.selected_index = 0
-        input_outputs = [
-                ([], []),
-                ([0], []),
-                ([0, 1], [1])]
-        for inp, expected in input_outputs:
-            out = FormJets.filter_obs(ew, np.array(inp))
-            tst.assert_allclose(out, expected)
-
-
-def test_filter_ends():
-    with TempTestDir("filter_ends") as dir_name:
-        name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, name), columns=["Children"],
-                                  contents={"Children": AwkdArrays.empty_jets})
-        ew.selected_index = 0
-        input_outputs = [
-                ([], []),
-                ([0], [0]),
-                ([0, 1], [0, 1])]
-        for inp, expected in input_outputs:
-            out = FormJets.filter_ends(ew, np.array(inp))
-            tst.assert_allclose(out, expected)
-        ew = Components.EventWise(os.path.join(dir_name, name), columns=["Children"],
-                                  contents={"Children": AwkdArrays.empty_jet})
-        ew.selected_index = 0
-        input_outputs = [
-                ([], []),
-                ([0], [0]),
-                ([0, 1], [0])]
-        for inp, expected in input_outputs:
-            out = FormJets.filter_ends(ew, np.array(inp))
-            tst.assert_allclose(out, expected)
-
-
-def test_filter_pt_eta():
-    with TempTestDir("filter_pt_eta") as dir_name:
-        name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, name),
-                columns=["PT", "Pseudorapidity"],
-                contents={"PT": AwkdArrays.event_floats, "Pseudorapidity": AwkdArrays.event_floats})
-        ew.selected_index = 0
-        input_outputs = [
-                (0.05, 1., [], []),
-                (0.05, 1., [0], [0]),
-                (0.05, 1., [0, 1], [0, 1]),
-                (0.15, 1., [], []),
-                (0.15, 1., [0], []),
-                (0.15, 1., [0, 1], [ 1])]
-        for pt, eta, inp, expected in input_outputs:
-            out = FormJets.filter_pt_eta(ew, np.array(inp), pt, eta)
-            tst.assert_allclose(out, expected)
-        pt = ak.from_iter([[0.1, 0.1, 0.1, 0.1, 0.1]])
-        pz = ak.from_iter([[0., 0.1, 100., -0.1, -100.]])
-        ew = Components.EventWise(os.path.join(dir_name, name),
-                columns=["PT", "Pz"],
-                contents={"PT": pt, "Pz": pz})
-        ew.selected_index = 0
-        input_outputs = [
-                (0.05, 1., [], []),
-                (0.05, 1., [0, 1, 2, 3, 4], [0, 1, 3]),
-                (0.05, .1, [], []),
-                (0.05, .1, [0, 1, 2, 3, 4], [0])]
-        for pt, eta, inp, expected in input_outputs:
-            out = FormJets.filter_pt_eta(ew, np.array(inp), pt, eta)
-            tst.assert_allclose(out, expected)
-
-
-def test_create_JetInputs():
-    with TempTestDir("create_JetInputs") as dir_name:
-        name = "test.parquet"
-        columns = [name[len("Pseudojet_"):] for name in FormJets.PseudoJet.float_columns
-                   if "Distance" not in name and "Size" not in name]
-        columns_unchanged = [c for c in columns]  # because the ew will change the columns list
-        floats = SimpleClusterSamples.two_oposite['floats']
-        contents = {name: ak.from_iter([x]) for name, x in zip(columns, floats.T)}
-        def return_all(_, current_idx):
-            return current_idx
-        def return_second(_, current_idx):
-            return current_idx[1:2]
-        ew = Components.EventWise(os.path.join(dir_name, name),
-                columns=columns, contents=contents)
-        FormJets.create_jetInputs(ew, filter_functions=[return_all])
-        for name in columns_unchanged:
-            ji_name = "JetInputs_" + name
-            idx = columns.index(name)
-            assert hasattr(ew, ji_name)
-            tst.assert_allclose(getattr(ew, ji_name).tolist(), [floats.T[idx]],
-                                err_msg=f"In two_oposite {name} not matching")
-        ew.remove_prefix("JetInputs")
-        FormJets.create_jetInputs(ew, filter_functions=[return_second])
-        for name in columns_unchanged:
-            ji_name = "JetInputs_" + name
-            idx = columns.index(name)
-            assert hasattr(ew, ji_name)
-            tst.assert_allclose(getattr(ew, ji_name).tolist(), [floats.T[idx][1:2]])
-        # test batching
-        columns = [name[len("Pseudojet_"):] for name in FormJets.PseudoJet.float_columns
-                   if "Distance" not in name]
-        contents = {name: ak.from_iter([x, x, x]) for name, x in zip(columns, floats.T)}
-        ew = Components.EventWise(os.path.join(dir_name, name),
-                columns=columns, contents=contents)
-        FormJets.create_jetInputs(ew, filter_functions=[return_all], batch_length=0)
-        for name in columns_unchanged:
-            ji_name = "JetInputs_" + name
-            assert len(getattr(ew, ji_name)) == 0
-        FormJets.create_jetInputs(ew, filter_functions=[return_all], batch_length=1)
-        for name in columns_unchanged:
-            ji_name = "JetInputs_" + name
-            assert hasattr(ew, ji_name)
-            idx = columns.index(name)
-            tst.assert_allclose(getattr(ew, ji_name).tolist(), [floats.T[idx]])
-        FormJets.create_jetInputs(ew, filter_functions=[return_all], batch_length=1)
-        for name in columns_unchanged:
-            ji_name = "JetInputs_" + name
-            assert hasattr(ew, ji_name)
-            idx = columns.index(name)
-            tst.assert_allclose(getattr(ew, ji_name).tolist(), [floats.T[idx], floats.T[idx]])
 
 
 def test_produce_summary():

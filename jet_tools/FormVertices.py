@@ -109,7 +109,8 @@ def closest_approches(start_points, direction_vectors):
     return closest_multiples
 
 
-def distance2_midpoints(start_points, direction_vectors, closest_multiples, midpoint2_limit=900.):
+def distance2_midpoints(start_points, direction_vectors, closest_multiples,
+                        midpoint2_limit=900.):
     """
     At the point of closest approch between a set of lines
     find the distance squared between the lines and the midpoint.
@@ -169,6 +170,7 @@ def distance2_midpoints(start_points, direction_vectors, closest_multiples, midp
     midpoints = midpoints.transpose(1, 0, 2)
     midpoints[upper_triangle] = midpoints.transpose(1, 0, 2)[upper_triangle]
     return distances2, midpoints
+
 
 # for akt deltaR=0.4 this works best with threshold 0.02
 def find_vertices(eventWise, jet_name, vertex_name, batch_length=np.inf, threshold=0.02):

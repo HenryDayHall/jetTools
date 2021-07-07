@@ -6,8 +6,8 @@ install:
   - pip3 install -r requirements.txt
   - pip3 install pytest-cov
 python:
-  - "3.6"
-  - "3.7"
+    #  - "3.6"  this code requires the latest version of python
+    #  - "3.7"
   - "3.8"
 # must turn off warnings becuase otherwise the travis log file gets too long
 script: pytest --cov=jet_tools test/

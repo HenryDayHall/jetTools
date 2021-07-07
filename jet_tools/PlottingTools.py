@@ -210,5 +210,5 @@ def fix_axis_scaling(ax, symmetric=False, equal=False,
         ax.axis('equal')
     return x_lim, y_lim
 
-    
+
 

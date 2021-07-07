@@ -16,7 +16,8 @@ used_fields = ReadHepmc.Hepmc.event_information_cols +\
               ReadHepmc.Hepmc.units_cols
 
 
-def combine(base_eventWise, mpi_eventWise, combine_pattern):
+def combine(base_eventWise, mpi_eventWise, combine_pattern,
+            max_displacement=0.1):
     """
     Combine noise events from mpi_eventWise with the events in base_eventWise.
 
@@ -30,6 +31,9 @@ def combine(base_eventWise, mpi_eventWise, combine_pattern):
         Each of the N sublists contains integers 0 <= i < K
         indicating the indices of the MPI events
         which should be combined with each signal event.
+    max_displacement : float
+        max z displacemtn of pileup
+        http://www.lpthe.jussieu.fr/~soyez/data/gsoyez_HDR_pileup.pdf
 
     Returns
     -------
@@ -55,16 +59,20 @@ def combine(base_eventWise, mpi_eventWise, combine_pattern):
     # the new data will be collected in new columns
     new_data = {col: ak.to_list(getattr(base_eventWise, col))
                 for col in used_columns}
+    new_data["Is_pileup"] = [[False for p in particles]
+                             for particles in base_eventWise.Px]
     new_hyper= {col: getattr(base_eventWise, col)
                 for col in used_hyperparams}
     # some columns need adjusting so the barcodes do not overlap in events
     vertex_barcode_cols = [col for col in base_eventWise.columns
                            if "vertex_barcode" in col.lower()]
     particle_barcode_col = "Particle_barcode"
+    z_position_col = "Z"
     index_columns = ["Parents", "Children"]
     unaltered_cols = [col for col in used_columns
                       if col not in vertex_barcode_cols + index_columns
                       and col != particle_barcode_col
+                      and col != z_position_col
                       and hasattr(new_data[col][0], '__iter__')]
     for event_n, combine_here in enumerate(combine_pattern):
         if event_n % 10 == 0:
@@ -76,6 +84,8 @@ def combine(base_eventWise, mpi_eventWise, combine_pattern):
         # go through the mpi to add to this event
         for combine_idx in combine_here:
             mpi_eventWise.selected_index = combine_idx
+            # add the pileup label
+            new_data["Is_pileup"][event_n] += [True for _ in mpi_eventWise.Px]
             # add the vertex columns
             vertex_shift = lowest_vertex_barcode
             for col in vertex_barcode_cols:
@@ -95,6 +105,14 @@ def combine(base_eventWise, mpi_eventWise, combine_pattern):
                                           + index_shift)
                 new_data[col][event_n] += shifted_data
             index_shift += len(shifted_data)
+            # change the z positions
+            try:
+                shifted_z = displace_vertices(getattr(mpi_eventWise,
+                                                      z_position_col),
+                                              max_displacement)
+                new_data[z_position_col][event_n] += ak.to_list(shifted_z)
+            except AttributeError:
+                pass  # a dataset not having a Z column is fine
             # then all the unaltered cols
             for col in unaltered_cols:
                 new_data[col][event_n] += ak.to_list(getattr(mpi_eventWise,
@@ -113,7 +131,6 @@ def combine(base_eventWise, mpi_eventWise, combine_pattern):
                                          contents=contents)
     return new_eventWise
             
-            
 
 def sample_mpi(num_events, num_mpi_samples, mean_mpi_per_event):
     num_to_select = np.random.poisson(mean_mpi_per_event, num_events)
@@ -125,6 +142,28 @@ def sample_mpi(num_events, num_mpi_samples, mean_mpi_per_event):
             sample = np.random.choice(num_mpi_samples, n, replace=True)
         sampling.append(sample)
     return sampling
+
+
+# http://www.lpthe.jussieu.fr/~soyez/data/gsoyez_HDR_pileup.pdf
+def displace_vertices(z_values, max_displacement):
+    """ The z vertex of a pileup interaction has some distribution
+    Should be applied once for each pileup interaction.
+
+    Parameters
+    ----------
+    z_values : array of floats
+        z values prior to displacement
+    max_displacement : float
+        max z displacemtn of pileup
+        http://www.lpthe.jussieu.fr/~soyez/data/gsoyez_HDR_pileup.pdf
+
+    Returns
+    : array of floats
+        z values with displacement
+    """
+    displacement = (2*max_displacement*np.random.rand()
+                    - max_displacement)
+    return z_values + displacement
 
 
 def add_mpi(base_eventWise, mpi_eventWise, mean_mpi_per_event):

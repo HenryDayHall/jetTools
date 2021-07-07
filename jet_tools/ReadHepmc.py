@@ -47,7 +47,8 @@ class Hepmc(Components.EventWise):
         expected_columns = Hepmc.event_information_cols + Hepmc.weight_cols + Hepmc.units_cols + \
                            Hepmc.cross_section_cols + Hepmc.vertex_cols + Hepmc.particle_cols
         dir_name, save_name = os.path.split(file_name)
-        if 'columns' in kwargs: 
+        save_name += ".parquet"
+        if 'columns' in kwargs:
             assert kwargs['columns'] == expected_columns, f'Expected; {expected_columns},'+\
                                                           f' in input; {kwargs["columns"]}'
             assert 'contents' in kwargs, 'Initilised with columns but no content.'
@@ -64,8 +65,6 @@ class Hepmc(Components.EventWise):
             print("Fixing column contents")
             self._fix_column_contents()
             # self.check_colour_flow()  # never worked... colour flow doesn't seem to be conserved
-            # change the savename to indicate the processing
-            save_name = save_name.split('.', 1)[0] + '_hepmc.awkd'
             kwargs["columns"] = self.columns
             kwargs["contents"] = self.prepared_contents
         super().__init__(file_name, **kwargs)
@@ -356,7 +355,7 @@ class Hepmc(Components.EventWise):
 def main():
     """ """
     input_file = InputTools.get_file_name("Input file? ", 'hepmc').strip()
-    new_name = InputTools.get_file_name("Output file? ", 'awkd').strip()
+    new_name = InputTools.get_file_name("Output file? ", 'parquet').strip()
     dir_name, save_name = os.path.split(input_file)
     new_dir_name, new_save_name = os.path.split(new_name)
     print(f"Reading {save_name}")
