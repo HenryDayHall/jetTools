@@ -1,10 +1,11 @@
 """ Test the function in AreaMeasures.py """
-from jet_tools import AreaMeasures, Components, FormShower
+from jet_tools import AreaMeasures, Components, FormShower, FormJets
 import numpy as np
 import os
 import awkward as ak
 import numpy.testing as tst
 from test.tools import TempTestDir
+from test.test_FormJets import make_simple_jets
 
 def test_width():
     linear = np.array([0, np.inf])
@@ -111,3 +112,105 @@ def test_append_tag_jet_widths():
         tst.assert_allclose(eventWise.DogJet_TagSigWidth[0], np.sqrt(2))
 
 
+# ghost particle tricks
+
+def test_create_jet_internals():
+    # a set of empty lists should result in empty lists
+    energy, px, py, pz, rapidity, phi =\
+            np.array([]), np.array([]), \
+            np.array([]), np.array([]), np.array([]), np.array([])
+    inputidxs, ints, floats = AreaMeasures.create_jet_internals(
+        energy, px, py, pz, rapidity, phi)
+    assert len(inputidxs) == 0
+    assert len(ints) == 0
+    assert len(floats) == 0
+    # anything else should produce some regular grids
+    rows = 5
+    energy, px, py, pz, rapidity, phi =\
+            np.array([1]*rows), np.array([2]*rows), \
+            np.array([3]*rows), np.array([4]*rows), \
+            np.array([5]*rows), np.array([6]*rows)
+    inputidxs, ints, floats = AreaMeasures.create_jet_internals(
+        energy, px, py, pz, rapidity, phi)
+    assert len(inputidxs) == rows
+    assert len(ints) == rows
+    assert len(floats) == rows
+    for i in range(rows):
+        tst.assert_allclose(floats[i][1:], [5, 6, 1, 2, 3, 4, 0, 1])
+        tst.assert_allclose(ints[i], [inputidxs[i]] + [-1]*4)
+
+
+def test_add_particles_to_jets():
+    n_rows = 4
+    floats = np.zeros((n_rows, 8))
+    jets = make_simple_jets(floats, {}, FormJets.Spectral)
+    # adding nothing should not change the jets
+    new_ints = []
+    new_floats = []
+    AreaMeasures.add_particles_to_jets(jets, new_ints, new_floats,
+                                       massless_additions=True)
+    assert len(jets.Px) == n_rows
+    assert jets.currently_avalible == n_rows
+    # adding one row
+    new_ints = [[-1]*5]
+    new_floats = [[1]*9]
+    new_floats[0][3] = 10  # will fail is tachyonic
+    AreaMeasures.add_particles_to_jets(jets, new_ints, new_floats,
+                                       massless_additions=True)
+    assert len(jets.Px) == n_rows + 1
+    assert jets.currently_avalible == n_rows + 1
+    tst.assert_allclose(jets.Px, [0]*n_rows + [1])
+    tst.assert_allclose(jets.Parent, [-1]*(n_rows + 1))
+    tst.assert_allclose(jets.InputIdx, list(range(n_rows)) + [-1])
+
+
+def test_generate_ghosts():
+    """ Generate the kinematics of a set of ghost particles
+
+    Parameters
+    ----------
+    spacing : float
+        the spacing of the grid
+
+    Returns
+    -------
+    energy : iterable of floats
+        List of energy values of the the desired particles
+    px : iterable of floats
+        List of px values of the the desired particles
+    py : iterable of floats
+        List of py values of the the desired particles
+    pz : iterable of floats
+        List of pz values of the the desired particles
+    rapidity : iterable of floats
+        List of rapidity values of the the desired particles
+    phi : iterable of floats
+        List of phi values of the the desired particles
+    
+    """
+    spacing = 10  # Only one point will fit
+    output = AreaMeasures.generate_ghosts(spacing)
+    for var in output:
+        assert len(var) == 1
+    massless = output[0]**2 - output[1]**2 - output[2]**2 - output[3]**2
+    tst.assert_allclose(massless, 0, atol=1e-5)
+    mask = np.abs(output[2]) > 0.001
+    tst.assert_allclose(output[1][mask]/output[2][mask], np.cos(output[5][mask]))
+    # many points
+    spacing = 1  
+    output = AreaMeasures.generate_ghosts(spacing)
+    assert len(output[0]) > 1
+    for var in output:
+        assert len(var) == len(output[0])
+    tst.assert_allclose(output[5][0], -np.pi)
+    tst.assert_allclose(sorted(set(output[5]))[1], -np.pi+spacing)
+    tst.assert_allclose(output[4][0], -2.5)
+    tst.assert_allclose(sorted(set(output[4]))[1], -2.5+spacing)
+    massless = output[0]**2 - output[1]**2 - output[2]**2 - output[3]**2
+    tst.assert_allclose(massless, 0, atol=1e-5)
+    mask = np.abs(output[2]) > 0.001
+    tst.assert_allclose(output[1][mask]/output[2][mask], np.cos(output[5][mask]))
+
+
+def test_clustering_with_ghosts():
+    pass
