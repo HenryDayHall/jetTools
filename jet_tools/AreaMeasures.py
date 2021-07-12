@@ -610,7 +610,7 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
                               for i in input_idxs[event_n, jet_n]]
                 ghosts[event_n].append(ghost_mask)
                 keep_mask, parents, child1, child2 =\
-                    extract_particles_from_tree(input_idxs[event_n, jet_n],
+                    extract_particles_from_tree(list(input_idxs[event_n, jet_n]),
                                                 old_parents[event_n, jet_n],
                                                 old_child1[event_n, jet_n],
                                                 old_child2[event_n, jet_n],
