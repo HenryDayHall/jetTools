@@ -627,11 +627,19 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
         ghost_free = ak.from_iter(ghost_free)
         # now deal with the trivial quantities
         # put the jets without ghosts in
-        new_content.update({name: getattr(eventWise, name)[ghost_free]
-                            for name in trivial})
-        # put the ghost lists in
-        new_content.update({prefix + name: getattr(eventWise, name)[ghosts]
-                            for name in trivial})
+        for name in trivial:
+            values = getattr(eventWise, name)
+            try:
+                new_content[name] = values[ghost_free]
+            except ValueError:
+                # this isn't a per-track variable
+                # we can ignore it
+                remove_here.remove(name)
+                trivial.remove(name)
+            else:
+                # put the ghost lists in
+                new_content[prefix + name] = values[ghosts]
+                # if the ghost_free worked, this really should work
         # ghosts don't need parents or children
     for name in remove_cols:
         eventWise.remove(name)
