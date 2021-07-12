@@ -327,5 +327,61 @@ def test_extract_particles_from_tree():
     tst.assert_allclose(child2, [])
 
 
-def test_clustering_with_ghosts():
-    pass
+def test_remove_particles_from_jets():
+    contents = {}
+    # check it manages an empty event
+    contents["Event_n"] = [0]
+    contents["DogJet_Parent"] = [[]]
+    contents["DogJet_Child1"] = [[]]
+    contents["DogJet_Child2"] = [[]]
+    contents["DogJet_Rapidity"] = [[]]
+    contents["DogJet_InputIdx"] = [[]]
+    contents["DogJet_Tag"] = [[]]
+    # check it does the right thing with a non-empty event
+    contents["Event_n"] += [1]
+    contents["DogJet_Parent"] += [[[], [-1], [3, -1, 3]]]
+    contents["DogJet_Child1"] += [[[], [-1], [-1, 2, -1]]]
+    contents["DogJet_Child2"] += [[[], [-1], [-1, 4, -1]]]
+    contents["DogJet_Rapidity"] += [[[], [0.5], [0.1, 0.3, 0.4]]]
+    contents["DogJet_InputIdx"] += [[[], [1], [2, 3, 4]]]
+    contents["DogJet_Tag"] += [[[], [10, 20], [34, 50]]]
+    # what we want to remove
+    remove = [1, 2]
+    with TempTestDir("tst") as dir_name:
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+        eventWise.append(**contents)
+        AreaMeasures.remove_particles_from_jets(eventWise, remove)
+        eventWise.selected_index = 0
+        # the first event shoudl still be empty
+        for name in eventWise.columns:
+            value = getattr(eventWise, name)
+            if name == "Event_n":
+                assert value == 0
+            else:
+                assert len(value) == 0
+        # the second event has a predictable structure
+        eventWise.selected_index = 1
+        assert eventWise.Event_n == 1
+        # all relations will have the same format
+        relations = [eventWise.DogJet_Parent,
+                     eventWise.DogJet_Child1,
+                     eventWise.DogJet_Child2]
+        for values in relations:
+            assert len(values[0]) == 0
+            assert len(values[1]) == 0
+            tst.assert_allclose(values[2], [-1])
+        # only one value of rapidity/InputIdx should be left
+        rapidity = eventWise.DogJet_Rapidity
+        assert len(rapidity[0]) == 0
+        assert len(rapidity[1]) == 0
+        tst.assert_allclose(rapidity, [0.4])
+        inputidx = eventWise.DogJet_InputIdx
+        assert len(inputidx[0]) == 0
+        assert len(inputidx[1]) == 0
+        tst.assert_allclose(inputidx, [4])
+        # the tags should be unchanged
+        tags = eventWise.DogJet_Tag
+        assert len(tags[0]) == 0
+        tst.assert_allclose(tags[1], [10, 20])
+        tst.assert_allclose(tags[2], [34, 50])
+
