@@ -609,16 +609,16 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
                 ghost_mask = [i in particle_inputidxs 
                               for i in input_idxs[event_n, jet_n]]
                 ghosts[event_n].append(ghost_mask)
-                keep_mask, new_parents, new_child1, new_child2 =\
+                keep_mask, parents, child1, child2 =\
                     extract_particles_from_tree(input_idxs[event_n, jet_n],
                                                 old_parents[event_n, jet_n],
                                                 old_child1[event_n, jet_n],
                                                 old_child2[event_n, jet_n],
                                                 particle_inputidxs)
                 ghost_free[event_n].append(keep_mask)
-                new_parents[event_n].append(new_parents)
-                new_child1[event_n].append(new_child1)
-                new_child2[event_n].append(new_child2)
+                new_parents[event_n].append(parents)
+                new_child1[event_n].append(child1)
+                new_child2[event_n].append(child2)
         # now the hard parts are sorted
         new_content[parent_col] = new_parents
         new_content[child1_col] = new_child1
