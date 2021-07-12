@@ -351,7 +351,7 @@ def test_remove_particles_from_jets():
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
         AreaMeasures.remove_particles_from_jets(eventWise, remove)
-        eventWise.selected_index = 0
+        eventWise.selected_index = 1
         assert "GhostDogJet_Rapidity" in eventWise.columns
         # the first event shoudl still be empty
         for name in eventWise.columns:
@@ -362,7 +362,7 @@ def test_remove_particles_from_jets():
                 assert len(value) == 0
         # the second event has a predictable structure
         eventWise.selected_index = 1
-        assert eventWise.Event_n == 1
+        assert eventWise.Event_n == 0
         # all relations will have the same format
         relations = [eventWise.DogJet_Parent,
                      eventWise.DogJet_Child1,
