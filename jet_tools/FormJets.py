@@ -1090,16 +1090,16 @@ class PseudoJet:
         if pseudojet_idx in local_obs:
             # just the one
             return [jetInputIdx]
-        to_check = []
+        stack = []
         ignore = []
         child1 = self._ints[pseudojet_idx][child1_col]
         child2 = self._ints[pseudojet_idx][child2_col]
-        if child1 >= 0:
-            to_check.append(child1)
-        if child2 >= 0:
-            to_check.append(child2)
-        while len(to_check) > 0:
-            jetInputIdx = to_check.pop()
+        if child1 != -1:
+            stack.append(child1)
+        if child2 != -1:
+            stack.append(child2)
+        while stack:
+            jetInputIdx = stack.pop()
             pseudojet_idx = self.idx_from_inpIdx(jetInputIdx)
             if (pseudojet_idx in local_obs or not lastOnly):
                 decendents.append(jetInputIdx)
@@ -1107,10 +1107,10 @@ class PseudoJet:
                 ignore.append(jetInputIdx)
             child1 = self._ints[pseudojet_idx][child1_col]
             child2 = self._ints[pseudojet_idx][child2_col]
-            if child1 >= 0 and child1 not in (decendents + ignore):
-                to_check.append(child1)
-            if child2 >= 0 and child2 not in (decendents + ignore):
-                to_check.append(child2)
+            if child1 != -1 and child1 not in (decendents + ignore):
+                stack.append(child1)
+            if child2 != -1 and child2 not in (decendents + ignore):
+                stack.append(child2)
         return decendents
 
     def local_obs_idx(self):
@@ -1123,8 +1123,8 @@ class PseudoJet:
             local idx of the observable pseudojets
         """
         idx_are_obs = [i for i in range(len(self)) if
-                       (self._ints[i][self._Child1_col] < 0 and
-                        self._ints[i][self._Child2_col] < 0)]
+                       (self._ints[i][self._Child1_col] == -1 and
+                        self._ints[i][self._Child2_col] == -1)]
         return idx_are_obs
 
     def _combine(self, pseudojet_index1, pseudojet_index2, distance2):

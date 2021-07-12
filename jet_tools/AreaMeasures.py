@@ -350,6 +350,7 @@ def create_jet_internals(energy, px, py, pz, rapidity, phi):
     # give the particles a set of inputidxs that are negative
     num_additions = px.shape[0]
     particle_inputidxs = np.arange(-2, -num_additions - 2, -1)
+    #particle_inputidxs = np.arange(num_additions) + 10000
     new_ints = [[i] + [-1]*(num_ints-1) for i in particle_inputidxs]
     # work out the float values
     _, pt = Components.pxpy_to_phipt(px, py)
