@@ -352,7 +352,7 @@ def test_remove_particles_from_jets():
         eventWise.append(**contents)
         AreaMeasures.remove_particles_from_jets(eventWise, remove)
         eventWise.selected_index = 0
-        assert "GhostDogJet_Parent" in eventWise.columns
+        assert "GhostDogJet_Rapidity" in eventWise.columns
         # the first event shoudl still be empty
         for name in eventWise.columns:
             value = getattr(eventWise, name)
