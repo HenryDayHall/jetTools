@@ -5,6 +5,7 @@ import awkward as ak
 from matplotlib import pyplot as plt
 import numpy as np
 from jet_tools import FormShower, TrueTag, FormJets, Components, PlottingTools
+import jet_tools
 
 
 def width(linear, cyclic):
@@ -190,11 +191,6 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
         rapidity = getattr(eventWise, jet_name + "_Rapidity")[tagged][is_leaf]
         phi = getattr(eventWise, jet_name + "_Phi")[tagged][is_leaf]
         widths_here = [width(r, p) for r, p in zip(rapidity, phi)]
-        #if np.max(widths_here) > 5.:
-        #    largest = np.argmax(widths_here)
-        #    plt.scatter(rapidity[largest], phi[largest])
-        #    st()
-        #    width(rapidity[largest], phi[largest])
         widths.append(widths_here)
     widths = ak.from_iter(widths)
     eventWise.append(**{name: widths})
@@ -326,7 +322,7 @@ def create_jet_internals(energy, px, py, pz, rapidity, phi):
     Returns
     -------
     particle_inputidxs : numpy array of ints
-        the InputIdx given to the new particles, will always be negative
+        the InputIdx given to the new particles, will always be < -1
     new_ints : list of list of ints
         the list of list of ints for the new particles,
         in the same format as in FormJets.PseudoJet._ints
@@ -353,7 +349,7 @@ def create_jet_internals(energy, px, py, pz, rapidity, phi):
     num_ints = 5
     # give the particles a set of inputidxs that are negative
     num_additions = px.shape[0]
-    particle_inputidxs = np.arange(-1, -num_additions - 1, -1)
+    particle_inputidxs = np.arange(-2, -num_additions - 2, -1)
     new_ints = [[i] + [-1]*(num_ints-1) for i in particle_inputidxs]
     # work out the float values
     _, pt = Components.pxpy_to_phipt(px, py)
@@ -401,6 +397,7 @@ def add_particles_to_jets(jets, new_ints, new_floats, massless_additions=True):
     # recalculate some things
     jets.event_mass = jets._get_event_mass()
     jets.currently_avalible = jets._get_currently_avalible()
+    jets._set_distances()
     return jets
 
 
@@ -474,11 +471,18 @@ def clustering_with_ghosts(clustering_algorithm, spacing):
     particles = generate_ghosts(spacing)
     particle_inputidxs, new_ints, new_floats = create_jet_internals(*particles)
     
-    def modified_init(self, *args, **kwargs):
-        clustering_algorithm.__init__(self, *args, **kwargs)
-        add_particles_to_jets(self, new_ints, new_floats, True)
-    clustering_algorithm.__init__ = modified_init
-    return particle_inputidxs, clustering_algorithm
+    class GhostCluster(clustering_algorithm):
+        def __init__(self, *args, **kwargs):
+            # if assign has been called, need to block it and call later
+            assign = kwargs.get('assign', False)
+            kwargs['assign'] = False
+            # now do normal init
+            super().__init__(*args, **kwargs)
+            # add the ghosts
+            add_particles_to_jets(self, new_ints, new_floats, True)
+            if assign:  # assign if instructed
+                self.assign_parents()
+    return particle_inputidxs, GhostCluster
 
 
 def extract_particles_from_tree(labels, old_parents, old_child1, old_child2,
@@ -509,6 +513,12 @@ def extract_particles_from_tree(labels, old_parents, old_child1, old_child2,
     new_child2 : list of int
         other child of each object, -1 if leaf
     """
+    if not len(set(old_parents) - set(labels) - {-1}) == 0:
+        jet_tools.st()
+    if not len(set(old_child1) - set(labels) - {-1}) == 0:
+        jet_tools.st()
+    if not len(set(old_child2) - set(labels) - {-1}) == 0:
+        jet_tools.st()
     new_parents = list(old_parents)
     new_child1 = list(old_child1)
     new_child2 = list(old_child2)
@@ -634,7 +644,7 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
             except ValueError:
                 # this isn't a per-track variable
                 # we can ignore it
-                remove_here.remove(name)
+                remove_cols.remove(name)
                 trivial.remove(name)
             else:
                 # put the ghost lists in
@@ -646,9 +656,50 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
     eventWise.append(**new_content)
 
 
-def cluster_with_ghosts(jet, ghosts):
-    assert not jets.assigned  # must not have been clustered yet
-    """ Add ghost particles to a jet, cluster and remove
-    ascribe all ghosts in one step """
-    pass
+def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm, dict_jet_params={},
+                       jet_name=None, batch_length=100, silent=False, spacing=0.1):
+    """
+    Apply a clustering algorithm to many events, 
+    also incluse ghost particles to get jet areas.
+
+    Parameters
+    ----------
+    eventWise : EventWise
+        data file with inputs, results are also written here
+    cluster_algorithm: callable
+        function or class that will create the jets
+    dict_jet_params : dict
+        dictionary of input parameters for clustering settings
+        (Default value = {})
+    jet_name : string
+        Prefix name for the jet in eventWise
+        (Default value = None)
+    batch_length : int
+        numebr of events to process
+        (Default value = 100)
+    silent : bool
+        should print statments indicating progrss be suppressed?
+        useful for running in parallel
+        (Default value = False)
+    spacing : float
+        spacing of the ghost particles
+        (Default value = 0.1)
+
+    Returns
+    -------
+    : bool
+        All events in the eventWise have been clustered
+
+    """
+    particle_inputidxs, cluster_algorithm = clustering_with_ghosts(cluster_algorithm, spacing)
+    clustered = FormJets.cluster_multiapply(eventWise=eventWise,
+                                            cluster_algorithm=cluster_algorithm,
+                                            dict_jet_params=dict_jet_params,
+                                            jet_name=jet_name,
+                                            batch_length=batch_length,
+                                            silent=silent)
+    if not silent:
+        print("Clustering finished, removing ghosts")
+    remove_particles_from_jets(eventWise, particle_inputidxs, silent=silent)
+    return clustered
 

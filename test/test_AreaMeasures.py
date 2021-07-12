@@ -5,7 +5,7 @@ import os
 import awkward as ak
 import numpy.testing as tst
 from test.tools import TempTestDir
-from test.test_FormJets import make_simple_jets
+from test.test_FormJets import make_simple_jets, SimpleClusterSamples
 
 def test_width():
     linear = np.array([0, np.inf])
@@ -162,6 +162,61 @@ def test_add_particles_to_jets():
     tst.assert_allclose(jets.Px, [0]*n_rows + [1])
     tst.assert_allclose(jets.Parent, [-1]*(n_rows + 1))
     tst.assert_allclose(jets.InputIdx, list(range(n_rows)) + [-1])
+
+
+def jet_ghost_tests(pseudojets, initial_indices, ghost_indices):
+    # check that what has been returned makes sense
+    labels = list(pseudojets.InputIdx)
+    set_labels = set(labels)
+    assert len(set_labels) == len(labels)
+    assert len(initial_indices - set_labels) == 0
+    assert len(set(ghost_indices) - set_labels) == 0
+    parent = pseudojets.Parent
+    assert set(parent) - set_labels == {-1}
+    child1 = pseudojets.Child1
+    assert set(child1) - set_labels == {-1}
+    child2 = pseudojets.Child2
+    assert set(child2) - set_labels == {-1}
+    # check the parent child relationships are correct
+    remaining_labels = list(labels)
+    for root in pseudojets.root_jetInputIdxs:
+        root_index = labels.index(root)
+        assert parent[root_index] == -1
+        remaining_labels.remove(root)
+        stack = [root_index]
+        while stack:
+            index = stack.pop()
+            c1 = child1[index]
+            if c1 == -1:
+                continue
+            c1_index = labels.index(c1)
+            assert parent[c1_index] == labels[index]
+            remaining_labels.remove(c1)
+            stack.append(c1_index)
+            c2 = child2[index]
+            c2_index = labels.index(c2)
+            assert parent[c2_index] == labels[index]
+            remaining_labels.remove(c2)
+            stack.append(c2_index)
+
+
+def test_clustering_with_ghosts():
+    with TempTestDir("pseudojet") as dir_name:
+        # need a eventWise to call clustering
+        empty_name = "empty.parquet"
+        empty_ew = Components.EventWise(os.path.join(dir_name, empty_name))
+        empty_ew.selected_index = 0
+        ghost_indices, cluster_class = AreaMeasures.clustering_with_ghosts(FormJets.Traditional, 2)
+        # start by finding some data to cluster
+        ints = SimpleClusterSamples.two_degenerate['ints']
+        initial_indices = {row[0] for row in ints}
+        floats = SimpleClusterSamples.two_degenerate['floats']
+        # now call the clustering algorithm
+        pseudojets = cluster_class(empty_ew, ints_floats=(ints, floats))
+        jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
+        pseudojets.assign_parents()
+        jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
+
 
 
 def test_generate_ghosts():
@@ -361,7 +416,7 @@ def test_remove_particles_from_jets():
             else:
                 assert len(value) == 0
         # the second event has a predictable structure
-        eventWise.selected_index = 1
+        eventWise.selected_index = 0
         assert eventWise.Event_n == 0
         # all relations will have the same format
         relations = [eventWise.DogJet_Parent,
@@ -375,11 +430,11 @@ def test_remove_particles_from_jets():
         rapidity = eventWise.DogJet_Rapidity
         assert len(rapidity[0]) == 0
         assert len(rapidity[1]) == 0
-        tst.assert_allclose(rapidity, [0.4])
+        tst.assert_allclose(rapidity[2], [0.4])
         inputidx = eventWise.DogJet_InputIdx
         assert len(inputidx[0]) == 0
         assert len(inputidx[1]) == 0
-        tst.assert_allclose(inputidx, [4])
+        tst.assert_allclose(inputidx[2], [4])
         # the tags should be unchanged
         tags = eventWise.DogJet_Tag
         assert len(tags[0]) == 0
@@ -394,7 +449,7 @@ def test_remove_particles_from_jets():
         assert len(ghost_rapidity[0]) == 0
         tst.assert_allclose(ghost_rapidity[1], [0.5])
         tst.assert_allclose(ghost_rapidity[2], [0.1])
-        
 
-        
+
+
 
