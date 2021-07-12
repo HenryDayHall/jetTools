@@ -329,22 +329,22 @@ def test_extract_particles_from_tree():
 
 def test_remove_particles_from_jets():
     contents = {}
-    # check it manages an empty event
-    contents["Event_n"] = [0]
-    contents["DogJet_Parent"] = [[]]
-    contents["DogJet_Child1"] = [[]]
-    contents["DogJet_Child2"] = [[]]
-    contents["DogJet_Rapidity"] = [[]]
-    contents["DogJet_InputIdx"] = [[]]
-    contents["DogJet_Tag"] = [[]]
     # check it does the right thing with a non-empty event
+    contents["Event_n"] = [0]
+    contents["DogJet_Parent"] = [[[], [-1], [3, -1, 3]]]
+    contents["DogJet_Child1"] = [[[], [-1], [-1, 2, -1]]]
+    contents["DogJet_Child2"] = [[[], [-1], [-1, 4, -1]]]
+    contents["DogJet_Rapidity"] = [[[], [0.5], [0.1, 0.3, 0.4]]]
+    contents["DogJet_InputIdx"] = [[[], [1], [2, 3, 4]]]
+    contents["DogJet_Tag"] = [[[], [10, 20], [34, 50]]]
+    # check it manages an empty event
     contents["Event_n"] += [1]
-    contents["DogJet_Parent"] += [[[], [-1], [3, -1, 3]]]
-    contents["DogJet_Child1"] += [[[], [-1], [-1, 2, -1]]]
-    contents["DogJet_Child2"] += [[[], [-1], [-1, 4, -1]]]
-    contents["DogJet_Rapidity"] += [[[], [0.5], [0.1, 0.3, 0.4]]]
-    contents["DogJet_InputIdx"] += [[[], [1], [2, 3, 4]]]
-    contents["DogJet_Tag"] += [[[], [10, 20], [34, 50]]]
+    contents["DogJet_Parent"] += [[]]
+    contents["DogJet_Child1"] += [[]]
+    contents["DogJet_Child2"] += [[]]
+    contents["DogJet_Rapidity"] += [[]]
+    contents["DogJet_InputIdx"] += [[]]
+    contents["DogJet_Tag"] += [[]]
     # what we want to remove
     remove = [1, 2]
     with TempTestDir("tst") as dir_name:
@@ -352,6 +352,7 @@ def test_remove_particles_from_jets():
         eventWise.append(**contents)
         AreaMeasures.remove_particles_from_jets(eventWise, remove)
         eventWise.selected_index = 0
+        assert "GhostDogJet_Parent" in eventWise.columns
         # the first event shoudl still be empty
         for name in eventWise.columns:
             value = getattr(eventWise, name)
@@ -384,4 +385,16 @@ def test_remove_particles_from_jets():
         assert len(tags[0]) == 0
         tst.assert_allclose(tags[1], [10, 20])
         tst.assert_allclose(tags[2], [34, 50])
+        # test the right ghosts have been added
+        ghost_inputs = eventWise.GhostDogJet_InputIdx
+        assert len(ghost_inputs[0]) == 0
+        tst.assert_allclose(ghost_inputs[1], [1])
+        tst.assert_allclose(ghost_inputs[2], [2])
+        ghost_rapidity = eventWise.GhostDogJet_Rapidity
+        assert len(ghost_rapidity[0]) == 0
+        tst.assert_allclose(ghost_rapidity[1], [0.5])
+        tst.assert_allclose(ghost_rapidity[2], [0.1])
+        
+
+        
 
