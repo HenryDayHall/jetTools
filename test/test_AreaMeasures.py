@@ -211,16 +211,19 @@ def test_generate_ghosts():
     mask = np.abs(output[2]) > 0.001
     tst.assert_allclose(output[1][mask]/output[2][mask], np.cos(output[5][mask]))
 
+
 def test_extract_particles_from_tree():
     # empty events should return empty
-    label, parents, child1, child2, remove = [[]]*5
+    label, old_parents, old_child1, old_child2, remove = [[]]*5
     keep_mask, parents, child1, child2 = \
-        extract_particles_from_tree(label, parents, child1, child2, remove)
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
     assert len(keep_mask) + len(parents) + len(child1) + len(child2) == 0
     # even if things are specified to remove
     remove = [1]
     keep_mask, parents, child1, child2 = \
-        extract_particles_from_tree(label, parents, child1, child2, remove)
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
     assert len(keep_mask) + len(parents) + len(child1) + len(child2) == 0
     # event with nothing from the remove list should return as it went in
     label = [1]
@@ -229,12 +232,99 @@ def test_extract_particles_from_tree():
     old_child2 = [-1]
     remove = [5]
     keep_mask, parents, child1, child2 = \
-        extract_particles_from_tree(label, old_parents, old_child1, old_child2, remove)
-
-
-
-
-
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [True])
+    tst.assert_allclose(parents, [-1])
+    tst.assert_allclose(child1, [-1])
+    tst.assert_allclose(child2, [-1])
+    # events asking the only element to be removes should disappear
+    label = [1]
+    old_parents = [-1]
+    old_child1 = [-1]
+    old_child2 = [-1]
+    remove = [1]
+    keep_mask, parents, child1, child2 = \
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [False])
+    tst.assert_allclose(parents, [])
+    tst.assert_allclose(child1, [])
+    tst.assert_allclose(child2, [])
+    # simple two child graph
+    label = [1, 2, 3]
+    old_parents = [2, -1, 2]
+    old_child1 = [-1, 1, -1]
+    old_child2 = [-1, 3, -1]
+    remove = []
+    keep_mask, parents, child1, child2 = \
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [True, True, True])
+    tst.assert_allclose(parents, old_parents)
+    tst.assert_allclose(child1, old_child1)
+    tst.assert_allclose(child2, old_child2)
+    remove = [1]
+    keep_mask, parents, child1, child2 = \
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [False, False, True])
+    tst.assert_allclose(parents, [-1])
+    tst.assert_allclose(child1, [-1])
+    tst.assert_allclose(child2, [-1])
+    remove = [1, 3]
+    keep_mask, parents, child1, child2 = \
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [False, False, False])
+    tst.assert_allclose(parents, [])
+    tst.assert_allclose(child1, [])
+    tst.assert_allclose(child2, [])
+    # more complex graph
+    label = [1, 2, 3, 4, 5]
+    old_parents = [2, 4, 2, -1, 4]
+    old_child1 = [-1, 1, -1, 2, -1]
+    old_child2 = [-1, 3, -1, 5, -1]
+    remove = []
+    keep_mask, parents, child1, child2 = \
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [True]*5)
+    tst.assert_allclose(parents, old_parents)
+    tst.assert_allclose(child1, old_child1)
+    tst.assert_allclose(child2, old_child2)
+    remove = [1]
+    keep_mask, parents, child1, child2 = \
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [False, False, True, True, True])
+    tst.assert_allclose(parents, [4, -1, 4])
+    tst.assert_allclose(child1, [-1, 3, -1])
+    tst.assert_allclose(child2, [-1, 5, -1])
+    remove = [5]
+    keep_mask, parents, child1, child2 = \
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [True, True, True, False, False])
+    tst.assert_allclose(parents, [2, -1, 2])
+    tst.assert_allclose(child1, [-1, 1, -1])
+    tst.assert_allclose(child2, [-1, 3, -1])
+    remove = [3, 5]
+    keep_mask, parents, child1, child2 = \
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [True, False, False, False, False])
+    tst.assert_allclose(parents, [-1])
+    tst.assert_allclose(child1, [-1])
+    tst.assert_allclose(child2, [-1])
+    remove = [1, 3, 5]
+    keep_mask, parents, child1, child2 = \
+        AreaMeasures.extract_particles_from_tree(
+                label, old_parents, old_child1, old_child2, remove)
+    tst.assert_allclose(keep_mask, [False]*5)
+    tst.assert_allclose(parents, [])
+    tst.assert_allclose(child1, [])
+    tst.assert_allclose(child2, [])
 
 
 def test_clustering_with_ghosts():

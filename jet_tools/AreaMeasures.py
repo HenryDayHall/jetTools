@@ -541,18 +541,18 @@ def extract_particles_from_tree(labels, old_parents, old_child1, old_child2,
             # need to skip through
             grandparent = new_parents[ghost_parent_index]
             new_parents[other_child_index] = grandparent
-            # and in the other direction;
-            grandparent_index = labels.index(grandparent)
-            parent_is_child1 = new_child1[grandparent_index] == ghost_parent
-            if parent_is_child1:
-                new_child1[grandparent_index] = other_child
-            else:
-                new_child2[grandparent_index] = other_child
+            # we only need to go back down if this vertex is not the root
+            if grandparent != -1:
+                grandparent_index = labels.index(grandparent)
+                parent_is_child1 = new_child1[grandparent_index] == ghost_parent
+                if parent_is_child1:
+                    new_child1[grandparent_index] = other_child
+                else:
+                    new_child2[grandparent_index] = other_child
     # now filter the new lists
     new_child1 = [new_child1[i] for i in keep_indices]
     new_child2 = [new_child2[i] for i in keep_indices]
     new_parents = [new_parents[i] for i in keep_indices]
-    labels = [labels[i] for i in keep_indices]
     keep_mask = np.zeros(len(labels), dtype=bool)
     keep_mask[keep_indices] = True
     return keep_mask, new_parents, new_child1, new_child2
