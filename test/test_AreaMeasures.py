@@ -357,7 +357,7 @@ def test_remove_particles_from_jets():
         for name in eventWise.columns:
             value = getattr(eventWise, name)
             if name == "Event_n":
-                assert value == 0
+                assert value == 1
             else:
                 assert len(value) == 0
         # the second event has a predictable structure
