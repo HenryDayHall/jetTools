@@ -211,6 +211,31 @@ def test_generate_ghosts():
     mask = np.abs(output[2]) > 0.001
     tst.assert_allclose(output[1][mask]/output[2][mask], np.cos(output[5][mask]))
 
+def test_extract_particles_from_tree():
+    # empty events should return empty
+    label, parents, child1, child2, remove = [[]]*5
+    keep_mask, parents, child1, child2 = \
+        extract_particles_from_tree(label, parents, child1, child2, remove)
+    assert len(keep_mask) + len(parents) + len(child1) + len(child2) == 0
+    # even if things are specified to remove
+    remove = [1]
+    keep_mask, parents, child1, child2 = \
+        extract_particles_from_tree(label, parents, child1, child2, remove)
+    assert len(keep_mask) + len(parents) + len(child1) + len(child2) == 0
+    # event with nothing from the remove list should return as it went in
+    label = [1]
+    old_parents = [-1]
+    old_child1 = [-1]
+    old_child2 = [-1]
+    remove = [5]
+    keep_mask, parents, child1, child2 = \
+        extract_particles_from_tree(label, old_parents, old_child1, old_child2, remove)
+
+
+
+
+
+
 
 def test_clustering_with_ghosts():
     pass

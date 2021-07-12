@@ -483,6 +483,32 @@ def clustering_with_ghosts(clustering_algorithm, spacing):
 
 def extract_particles_from_tree(labels, old_parents, old_child1, old_child2,
                                 to_extract):
+    """ Given a binary tree, remove some leaf nodes, and then create a new binary tree.
+
+    Parameters
+    ----------
+    labels : list of int
+        integers by which the objects are refered
+    old_parents : list of int
+        parent of each object, -1 if root
+    old_child1 : list of int
+        one child of each object, -1 if leaf
+    old_child2 : list of int
+        other child of each object, -1 if leaf
+    to_extract : list of int
+        list of labels of the leaves that need deleting
+
+    Returns
+    -------
+    keep_mask : numpy array of bool
+        mask indicating which parts of the original tree have been retained
+    new_parents : list of int
+        parent of each object, -1 if root
+    new_child1 : list of int
+        one child of each object, -1 if leaf
+    new_child2 : list of int
+        other child of each object, -1 if leaf
+    """
     new_parents = list(old_parents)
     new_child1 = list(old_child1)
     new_child2 = list(old_child2)
@@ -493,6 +519,9 @@ def extract_particles_from_tree(labels, old_parents, old_child1, old_child2,
         ghost_index = labels.index(next_ghost)
         keep_indices.remove(ghost_index)
         ghost_parent = new_parents[ghost_index]
+        if ghost_parent == -1:
+            # got to the root!
+            continue
         # in the end the parent needs removing too
         ghost_parent_index = labels.index(ghost_parent)
         # if the other child a ghost?
