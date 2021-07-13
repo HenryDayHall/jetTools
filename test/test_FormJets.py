@@ -236,7 +236,7 @@ class SimpleClusterSamples:
 
 
 def set_JetInputs(eventWise, floats):
-    columns = [name.replace("Pseudojet", "JetInputs") for name in FormJets.PseudoJet.float_columns
+    columns = ["JetInputs_" + name for name in FormJets.PseudoJet.float_columns
                if "Distance" not in name]
     if len(floats):
         contents = {name: ak.from_iter([floats[:, i]]) for i, name in enumerate(columns)}
@@ -281,11 +281,14 @@ def clustering_algorithm(empty_ew, make_pseudojets, compare_distance=False, comp
         two_pseudojet = make_pseudojets(empty_ew, config['DeltaR'], config['ExpofPTMultiplier'],
                                         ints=SimpleClusterSamples.two_degenerate['ints'],
                                         floats=SimpleClusterSamples.two_degenerate['floats'])
-        SimpleClusterSamples.match_ints_floats(two_pseudojet._ints, two_pseudojet._floats,
-                                               SimpleClusterSamples.degenerate_join['ints'],
-                                               SimpleClusterSamples.degenerate_join['floats'],
-                                               compare_size=compare_size,
-                                               compare_distance=compare_distance)
+        try:
+            SimpleClusterSamples.match_ints_floats(two_pseudojet._ints, two_pseudojet._floats,
+                                                   SimpleClusterSamples.degenerate_join['ints'],
+                                                   SimpleClusterSamples.degenerate_join['floats'],
+                                                   compare_size=compare_size,
+                                                   compare_distance=compare_distance)
+        except:
+            jet_tools.st()
         jets = two_pseudojet.split()
         assert len(jets) == 1
         SimpleClusterSamples.match_ints_floats(jets[0]._ints, jets[0]._floats,
@@ -496,13 +499,13 @@ def apply_internal(jet_class, *internal_tests, additional_jet_params=None):
                         jets = make_simple_jets(floats, jet_params, jet_class=jet_class)
                         # run the tests
                         for internal_test in internal_tests:
-                            try:
-                                internal_test(jets, jet_params)
-                            except Exception:
-                                jet_tools.st()
-                                jets = make_simple_jets(np.array([floatsA, floatsB]), jet_params,
-                                                        jet_class=jet_class)
-                                internal_test(jets, jet_params)
+                            #try:
+                            internal_test(jets, jet_params)
+                            #except Exception:
+                            #    jet_tools.st()
+                            #    jets = make_simple_jets(np.array([floatsA, floatsB]), jet_params,
+                            #                            jet_class=jet_class)
+                            #    internal_test(jets, jet_params)
 
 
 # PseudoJet ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -986,14 +989,14 @@ def test_write_event():
                 # this won't be in the jets
                 assert len(found) == 0
                 continue
-            is_int = any(full_col.split('_', 1)[1] == col for full_col in jets.int_columns)
+            is_int = any(full_col == col for full_col in jets.int_columns)
             col_num = getattr(jets, '_'+col+'_col')
             expected = ints[:, col_num] if is_int else floats[:, col_num]
             tst.assert_allclose(found, expected, err_msg=f'Missmatch in {col}, is_int={is_int}')
         for key in jet_params:
             found = getattr(ew, jet_name+'_'+key)
             assert found == jet_params[key], \
-                    f"{key}; Found {found}, expected {jet_params[key]}"
+                f"{key}; Found {found}, expected {jet_params[key]}"
         # then check params should return true as well
         assert jets.check_params(ew)
         # try changing one of the parameters in the jet
@@ -1697,7 +1700,8 @@ def test_cluster_multiapply():
             end_int2 = np.array(jets._ints)
             end_float2 = np.array(jets._floats)
         # do both together with multiapply
-        columns = [name.replace("Pseudojet", "JetInputs") for name in FormJets.PseudoJet.float_columns
+        columns = ["JetInputs_" + name for name in
+                   FormJets.PseudoJet.float_columns
                    if "Distance" not in name]
         contents = {name: ak.from_iter([floats1[:, i], floats2[:, i]])
                     for i, name in enumerate(columns)}

@@ -417,14 +417,12 @@ def test_split():
         flat_ew = ak.flatten(ew1.c4)
         flat_content = ak.flatten(content_4[5:7])
         try:
-            flat_ew = ak.flatten(flat_ew)
             flat_content = ak.flatten(flat_content)
+            flat_ew = ak.flatten(flat_ew)
         except ValueError:  # already flat
             pass
         tst.assert_allclose(flat_ew, flat_content)
         
-        tst.assert_allclose(ak.flatten(ak.flatten(ew1.c4)),
-                            ak.flatten(ak.flatten(content_4[5:7])))
         assert paths[2] is None
         ew3 = Components.EventWise.from_file(paths[3])
         assert len(ew3.c1) == 3
@@ -435,8 +433,8 @@ def test_split():
         flat_ew = ak.flatten(ew3.c4)
         flat_content = ak.flatten(content_4[7:])
         try:
-            flat_ew = ak.flatten(flat_ew)
             flat_content = ak.flatten(flat_content)
+            flat_ew = ak.flatten(flat_ew)
         except ValueError:  # already flat
             pass
         tst.assert_allclose(flat_ew, flat_content)
@@ -455,22 +453,26 @@ def test_split():
         flat_ew = ak.flatten(ew0.c4)
         flat_content = ak.flatten(content_4[:5])
         try:
-            flat_ew = ak.flatten(flat_ew)
             flat_content = ak.flatten(flat_content)
+            flat_ew = ak.flatten(flat_ew)
         except ValueError:  # already flat
             pass
         tst.assert_allclose(flat_ew, flat_content)
 
         # also check it throws an AssertionError if columns are diferent lengths
         try:
-            paths = ew.split([0, 5, 7, 7], [5, 7, 7, 10], ["c1", "c3", "c4"] , "dog")
-            raise AssertionError("Should have raise error as c2 is a diferent length")
+            paths = ew.split([0, 5, 7, 7], [5, 7, 7, 10],
+                             ["c1", "c3", "c4"], "dog")
+            raise AssertionError(
+                "Should have raise error as c2 is a diferent length")
         except AssertionError:
             pass
         # check it throws an error if the lower and upper bounds don't make sense
         try:
-            paths = ew.split([0, 8, 7, 7], [5, 7, 7, 10], ["c1", "c3", "c4"] , "dog")
-            raise AssertionError("Should have raised error as bounds are invalid")
+            paths = ew.split([0, 8, 7, 7], [5, 7, 7, 10],
+                             ["c1", "c3", "c4"], "dog")
+            raise AssertionError(
+                "Should have raised error as bounds are invalid")
         except ValueError:
             pass
 

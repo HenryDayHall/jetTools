@@ -155,7 +155,7 @@ def test_filter_neutrinos():
 def test_create_JetInputs():
     with TempTestDir("create_JetInputs") as dir_name:
         name = "test.parquet"
-        columns = [name[len("Pseudojet_"):] for name in FormJets.PseudoJet.float_columns
+        columns = [name for name in FormJets.PseudoJet.float_columns
                    if "Distance" not in name and "Size" not in name]
         columns_unchanged = [c for c in columns]  # because the ew will change the columns list
         floats = SimpleClusterSamples.two_oposite['floats']
@@ -181,11 +181,11 @@ def test_create_JetInputs():
             assert hasattr(ew, ji_name)
             tst.assert_allclose(getattr(ew, ji_name).tolist(), [floats.T[idx][1:2]])
         # test batching
-        columns = [name[len("Pseudojet_"):] for name in FormJets.PseudoJet.float_columns
+        columns = [name for name in FormJets.PseudoJet.float_columns
                    if "Distance" not in name]
         contents = {name: ak.from_iter([x, x, x]) for name, x in zip(columns, floats.T)}
         ew = Components.EventWise(os.path.join(dir_name, name),
-                columns=columns, contents=contents)
+                                  columns=columns, contents=contents)
         FormJetInputs.create_jetInputs(ew, filter_functions=[return_all], batch_length=0)
         for name in columns_unchanged:
             ji_name = "JetInputs_" + name

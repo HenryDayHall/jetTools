@@ -362,44 +362,44 @@ def create_jet_internals(energy, px, py, pz, rapidity, phi):
     return particle_inputidxs, new_ints, new_floats
 
 
-def add_particles_to_jets(jets, new_ints, new_floats, massless_additions=True):
-    """ Given a set of inputs in the list structure needed to place 
-    into FormJets.PseudoJet object, and a jets object that inherits
-    from FormJets.PseudoJet, add the new particles
-
-    Parameters
-    ----------
-    jets : FormJets.PseudoJet
-        preexisting jets to add particles to
-    new_ints : list of list of ints
-        the list of list of ints for the new particles,
-        in the same format as in FormJets.PseudoJet._ints
-    new_floats : list of list of floats
-        the list of list of floats for the new particles,
-        in the same format as in FormJets.PseudoJet._floats
-    
-    Returns
-    -------
-    jets : FormJets.PseudoJet
-        jets with added particles
-    """
-    if jets.from_PseudoRapidity and not massless_additions:
-        # rapidity and pseudorapidity should be the same for massless particles
-        pt = np.fromiter((row[0] for row in new_floats),
-                         dtype=float)
-        pz = np.fromiter((row[6] for row in new_floats),
-                         dtype=float)
-        theta = Components.ptpz_to_theta(pt, pz)
-        rapidity_var = Components.theta_to_pseudorapidity(theta)
-        for i in range(len(new_floats)):
-            new_floats[i][1] = rapidity_var[i]
-    jets._ints += new_ints
-    jets._floats += new_floats
-    # recalculate some things
-    jets.event_mass = jets._get_event_mass()
-    jets.currently_avalible = jets._get_currently_avalible()
-    jets._set_distances()
-    return jets
+#def add_particles_to_jets(jets, new_ints, new_floats, massless_additions=True):
+#    """ Given a set of inputs in the list structure needed to place 
+#    into FormJets.PseudoJet object, and a jets object that inherits
+#    from FormJets.PseudoJet, add the new particles
+#
+#    Parameters
+#    ----------
+#    jets : FormJets.PseudoJet
+#        preexisting jets to add particles to
+#    new_ints : list of list of ints
+#        the list of list of ints for the new particles,
+#        in the same format as in FormJets.PseudoJet._ints
+#    new_floats : list of list of floats
+#        the list of list of floats for the new particles,
+#        in the same format as in FormJets.PseudoJet._floats
+#    
+#    Returns
+#    -------
+#    jets : FormJets.PseudoJet
+#        jets with added particles
+#    """
+#    if jets.from_PseudoRapidity and not massless_additions:
+#        # rapidity and pseudorapidity should be the same for massless particles
+#        pt = np.fromiter((row[0] for row in new_floats),
+#                         dtype=float)
+#        pz = np.fromiter((row[6] for row in new_floats),
+#                         dtype=float)
+#        theta = Components.ptpz_to_theta(pt, pz)
+#        rapidity_var = Components.theta_to_pseudorapidity(theta)
+#        for i in range(len(new_floats)):
+#            new_floats[i][1] = rapidity_var[i]
+#    jets._ints += new_ints
+#    jets._floats += new_floats
+#    # recalculate some things
+#    jets.event_mass = jets._get_event_mass()
+#    jets.currently_avalible = jets._get_currently_avalible()
+#    jets._set_distances()
+#    return jets
 
 
 def generate_ghosts(spacing):
@@ -474,15 +474,22 @@ def clustering_with_ghosts(clustering_algorithm, spacing):
     
     class GhostCluster(clustering_algorithm):
         def __init__(self, *args, **kwargs):
-            # if assign has been called, need to block it and call later
-            assign = kwargs.get('assign', False)
-            kwargs['assign'] = False
-            # now do normal init
+            # if the ints and floats are specified then
+            # this jet is calling itself from split
+            if 'ints_floats' not in kwargs:
+                # if assign has been called, need to block it and call later
+                assign = kwargs.get('assign', False)
+                kwargs['assign'] = False
+                # now do normal init
+                super().__init__(*args, **kwargs)
+                # using the ints and floats generated here, init again
+                # it's very important to make a copy of new_ints and new_floats, 
+                # or the behavior will be weird as fuck
+                ints = self._ints + [row[:] for row in new_ints]
+                floats = self._floats + [row[:] for row in new_floats]
+                kwargs['ints_floats'] = (ints, floats)
+                kwargs['assign'] = assign
             super().__init__(*args, **kwargs)
-            # add the ghosts
-            add_particles_to_jets(self, new_ints, new_floats, True)
-            if assign:  # assign if instructed
-                self.assign_parents()
     return particle_inputidxs, GhostCluster
 
 
@@ -514,12 +521,6 @@ def extract_particles_from_tree(labels, old_parents, old_child1, old_child2,
     new_child2 : list of int
         other child of each object, -1 if leaf
     """
-    if not len(set(old_parents) - set(labels) - {-1}) == 0:
-        jet_tools.st()
-    if not len(set(old_child1) - set(labels) - {-1}) == 0:
-        jet_tools.st()
-    if not len(set(old_child2) - set(labels) - {-1}) == 0:
-        jet_tools.st()
     new_parents = list(old_parents)
     new_child1 = list(old_child1)
     new_child2 = list(old_child2)
@@ -620,12 +621,15 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
                 ghost_mask = [i in particle_inputidxs 
                               for i in input_idxs[event_n, jet_n]]
                 ghosts[event_n].append(ghost_mask)
-                keep_mask, parents, child1, child2 =\
-                    extract_particles_from_tree(list(input_idxs[event_n, jet_n]),
-                                                old_parents[event_n, jet_n],
-                                                old_child1[event_n, jet_n],
-                                                old_child2[event_n, jet_n],
-                                                particle_inputidxs)
+                try:
+                    keep_mask, parents, child1, child2 =\
+                        extract_particles_from_tree(list(input_idxs[event_n, jet_n]),
+                                                    old_parents[event_n, jet_n],
+                                                    old_child1[event_n, jet_n],
+                                                    old_child2[event_n, jet_n],
+                                                    particle_inputidxs)
+                except:
+                    jet_tools.st()
                 ghost_free[event_n].append(keep_mask)
                 new_parents[event_n].append(parents)
                 new_child1[event_n].append(child1)

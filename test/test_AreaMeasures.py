@@ -140,29 +140,29 @@ def test_create_jet_internals():
         tst.assert_allclose(ints[i], [inputidxs[i]] + [-1]*4)
 
 
-def test_add_particles_to_jets():
-    n_rows = 4
-    floats = np.zeros((n_rows, 8))
-    jets = make_simple_jets(floats, {}, FormJets.Spectral)
-    # adding nothing should not change the jets
-    new_ints = []
-    new_floats = []
-    AreaMeasures.add_particles_to_jets(jets, new_ints, new_floats,
-                                       massless_additions=True)
-    assert len(jets.Px) == n_rows
-    assert jets.currently_avalible == n_rows
-    # adding one row
-    new_ints = [[-1]*5]
-    new_floats = [[1]*9]
-    new_floats[0][3] = 10  # will fail is tachyonic
-    AreaMeasures.add_particles_to_jets(jets, new_ints, new_floats,
-                                       massless_additions=True)
-    assert len(jets.Px) == n_rows + 1
-    assert jets.currently_avalible == n_rows + 1
-    tst.assert_allclose(jets.Px, [0]*n_rows + [1])
-    tst.assert_allclose(jets.Parent, [-1]*(n_rows + 1))
-    tst.assert_allclose(jets.InputIdx, list(range(n_rows)) + [-1])
-
+#def test_add_particles_to_jets():
+#    n_rows = 4
+#    floats = np.zeros((n_rows, 8))
+#    jets = make_simple_jets(floats, {}, FormJets.Spectral)
+#    # adding nothing should not change the jets
+#    new_ints = []
+#    new_floats = []
+#    AreaMeasures.add_particles_to_jets(jets, new_ints, new_floats,
+#                                       massless_additions=True)
+#    assert len(jets.Px) == n_rows
+#    assert jets.currently_avalible == n_rows
+#    # adding one row
+#    new_ints = [[-1]*5]
+#    new_floats = [[1]*9]
+#    new_floats[0][3] = 10  # will fail is tachyonic
+#    AreaMeasures.add_particles_to_jets(jets, new_ints, new_floats,
+#                                       massless_additions=True)
+#    assert len(jets.Px) == n_rows + 1
+#    assert jets.currently_avalible == n_rows + 1
+#    tst.assert_allclose(jets.Px, [0]*n_rows + [1])
+#    tst.assert_allclose(jets.Parent, [-1]*(n_rows + 1))
+#    tst.assert_allclose(jets.InputIdx, list(range(n_rows)) + [-1])
+#
 
 def jet_ghost_tests(pseudojets, initial_indices, ghost_indices):
     # check that what has been returned makes sense

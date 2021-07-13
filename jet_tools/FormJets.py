@@ -14,7 +14,6 @@ import numpy as np
 from jet_tools import Components, TrueTag, InputTools, Constants, FormShower, PlottingTools, FormJetInputs
 
 
-# TODO try to rationalise when np should be used vs awkward
 TRUTH_COLOUR = 'limegreen'
 SPECTRAL_COLOUR = 'dodgerblue'
 FAST_COLOUR = 'tomato'
@@ -38,7 +37,7 @@ def knn(distances, num_neighbours):
 
 class Custom_KMeans:
     """ Compute kmeans with a custom distance function,
-    the mean of the centroids is a euclidien mean, but the 
+    the mean of the centroids is a euclidien mean, but the
     scores and allocations are done with the given  distance function"""
     def __init__(self, distance_function, max_iter=500, max_restarts=500, silent=True):
         self.distance_function = distance_function
@@ -58,11 +57,7 @@ class Custom_KMeans:
         patience = 5
         scores = []
         for _ in range(self.max_restarts):
-            try:
-                score, aloc, cen = self._attempt(n_clusters)
-            except:
-                print("?")
-                score, aloc, cen = self._attempt(n_clusters)
+            score, aloc, cen = self._attempt(n_clusters)
             if np.isclose(score, min_score):
                 # the elif condition below will always be hit first
                 allocations.append(aloc)
@@ -142,18 +137,12 @@ def parity(identities_a, coordinates_a, identities_b, coordinates_b):
 
 class PseudoJet:
     """ Base class for jets, needs to be extended to be usable """
-    int_columns = ["Pseudojet_InputIdx",
-                   "Pseudojet_Parent", "Pseudojet_Child1", "Pseudojet_Child2",
-                   "Pseudojet_Rank"]
-    float_columns = ["Pseudojet_PT",
-                     "Pseudojet_Rapidity",
-                     "Pseudojet_Phi",
-                     "Pseudojet_Energy",
-                     "Pseudojet_Px",
-                     "Pseudojet_Py",
-                     "Pseudojet_Pz",
-                     "Pseudojet_JoinDistance",
-                     "Pseudojet_Size"]
+    int_columns = ["InputIdx",
+                   "Parent", "Child1", "Child2",
+                   "Rank"]
+    float_columns = ["PT", "Rapidity", "Phi",
+                     "Energy", "Px", "Py", "Pz",
+                     "JoinDistance", "Size"]
     def __init__(self, eventWise, selected_index=None,
                  jet_name='PseudoJet', from_PseudoRapidity=False,
                  ints_floats=None, **kwargs):
@@ -188,22 +177,13 @@ class PseudoJet:
         # jets can have a varient name
         # this allows multiple saves in the same file
         self.jet_name = jet_name
-        # suspect this is no longer needed
-        #self.jet_parameters = {}
-        #dict_jet_params = kwargs.get('dict_jet_params', {})
-        #for key in dict_jet_params:  # create the formatting of a eventWise column
-        #    formatted_key = key.replace(' ', '')
-        #    # if letters after the first one are uppercase leave them up!
-        #    formatted_key = formatted_key[0].capitalize() + formatted_key[1:]
-        #    self.jet_parameters[formatted_key] = dict_jet_params[key]
         self.jet_parameters = kwargs.get('dict_jet_params', {})
-        self.int_columns = [c.replace('Pseudojet', self.jet_name) for c in self.int_columns]
-        self.float_columns = [c.replace('Pseudojet', self.jet_name) for c in self.float_columns]
         self.from_PseudoRapidity = from_PseudoRapidity
         if self.from_PseudoRapidity:
-            idx = next(i for i, c in enumerate(self.float_columns) if c.endswith("_Rapidity"))
-            self.float_columns[idx] = self.float_columns[idx].replace("_Rapidity",
-                                                                      "_PseudoRapidity")
+            idx = next(i for i, c in enumerate(self.float_columns)
+                       if c.endswith("Rapidity"))
+            self.float_columns[idx] =\
+                self.float_columns[idx].replace("Rapidity", "PseudoRapidity")
         # make a table of ints and a table of floats
         # lists not arrays, becuase they will grow
         self._set_column_numbers()
@@ -216,7 +196,7 @@ class PseudoJet:
         if selected_index is not None:
             self.eventWise.selected_index = selected_index
         assert self.eventWise.selected_index is not None, \
-                "Must specify an index (event number) for the eventWise"
+            "Must specify an index (event number) for the eventWise"
         if ints_floats is not None:
             assert len(ints_floats) == 2
             self._ints = ints_floats[0]
@@ -227,12 +207,12 @@ class PseudoJet:
             if isinstance(self._floats, np.ndarray):
                 self._floats = self._floats.tolist()
             self.root_jetInputIdxs = kwargs.get('root_jetInputIdxs', [])
-            self.n_inputs = 0  # there are no raw inputs
+            n_inputs = 0  # there are no raw inputs
         else:
-            assert "JetInputs_PT" in eventWise.columns, "eventWise must have JetInputs"
-            assert isinstance(eventWise.selected_index, int), "selected index should be int"
-            self.n_inputs = len(eventWise.JetInputs_PT)
-            self._ints = [[i, -1, -1, -1, -1] for i in range(self.n_inputs)]
+            assert "JetInputs_PT" in eventWise.columns,\
+                "eventWise must have JetInputs"
+            n_inputs = len(eventWise.JetInputs_PT)
+            self._ints = [[i, -1, -1, -1, -1] for i in range(n_inputs)]
             if self.from_PseudoRapidity:
                 rapidity_var = eventWise.JetInputs_PseudoRapidity
             else:
@@ -244,8 +224,8 @@ class PseudoJet:
                             eventWise.JetInputs_Px,
                             eventWise.JetInputs_Py,
                             eventWise.JetInputs_Pz,
-                            np.zeros(self.n_inputs),  # Join distance
-                            np.ones(self.n_inputs)]  # Size
+                            np.zeros(n_inputs),  # Join distance
+                            np.ones(n_inputs)]  # Size
             # transpose a list of iterables
             self._floats = list(map(list, zip(*self._floats)))
             # as we go note the root notes of the pseudojets
@@ -256,11 +236,11 @@ class PseudoJet:
         # from this one before calling this constructor
         self.event_mass = self._get_event_mass()
         self.beam_PT_factor, self.PT_factor = self._define_PT_factor()
-        self.beam_distance2, self.physical_distance2 = self._define_physical_distance()
+        self.beam_distance2, self.physical_distance2 =\
+            self._define_physical_distance()
         # keep track of how many clusters don't yet have a parent
         self.currently_avalible = self._get_currently_avalible()
-        checkpoints = kwargs.get('checkpoints', None)
-        self._set_distances(checkpoints=checkpoints)
+        self._set_distances()
         if kwargs.get("assign", False):
             self.assign_parents()
 
@@ -292,11 +272,16 @@ class PseudoJet:
         while self.currently_avalible > 0:
             removed = self._step_assign_parents()
             if removed is not None:
-                decendents = self.get_decendants(lastOnly=True, pseudojet_idx=removed)
-                decendents_idx = [self.idx_from_inpIdx(d) for d in decendents]
-                draps = [self._floats[d][self._Rapidity_col] for d in decendents_idx]
-                dphis = [self._floats[d][self._Phi_col] for d in decendents_idx]
-                dpts = [1/self._floats[d][self._PT_col]**2 for d in decendents_idx]
+                decendents = self.get_decendants(lastOnly=True,
+                                                 pseudojet_idx=removed)
+                decendents_idx = [self.idx_from_inpIdx(d)
+                                  for d in decendents]
+                draps = [self._floats[d][self._Rapidity_col]
+                         for d in decendents_idx]
+                dphis = [self._floats[d][self._Phi_col]
+                         for d in decendents_idx]
+                dpts = [1/self._floats[d][self._PT_col]**2
+                        for d in decendents_idx]
                 plt.scatter(draps, dphis, dpts, marker='D')
                 print(f"Added jet of {len(decendents)} tracks," +
                       f"{self.currently_avalible} pseudojets unfinished")
@@ -307,7 +292,8 @@ class PseudoJet:
     def _step_assign_parents(self):
         """ Take a single step to join pseudojets """
         # now find the smallest distance
-        row, column = np.unravel_index(np.argmin(self._distances2), self._distances2.shape)
+        row, column = np.unravel_index(np.argmin(self._distances2),
+                                       self._distances2.shape)
         if row == column:
             self._remove_pseudojet(row)
             return row
@@ -315,18 +301,19 @@ class PseudoJet:
         return None
 
     def _get_event_mass(self):
-        """ Should be called in constructor, and assigned to self.event_mass, 
+        """ Should be called in constructor, and assigned to self.event_mass,
         don't need to call again"""
-        floats = np.array(self._floats)[self.Child1==-1]
+        floats = np.array(self._floats)[self.Child1 == -1]
         if len(floats) == 0:
             return 0.
-        invarient_mass2 = (np.sum(floats[:, self._Energy_col])**2 
-                           - np.sum(floats[:, self._Px_col])**2 
-                           - np.sum(floats[:, self._Py_col])**2 
+        invarient_mass2 = (np.sum(floats[:, self._Energy_col])**2
+                           - np.sum(floats[:, self._Px_col])**2
+                           - np.sum(floats[:, self._Py_col])**2
                            - np.sum(floats[:, self._Pz_col])**2)
         if invarient_mass2 > 0:
             invarient_mass = np.sqrt(invarient_mass2)
-        elif invarient_mass2 > -1e-4:  # massless events are a weird specal case
+        elif invarient_mass2 > -1e-4:
+            # massless events are a weird specal case
             invarient_mass = 1.  # give them mass 1. to avoid nan issues.
         else:
             sum_energies = np.sum(floats[:, self._Energy_col])
@@ -334,9 +321,10 @@ class PseudoJet:
             sum_py = np.sum(floats[:, self._Py_col])
             sum_pz = np.sum(floats[:, self._Pz_col])
             written_sum = "e**2 - px**2 - py**2 - pz**2 =\n" +\
-                    f"{sum_energies}**2 - {sum_px}**2 - {sum_py}**2 - {sum_pz}**2" +\
-                    f"={invarient_mass2}"
-            raise ValueError(f"PhyDistance mass of event is tachyonic\n{written_sum}")
+                f"{sum_energies}**2 - {sum_px}**2 - {sum_py}**2 - {sum_pz}**2"\
+                + f"={invarient_mass2}"
+            raise ValueError(
+                f"PhyDistance mass of event is tachyonic\n{written_sum}")
         return invarient_mass
 
     def _define_PT_factor(self):
@@ -346,7 +334,8 @@ class PseudoJet:
             inv_invar_exp = self.event_mass**-exponent
         except ZeroDivisionError:
             # if the event is massless it should have one particle at most
-            assert len(self._floats) < 2, "why is a multiparticle event massless?"
+            assert len(self._floats) < 2,\
+                "why is a multiparticle event massless?"
             inv_invar_exp = np.nan  # clusterign is meaningless here anyway
         def beam_PT_factor(pt):
             return inv_invar_exp*pt**exponent
@@ -358,7 +347,7 @@ class PseudoJet:
             return beam_PT_factor, min_PT_factor
         elif self.ExpofPTFormat == 'Luclus':
             def luclus_PT_factor(row_pt, column_pt):
-                factor = ((row_pt*column_pt)**exponent)*\
+                factor = ((row_pt*column_pt)**exponent) *\
                          (row_pt + column_pt)**-exponent
                 factor *= inv_invar_exp
                 return factor
@@ -371,7 +360,6 @@ class PseudoJet:
         """
         pt_col = self._PT_col
         # set up a few more variables
-        exponent = self.ExpofPTMultiplier * 2
         exponent_now = self.ExpofPTPosition == 'input'
         deltaR2 = self.DeltaR**2
         # same for everything but Luclus
@@ -404,7 +392,8 @@ class PseudoJet:
                 Parameters
                 ----------
                 row : list of floats
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -412,7 +401,8 @@ class PseudoJet:
                     the distance squared to the beam
 
                 """
-                num_particles = len(rows) if hasattr(rows[0], '__iter__') else 1
+                num_particles = (len(rows) if hasattr(rows[0], '__iter__')
+                                 else 1)
                 return np.full(num_particles, deltaR2)
         if self.PhyDistance == 'invarient':
             px_col = self._Px_col
@@ -423,8 +413,10 @@ class PseudoJet:
                 inv_invar2 = self.event_mass**-2
             except ZeroDivisionError:
                 # if the event is massless it should have one particle at most
-                assert len(self._floats) < 2, "why is a multiparticle event massless?"
+                assert len(self._floats) < 2,\
+                    "why is a multiparticle event massless?"
                 inv_invar2 = np.nan  # clusterign is meaningless here anyway
+
             def physical_distance2(rows, columns):
                 """
                 Calculate the physical distance between 2 particles.
@@ -432,9 +424,11 @@ class PseudoJet:
                 Parameters
                 ----------
                 row : list of ints
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
                 column : list of ints
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -446,13 +440,16 @@ class PseudoJet:
                     return np.empty((len(columns), len(rows)))
                 row = np.array(rows)
                 column = np.array(columns)
-                # this is proper length, but it may be -ve..... so should be using invarient mass?
-                distance2 = (row[..., [e_col]]*column[..., [e_col]].T
-                             - row[..., [px_col]]*column[..., [px_col]].T
-                             - row[..., [py_col]]*column[..., [py_col]].T
-                             - row[..., [pz_col]]*column[..., [pz_col]].T)*inv_invar2
+                # this is proper length, but it may be
+                # -ve..... so should be using invarient mass?
+                distance2 = ((row[..., [e_col]]*column[..., [e_col]].T
+                              - row[..., [px_col]]*column[..., [px_col]].T
+                              - row[..., [py_col]]*column[..., [py_col]].T
+                              - row[..., [pz_col]]*column[..., [pz_col]].T)
+                             * inv_invar2)
                 if exponent_now:
-                    distance2 *= self.PT_factor(row[..., [pt_col]], column[..., [pt_col]].T)
+                    distance2 *= self.PT_factor(row[..., [pt_col]],
+                                                column[..., [pt_col]].T)
                 return distance2
         elif self.PhyDistance == 'normed':
             px_col = self._Px_col
@@ -460,6 +457,7 @@ class PseudoJet:
             pz_col = self._Pz_col
             e_col = self._Energy_col
             small_num = 1e-10
+
             def physical_distance2(rows, columns):
                 """
                 Calculate the physical distance between 2 particles.
@@ -467,9 +465,11 @@ class PseudoJet:
                 Parameters
                 ----------
                 row : list of ints
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
                 column : list of ints
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -483,16 +483,19 @@ class PseudoJet:
                 column = np.array(columns)
                 energies = row[..., [e_col]] * column[..., [e_col]].T
                 # prevent 0 division errors
-                energies[energies==0] = small_num
-                distance2 = 1 - (row[..., [px_col]]*column[..., [px_col]].T
-                                 + row[..., [py_col]]*column[..., [py_col]].T
-                                 + row[..., [pz_col]]*column[..., [pz_col]].T)/energies
+                energies[energies == 0] = small_num
+                distance2 = 1 - ((row[..., [px_col]]*column[..., [px_col]].T
+                                  + row[..., [py_col]]*column[..., [py_col]].T
+                                  + row[..., [pz_col]]*column[..., [pz_col]].T)
+                                 / energies)
                 if exponent_now:
-                    distance2 *= self.PT_factor(row[..., [pt_col]], column[..., [pt_col]].T)
+                    distance2 *= self.PT_factor(row[..., [pt_col]],
+                                                column[..., [pt_col]].T)
                 return distance2
         elif self.PhyDistance == 'angular':
             rap_col = self._Rapidity_col
             phi_col = self._Phi_col
+
             def physical_distance2(rows, columns):
                 """
                 Calculate the physical distance between 2 particles.
@@ -500,9 +503,11 @@ class PseudoJet:
                 Parameters
                 ----------
                 row : list of ints
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
                 column : list of ints
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -514,15 +519,20 @@ class PseudoJet:
                     return np.empty((len(columns), len(rows)))
                 row = np.array(rows)
                 column = np.array(columns)
-                angular_distance = Components.angular_distance(row[..., [phi_col]],
-                                                               column[..., [phi_col]].T)
-                distance2 = (row[..., [rap_col]] - column[..., [rap_col]].T)**2 + angular_distance**2
+                angular_distance = \
+                    Components.angular_distance(row[..., [phi_col]],
+                                                column[..., [phi_col]].T)
+                distance2 = ((row[..., [rap_col]]
+                              - column[..., [rap_col]].T)**2
+                             + angular_distance**2)
                 if exponent_now:
-                    distance2 *= self.PT_factor(row[..., [pt_col]], column[..., [pt_col]].T)
+                    distance2 *= self.PT_factor(row[..., [pt_col]],
+                                                column[..., [pt_col]].T)
                 return distance2
         elif self.PhyDistance == 'taxicab':
             rap_col = self._Rapidity_col
             phi_col = self._Phi_col
+
             def physical_distance2(rows, columns):
                 """
                 Calculate the physical distance between 2 particles.
@@ -530,9 +540,11 @@ class PseudoJet:
                 Parameters
                 ----------
                 row : list of ints
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
                 column : list of ints
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -544,21 +556,26 @@ class PseudoJet:
                     return np.empty((len(columns), len(rows)))
                 row = np.array(rows)
                 column = np.array(columns)
-                angular_distance = Components.angular_distance(row[..., [phi_col]],
-                                                               column[..., [phi_col]].T)
-                distance2 = np.abs(row[..., [rap_col]] - column[..., [rap_col]].T) + angular_distance
+                angular_distance = \
+                    Components.angular_distance(row[..., [phi_col]],
+                                                column[..., [phi_col]].T)
+                distance2 = (np.abs(row[..., [rap_col]]
+                                    - column[..., [rap_col]].T)
+                             + angular_distance)
                 if exponent_now:
-                    distance2 *= self.PT_factor(row[..., [pt_col]], column[..., [pt_col]].T)
+                    distance2 *= self.PT_factor(row[..., [pt_col]],
+                                                column[..., [pt_col]].T)
                 return distance2
         else:
-            raise ValueError(f"Don't recognise {self.PhyDistance} as a Physical distance measure")
+            raise ValueError(f"Don't recognise {self.PhyDistance}"
+                             + " as a Physical distance measure")
         return beam_distance2, physical_distance2
 
     def _set_hyperparams(self, default_params, dict_jet_params, kwargs):
         """
-        Using the default parameters and the chosen parameters set the attributes
-        of the Pseudojet to contain the parameters used for clustering.
-        Harmless to call multiple times.
+        Using the default parameters and the chosen parameters set
+        the attributes of the Pseudojet to contain the parameters
+        used for clustering.  Harmless to call multiple times.
 
         Parameters
         ----------
@@ -575,7 +592,8 @@ class PseudoJet:
         """
         if dict_jet_params is None:
             dict_jet_params = {}
-        stripped_params = {name.split("_")[-1]:name for name in dict_jet_params}
+        stripped_params = {name.split("_")[-1]: name
+                           for name in dict_jet_params}
         for name in default_params:
             if name in stripped_params:
                 assert name not in kwargs
@@ -594,20 +612,19 @@ class PseudoJet:
         Using the list of column names make the index of each
         column accesable as an attribute with the form self._col_<Varname>
         """
-        prefix_len = len(self.jet_name) + 1
         # int columns
         self._int_contents = {}
         for i, name in enumerate(self.int_columns):
-            attr_name = '_' + name[prefix_len:] + "_col"
-            self._int_contents[name[prefix_len:]] = attr_name
+            attr_name = '_' + name + "_col"
+            self._int_contents[name] = attr_name
             setattr(self, attr_name, i)
         # float columns
         self._float_contents = {}
         for i, name in enumerate(self.float_columns):
-            if name[prefix_len:] == "PseudoRapidity":
+            if name == "PseudoRapidity":
                 name = "Rapidity"
-            attr_name = '_' + name[prefix_len:] + "_col"
-            self._float_contents[name[prefix_len:]] = attr_name
+            attr_name = '_' + name + "_col"
+            self._float_contents[name] = attr_name
             setattr(self, attr_name, i)
 
     def __dir__(self):
@@ -616,7 +633,8 @@ class PseudoJet:
         return sorted(new_attrs)
 
     def _get_currently_avalible(self):
-        """ Update the cound of how many pseudojets could pottentially be combined """
+        """ Update the cound of how many pseudojets
+            could pottentially be combined """
         # keep track of how many clusters don't yet have a parent
         return sum([p[self._Parent_col] == -1 for p in self._ints])
 
@@ -624,17 +642,20 @@ class PseudoJet:
         """
         Make the attributes for the floats and ints used to construct jets.
         The integer columns are simply returned as numpy arrays.
-        The float columns are used to calculate overall flat properties of each formed jet.
+        The float columns are used to calculate overall flat properties of
+        each formed jet.
         """
         # capitalise raises the case of the first letter
         attr_name = attr_name[0].upper() + attr_name[1:]
         if attr_name in self._float_contents:
-            if len(self) == 0:  # if there are no pesudojets, there are no contents
+            if len(self) == 0:
+                # if there are no pesudojets, there are no contents
                 return np.nan
             # floats return the value of the root
             # or list if more than one root
             col_num = getattr(self, self._float_contents[attr_name])
-            values = np.array([floats[col_num] for floats, ints in zip(self._floats, self._ints)
+            values = np.array([floats[col_num] for floats, ints in
+                               zip(self._floats, self._ints)
                                if ints[self._Parent_col] == -1])
             if attr_name == 'Phi':  # make sure it's -pi to pi
                 values = Components.confine_angle(values)
@@ -646,7 +667,8 @@ class PseudoJet:
         if attr_name in self._int_contents:
             # ints return every value
             col_num = getattr(self, self._int_contents[attr_name])
-            return np.fromiter((ints[col_num] for ints in self._ints), dtype=int)
+            return np.fromiter((ints[col_num] for ints in self._ints),
+                               dtype=int)
         elif attr_name == "Rapidity":
             # if the jet was constructed with pseudorapidity
             # we might still want to know the rapidity
@@ -654,7 +676,8 @@ class PseudoJet:
         elif attr_name == "Pseudorapidity":
             # vice verca
             return Components.theta_to_pseudorapidity(self.Theta)
-        raise AttributeError(f"{self.__class__.__name__} does not have {attr_name}")
+        raise AttributeError(
+                f"{self.__class__.__name__} does not have {attr_name}")
 
     @property
     def P(self):
@@ -665,7 +688,8 @@ class PseudoJet:
         if len(roots) == 1:
             birr = np.linalg.norm([self.Px, self.Py, self.Pz], axis=0)
         else:
-            birr = np.linalg.norm([self.Px[roots], self.Py[roots], self.Pz[roots]],
+            birr = np.linalg.norm([self.Px[roots], self.Py[roots],
+                                   self.Pz[roots]],
                                   axis=0)
         return birr
 
@@ -682,9 +706,11 @@ class PseudoJet:
         return theta
 
     @classmethod
-    def create_updated_dict(cls, pseudojets, jet_name, event_index, eventWise=None, arrays=None):
+    def create_updated_dict(cls, pseudojets, jet_name, event_index,
+                            eventWise=None, arrays=None):
         """
-        Adds an event to the dictionary of columns to be appended to an eventWise for writing
+        Adds an event to the dictionary of columns to be
+        appended to an eventWise for writing
 
         Parameters
         ----------
@@ -711,12 +737,13 @@ class PseudoJet:
         """
         if arrays is None:
             save_columns = [jet_name + "_RootInputIdx"]
-            int_columns = [c.replace('Pseudojet', jet_name) for c in cls.int_columns]
-            float_columns = [c.replace('Pseudojet', jet_name) for c in cls.float_columns]
+            int_columns = [jet_name + '_' + c for c in cls.int_columns]
+            float_columns = [jet_name + '_' + c for c in cls.float_columns]
             save_columns += float_columns
             save_columns += int_columns
             eventWise.selected_index = None
-            arrays = {name: getattr(eventWise, name, []) for name in save_columns}
+            arrays = {name: getattr(eventWise, name, [])
+                      for name in save_columns}
             for name in arrays:
                 if not isinstance(arrays[name], list):
                     arrays[name] = arrays[name].tolist()
@@ -726,21 +753,25 @@ class PseudoJet:
                 arrays[name].append([])
         for jet in pseudojets:
             assert jet.eventWise == pseudojets[0].eventWise
-            arrays[jet_name + "_RootInputIdx"][event_index].append(ak.from_iter(jet.root_jetInputIdxs))
+            arrays[jet_name + "_RootInputIdx"][event_index].append(
+                ak.from_iter(jet.root_jetInputIdxs))
             # if an array is deep it needs converting to an awkward array
             ints = ak.from_iter(jet._ints)
             for col_num, name in enumerate(jet.int_columns):
-                arrays[name.replace('PseudoJet', jet_name)][event_index].append(ints[:, col_num])
+                arrays[jet_name + '_' + name][event_index].append(
+                    ints[:, col_num])
             floats = ak.from_iter(jet._floats)
             for col_num, name in enumerate(jet.float_columns):
-                if "_PerfectDenominator" in name:
+                if "PerfectDenominator" in name:
                     continue
-                arrays[name.replace('PseudoJet', jet_name)][event_index].append(floats[:, col_num])
+                arrays[jet_name + '_' + name][event_index].append(
+                    floats[:, col_num])
         return arrays
 
     def create_param_dict(self):
         """
-        Create a dictionary of parameters discribing the settings used for this jet.
+        Create a dictionary of parameters discribing the settings
+        used for this jet.
 
         Returns
         -------
@@ -748,13 +779,14 @@ class PseudoJet:
             keys are name sof parameters and values are parameter values
         """
         # add any default values
-        defaults = {name:value for name, value in self.default_params.items()
+        defaults = {name: value for name, value in self.default_params.items()
                     if name not in self.jet_parameters}
         params = {**self.jet_parameters, **defaults}
         return params
 
     @classmethod
-    def write_event(cls, pseudojets, jet_name=None, event_index=None, eventWise=None):
+    def write_event(cls, pseudojets, jet_name=None, event_index=None,
+                    eventWise=None):
         """
         Save a jets from a single event
 
@@ -777,17 +809,20 @@ class PseudoJet:
             jet_name = pseudojets[0].jet_name
         if eventWise is None:
             eventWise = pseudojets[0].eventWise
-        # only need to check the parameters of one jet (adds the hyperparameters)
+        # only need to check the parameters of one jet
+        # (adds the hyperparameters)
         pseudojets[0].check_params(eventWise, jet_name)
         if event_index is None:
             event_index = eventWise.selected_index
-        arrays = cls.create_updated_dict(pseudojets, jet_name, event_index, eventWise)
+        arrays = cls.create_updated_dict(pseudojets, jet_name, event_index,
+                                         eventWise)
         arrays = {name: ak.from_iter(arrays[name]) for name in arrays}
         eventWise.append(**arrays)
 
     def check_params(self, eventWise, jet_name=None):
         """
-        If the eventWise contains params, verify they are the same as in this Pseudojet.
+        If the eventWise contains params, verify they are the same
+        as in this Pseudojet.
         If no parameters are found in the eventWise add them.
 
         Parameters
@@ -805,7 +840,8 @@ class PseudoJet:
             jet_name = self.jet_name
         my_params = self.create_param_dict()
         written_params = get_jet_params(eventWise, jet_name)
-        if written_params:  # if written params exist check they match the jets params
+        if written_params:
+            # if written params exist check they match jets params
             # returning false imediatly if not
             if set(written_params.keys()) != set(my_params.keys()):
                 return False
@@ -820,7 +856,8 @@ class PseudoJet:
                         # equality works, inequality does not
                         return False
         else:  # save the jets params
-            new_hyper = {jet_name + '_' + name: my_params[name] for name in my_params}
+            new_hyper = {jet_name + '_' + name: my_params[name]
+                         for name in my_params}
             eventWise.append_hyperparameters(**new_hyper)
         # if we get here everything went well
         return True
@@ -852,8 +889,8 @@ class PseudoJet:
             the read jets
 
         """
-        int_columns = [c.replace('Pseudojet', jet_name) for c in cls.int_columns]
-        float_columns = [c.replace('Pseudojet', jet_name) for c in cls.float_columns]
+        int_columns = [jet_name + '_' + c for c in cls.int_columns]
+        float_columns = [jet_name + '_' + c for c in cls.float_columns]
         # could write a version that just read one jet if needed
         if isinstance(eventWise, str):
             eventWise = Components.EventWise.from_file(eventWise)
@@ -864,7 +901,8 @@ class PseudoJet:
         if jet_name + "_Rapidity" not in eventWise.columns:
             assert jet_name + "_PseudoRapidity" in eventWise.columns
             idx = float_columns.index(jet_name + "_Rapidity")
-            float_columns[idx] = float_columns[idx].replace("_Rapidity", "_PseudoRapidity")
+            float_columns[idx] = float_columns[idx].replace("Rapidity",
+                                                            "PseudoRapidity")
         avalible = len(getattr(eventWise, int_columns[0]))
         # decide on the start and stop points
         if batch_start is None:
@@ -881,24 +919,27 @@ class PseudoJet:
             # need to reassemble to ints and the floats
             int_values = []
             for name in int_columns:
-                int_values.append(np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
+                int_values.append(
+                    np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
             ints = np.hstack(int_values)
             float_values = []
-            unfound = np.full((len(getattr(eventWise, float_columns[0])[i]), 1), np.nan)
+            unfound = np.full(
+                (len(getattr(eventWise, float_columns[0])[i]), 1), np.nan)
             for name in float_columns:
                 try:
-                    float_values.append(np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
+                    float_values.append(
+                        np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
                 except AttributeError:
                     print(f"{eventWise.save_name} lacks {name}")
                     float_values.append(unfound)
             floats = np.hstack(float_values)
-            # it is needed to copy the eventWise to prevent it from being altered
+            # copy the eventWise to prevent it from being altered
             new_jet = cls(eventWise=eventWise,
                           selected_index=event_idx,
                           ints_floats=(ints.tolist(), floats.tolist()),
                           root_jetInputIdxs=roots,
                           dict_jet_params=param_dict)
-            new_jet.currently_avalible = 0  # assumed since we are reading from file
+            new_jet.currently_avalible = 0  # assumed when reading from file
             jets.append(new_jet)
         return jets
 
@@ -906,13 +947,12 @@ class PseudoJet:
         """ Set the root_jetInputIdxs by looking for parentless pseudojets """
         self.root_jetInputIdxs = []
         # should only be needed for reading from file
-        assert self.currently_avalible == 0, "Assign parents before you calculate roots"
+        assert self.currently_avalible == 0,\
+            "Assign parents before you calculate roots"
         pseudojet_ids = self.InputIdx
         parent_ids = self.Parent
         for mid, pid in zip(parent_ids, pseudojet_ids):
-            if (mid == -1 or
-                mid not in pseudojet_ids or
-                mid == pid):
+            if (mid == -1 or mid not in pseudojet_ids or mid == pid):
                 self.root_jetInputIdxs.append(pid)
 
     def split(self):
@@ -924,11 +964,12 @@ class PseudoJet:
         JetList : list of PseudoJet
             the indervidual jets found in here
         """
-        assert self.currently_avalible == 0, "Need to assign_parents before splitting"
+        assert self.currently_avalible == 0, \
+            "Need to assign_parents before splitting"
         if len(self) == 0:  # nothing else to do if the jet is empty
             return []
         assert len(self.root_jetInputIdxs), \
-                "A fully merged cluster should have at least one jet root"
+            "A fully merged cluster should have at least one jet root"
         self.JetList = []
         # ensure the split has the same order every time
         self.root_jetInputIdxs = sorted(self.root_jetInputIdxs)
@@ -947,7 +988,7 @@ class PseudoJet:
             self.JetList.append(jet)
         return self.JetList
 
-    def _set_distances(self, checkpoints=None):
+    def _set_distances(self):
         """ Calculate all distances between avalible pseudojets """
         # this is caluculating all the distances
         raise NotImplementedError
@@ -982,15 +1023,17 @@ class PseudoJet:
         distance2 : float
             distance squared between them.
         """
-        replace_index, remove_index = sorted([pseudojet_index1, pseudojet_index2])
+        replace_index, remove_index = sorted([pseudojet_index1,
+                                              pseudojet_index2])
         new_pseudojet_ints, new_pseudojet_floats = \
-                self._combine(remove_index, replace_index, distance2)
+            self._combine(remove_index, replace_index, distance2)
         # move the first pseudojet to the back without replacement
         pseudojet1_ints = self._ints.pop(remove_index)
         pseudojet1_floats = self._floats.pop(remove_index)
         self._ints.append(pseudojet1_ints)
         self._floats.append(pseudojet1_floats)
-        # move the second pseudojet to the back but replace it with the new pseudojet
+        # move the second pseudojet to the back
+        # but replace it with the new pseudojet
         pseudojet2_ints = self._ints[replace_index]
         pseudojet2_floats = self._floats[replace_index]
         self._ints.append(pseudojet2_ints)
@@ -1020,8 +1063,10 @@ class PseudoJet:
         self._floats.append(pseudojet_floats)
         self.root_jetInputIdxs.append(pseudojet_ints[self._InputIdx_col])
         # delete the row and column
-        self._distances2 = np.delete(self._distances2, (pseudojet_index), axis=0)
-        self._distances2 = np.delete(self._distances2, (pseudojet_index), axis=1)
+        self._distances2 = np.delete(self._distances2,
+                                     (pseudojet_index), axis=0)
+        self._distances2 = np.delete(self._distances2,
+                                     (pseudojet_index), axis=1)
         # one less pseudojet avalible
         self.currently_avalible -= 1
 
@@ -1049,9 +1094,11 @@ class PseudoJet:
         except StopIteration:
             raise ValueError(f"No pseudojet with ID {jetInputIdx}")
 
-    def get_decendants(self, lastOnly=True, jetInputIdx=None, pseudojet_idx=None):
+    def get_decendants(self, lastOnly=True, jetInputIdx=None,
+                       pseudojet_idx=None):
         """
-        Get all decendants of a chosen particle within the structure of the jet.
+        Get all decendants of a chosen particle
+        within the structure of the jet.
 
         Parameters
         ----------
@@ -1079,9 +1126,6 @@ class PseudoJet:
             pseudojet_idx = self.idx_from_inpIdx(jetInputIdx)
         elif jetInputIdx is None:
             jetInputIdx = self._ints[pseudojet_idx][self._InputIdx_col]
-        decendents = []
-        if not lastOnly:
-            decendents.append(jetInputIdx)
         # make local variables for speed
         local_obs = self.local_obs_idx()
         child1_col = self._Child1_col
@@ -1090,14 +1134,9 @@ class PseudoJet:
         if pseudojet_idx in local_obs:
             # just the one
             return [jetInputIdx]
-        stack = []
-        ignore = []
-        child1 = self._ints[pseudojet_idx][child1_col]
-        child2 = self._ints[pseudojet_idx][child2_col]
-        if child1 != -1:
-            stack.append(child1)
-        if child2 != -1:
-            stack.append(child2)
+        stack = [jetInputIdx]
+        ignore = []  # prevents loops, maybe unneeded
+        decendents = []
         while stack:
             jetInputIdx = stack.pop()
             pseudojet_idx = self.idx_from_inpIdx(jetInputIdx)
@@ -1115,7 +1154,8 @@ class PseudoJet:
 
     def local_obs_idx(self):
         """
-        Local indices of the pseudojets corrisponding to inputs (which would be observabel)
+        Local indices of the pseudojets corrisponding to inputs
+        (which would be observabel)
 
         Returns
         -------
@@ -1143,9 +1183,11 @@ class PseudoJet:
         Returns
         -------
         ints : list of ints
-            int columns of the combined pseudojet, order as per the column attributes
+            int columns of the combined pseudojet,
+            order as per the column attributes
         floats : list of floats
-            float columns of the combined pseudojet, order as per the column attributes
+            float columns of the combined pseudojet,
+            order as per the column attributes
         """
         new_id = max([ints[self._InputIdx_col] for ints in self._ints]) + 1
         self._ints[pseudojet_index1][self._Parent_col] = new_id
@@ -1160,7 +1202,8 @@ class PseudoJet:
                 self._ints[pseudojet_index2][self._InputIdx_col],
                 rank]
         # PT px py pz eta phi energy join_distance
-        # it's easier conceptually to calculate pt, phi and rapidity afresh than derive them
+        # it's easier conceptually to calculate pt, phi and rapidity
+        # afresh than derive them
         # from the exisiting pt, phis and rapidity
         floats = [f1 + f2 for f1, f2 in
                   zip(self._floats[pseudojet_index1],
@@ -1169,18 +1212,16 @@ class PseudoJet:
         py = floats[self._Py_col]
         pz = floats[self._Pz_col]
         energy = floats[self._Energy_col]
-        # check for tachyonic behavior and fix - makes no diference
-        #if energy**2 < px**2 + py**2 + pz**2:
-        #    energy = np.sqrt(px**2 + py**2 + pz**2)
-        #    floats[self._Energy_col] = energy
         phi, pt = Components.pxpy_to_phipt(px, py)
         floats[self._PT_col] = pt
         floats[self._Phi_col] = phi
         if self.from_PseudoRapidity:
             theta = Components.ptpz_to_theta(pt, pz)
-            floats[self._Rapidity_col] = Components.theta_to_pseudorapidity(theta)
+            floats[self._Rapidity_col] = \
+                Components.theta_to_pseudorapidity(theta)
         else:
-            floats[self._Rapidity_col] = Components.ptpze_to_rapidity(pt, pz, energy)
+            floats[self._Rapidity_col] = \
+                Components.ptpze_to_rapidity(pt, pz, energy)
         # fix the distance
         floats[self._JoinDistance_col] = np.sqrt(distance2)
         return ints, floats
@@ -1190,7 +1231,8 @@ class PseudoJet:
         return len(self._ints)
 
     def __eq__(self, other):
-        """ consider pseudojets to eb equal if their ints and flaots are equal """
+        """ consider pseudojets to be equal
+            if their ints and flaots are equal """
         if len(self) != len(other):
             return False
         ints_eq = self._ints == other._ints
@@ -1209,7 +1251,8 @@ class PseudoJet:
 
         """
         # for now just merge in pairs
-        local_indices = sorted([self.idx_from_inpIdx(i) for i in input_indices])
+        local_indices = sorted([self.idx_from_inpIdx(i) for
+                                i in input_indices])
         if not local_indices:
             return
         replace = local_indices[0]
@@ -1225,28 +1268,33 @@ class PseudoJet:
         Parameters
         ----------
         list_input_indices : list of list of int
-            input indices idntifying the pseudojets to merge, sorted by pseudojet to be formed
+            input indices idntifying the pseudojets to merge,
+            sorted by pseudojet to be formed
         """
         array_input_indices = ak.from_iter(self._jets)
         for input_indices in array_input_indices:
             self._merge_complete_jet(input_indices)
-            # no need to move the other indices, they are inputidxs, they are not order sensative
+            # no need to move the other indices, they are inputidxs,
+            # they are not order sensative
 
     def _remove_background(self, background_indices):
         # for now just merge in pairs
-        local_indices = sorted([self.idx_from_inpIdx(i) for i in background_indices])
+        local_indices = sorted([self.idx_from_inpIdx(i)
+                                for i in background_indices])
         for remove in local_indices[::-1]:
             self._remove_pseudojet(remove)
 
 
 class Traditional(PseudoJet):
     """ Jet clustering in the style of kt/anti-kt/cambridge-acchen """
-    default_params = {'DeltaR': .8, 'ExpofPTFormat': 'min', 
+    default_params = {'DeltaR': .8, 'ExpofPTFormat': 'min',
                       'ExpofPTMultiplier': 0, 'PhyDistance': 'angular'}
     permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
                        'ExpofPTMultiplier': Constants.numeric_classes['rn'],
-                       'PhyDistance': ['angular', 'normed', 'invarient', 'taxicab']}
+                       'PhyDistance': ['angular', 'normed', 'invarient',
+                                       'taxicab']
+                       }
     def __init__(self, eventWise=None, dict_jet_params=None, **kwargs):
         """
         Class constructor
@@ -1288,26 +1336,24 @@ class Traditional(PseudoJet):
             kwargs['dict_jet_params'] = dict_jet_params
         super().__init__(eventWise, **kwargs)
 
-    def _set_distances(self, checkpoints=None):
+    def _set_distances(self):
         """ Calculate all distances between avalible pseudojets """
         # this is caluculating all the distances
         avalible_floats = self._floats[:self.currently_avalible]
-        checkpoint_name = 'physical_distances2'
-        if checkpoints is not None and checkpoint_name in checkpoints:
-            self._distances2 = checkpoints[checkpoint_name]
-        else:
-            self._distances2 = self.physical_distance2(avalible_floats, avalible_floats)
-            infinite_distance = np.isinf(self._distances2)
-            if np.any(infinite_distance):
-                # soft radation may create undesirable infinities
-                soft_radiation = np.fromiter((row[self._PT_col] == 0 for row in avalible_floats),
-                                             dtype=bool)
-                # if this has occured make them 0
-                self._distances2[np.logical_and(soft_radiation, infinite_distance)] = 0
-            # finally, add the diagonals
-            np.fill_diagonal(self._distances2, self.beam_distance2(avalible_floats))
-            if checkpoints is not None:
-                checkpoints[checkpoint_name] = self._distances2
+        self._distances2 = self.physical_distance2(avalible_floats,
+                                                   avalible_floats)
+        infinite_distance = np.isinf(self._distances2)
+        if np.any(infinite_distance):
+            # soft radation may create undesirable infinities
+            soft_radiation = np.fromiter((row[self._PT_col] == 0
+                                          for row in avalible_floats),
+                                         dtype=bool)
+            # if this has occured make them 0
+            self._distances2[np.logical_and(soft_radiation,
+                                            infinite_distance)] = 0
+        # finally, add the diagonals
+        np.fill_diagonal(self._distances2,
+                         self.beam_distance2(avalible_floats))
 
     def _recalculate_one(self, remove_index, replace_index):
         """
@@ -1330,10 +1376,13 @@ class Traditional(PseudoJet):
         self._distances2 = np.delete(self._distances2, (remove_index), axis=1)
 
         # calculate new values into the second column
-        new_distances = self.physical_distance2(self._floats[replace_index],
-                                                self._floats[:self.currently_avalible])
-        new_distances[:, replace_index] = self.beam_distance2(self._floats[replace_index])
-        self._distances2[replace_index] = self._distances2[:, replace_index] = new_distances
+        new_distances = self.physical_distance2(
+            self._floats[replace_index],
+            self._floats[:self.currently_avalible])
+        new_distances[:, replace_index] = \
+            self.beam_distance2(self._floats[replace_index])
+        self._distances2[replace_index] = \
+            self._distances2[:, replace_index] = new_distances
 
     @classmethod
     def read_fastjet(cls, arg, eventWise, jet_name="FastJet", do_checks=False):
@@ -1366,9 +1415,10 @@ class Traditional(PseudoJet):
         #  fastjet format
         assert eventWise.selected_index is not None
         if isinstance(arg, str):
-            ifile_name = os.path.join(arg, f"fastjet_ints.csv")
-            ffile_name = os.path.join(arg, f"fastjet_doubles.csv")
-            # while it would be nice to filter warnings here it's a high frequency bit of code
+            ifile_name = os.path.join(arg, "fastjet_ints.csv")
+            ffile_name = os.path.join(arg, "fastjet_doubles.csv")
+            # while it would be nice to filter warnings here 
+            # it's a high frequency bit of code
             # and I don't want a speed penalty here
             fast_ints = np.genfromtxt(ifile_name, skip_header=1, dtype=int)
             fast_floats = np.genfromtxt(ffile_name, skip_header=1)
@@ -1404,7 +1454,8 @@ class Traditional(PseudoJet):
         else:
             raise ValueError(f"Algorithm {algorithm_name} not recognised")
         # get the colums for the header
-        icolumns = {name: i for i, name in enumerate(header[header.index("Columns;") + 1:])}
+        icolumns = {name: i for i, name in
+                    enumerate(header[header.index("Columns;") + 1:])}
         # and from this get the columns
         # the file of fast_ints contains
         n_fastjet_int_cols = len(icolumns)
@@ -1414,11 +1465,13 @@ class Traditional(PseudoJet):
             assert fast_ints.shape[1] == n_fastjet_int_cols
         # check that all the input idx have come through
         n_inputs = len(eventWise.JetInputs_SourceIdx)
-        assert set(np.arange(n_inputs)).issubset(set(fast_ints[:, icolumns["InputIdx"]])),\
-                "Problem with inpu idx"
+        assert set(np.arange(n_inputs)).issubset(
+            set(fast_ints[:, icolumns["InputIdx"]])),\
+            "Problem with input idx"
         next_free = np.max(fast_ints[:, icolumns["InputIdx"]], initial=-1) + 1
         fast_idx_dict = {}
-        for line_idx, i in fast_ints[:, [icolumns["pseudojet_id"], icolumns["InputIdx"]]]:
+        for line_idx, i in fast_ints[:, [icolumns["pseudojet_id"],
+                                         icolumns["InputIdx"]]]:
             if i == -1:
                 fast_idx_dict[line_idx] = next_free
                 next_free += 1
@@ -1426,10 +1479,11 @@ class Traditional(PseudoJet):
                 fast_idx_dict[line_idx] = i
         fast_idx_dict[-1] = -1
         fast_ints = np.vectorize(fast_idx_dict.__getitem__,
-                                 otypes=[np.float])(fast_ints[:, [icolumns["pseudojet_id"],
-                                                                  icolumns["parent_id"],
-                                                                  icolumns["child1_id"],
-                                                                  icolumns["child2_id"]]])
+                                 otypes=[np.float])(
+                                    fast_ints[:, [icolumns["pseudojet_id"],
+                                                  icolumns["parent_id"],
+                                                  icolumns["child1_id"],
+                                                  icolumns["child2_id"]]])
         # now the Inputidx is the first one and the pseudojet_id can be removed
         del icolumns["pseudojet_id"]
         icolumns = {name: i-1 for name, i in icolumns.items()}
@@ -1442,28 +1496,32 @@ class Traditional(PseudoJet):
                     assert line[icolumns["child2_id"]] == -1, \
                             identifier + "has only one child"
                 else:
-                    assert line[icolumns["child1_id"]] != line[icolumns["child2_id"]], \
+                    assert line[icolumns["child1_id"]] != \
+                            line[icolumns["child2_id"]], \
                             identifier + " child1 and child2 are same"
                     child1_line = fast_ints[fast_ints[:, icolumns["InputIdx"]]
                                             == line[icolumns["child1_id"]]][0]
                     assert child1_line[1] == line[0], \
-                            identifier + " first child dosn't acknowledge parent"
+                        identifier + \
+                        " first child dosn't acknowledge parent"
                     child2_line = fast_ints[fast_ints[:, icolumns["InputIdx"]]
                                             == line[icolumns["child2_id"]]][0]
                     assert child2_line[1] == line[0], \
-                            identifier + " second child dosn't acknowledge parent"
+                        identifier + " second child dosn't acknowledge parent"
                 if line[1] != -1:
-                    assert line[icolumns["InputIdx"]] != line[icolumns["parent_id"]], \
-                            identifier + "is it's own mother"
+                    assert line[icolumns["InputIdx"]] != \
+                        line[icolumns["parent_id"]], \
+                        identifier + "is it's own mother"
                     parent_line = fast_ints[fast_ints[:, icolumns["InputIdx"]]
                                             == line[icolumns["parent_id"]]][0]
                     assert line[0] in parent_line[[icolumns["child1_id"],
                                                    icolumns["child2_id"]]], \
-                            identifier + " parent doesn't acknowledge child"
+                        identifier + " parent doesn't acknowledge child"
             for fcol, expected in zip(fcolumns, PseudoJet.float_columns):
                 assert expected.endswith(fcol)
             if len(fast_ints) == 0:
-                assert len(fast_floats) == 0, "No ints found, but floats are present!"
+                assert len(fast_floats) == 0, \
+                    "No ints found, but floats are present!"
                 print("Warning, no values from fastjet.")
         if len(fast_floats.shape) == 1:
             fast_floats = fast_floats.reshape((-1, n_fastjet_float_cols))
@@ -1471,7 +1529,8 @@ class Traditional(PseudoJet):
             assert fast_floats.shape[1] == n_fastjet_float_cols
         if len(fast_ints.shape) > 1:
             num_rows = fast_ints.shape[0]
-            assert len(fast_ints) == len(fast_floats), f"len({ifile_name}) != len({ffile_name})"
+            assert len(fast_ints) == len(fast_floats), \
+                f"len({ifile_name}) != len({ffile_name})"
         elif len(fast_ints) > 0:
             num_rows = 1
         else:
@@ -1486,14 +1545,16 @@ class Traditional(PseudoJet):
         rank_col = len(icolumns)
         ints[ints[:, icolumns["child1_id"]] == -1, rank_col] = rank
         # parents of the lowest rank is the next rank
-        this_rank = set(ints[ints[:, icolumns["child1_id"]] == -1, icolumns["parent_id"]])
+        this_rank = set(ints[ints[:, icolumns["child1_id"]] == -1,
+                        icolumns["parent_id"]])
         this_rank.discard(-1)
         while len(this_rank) > 0:
             rank += 1
             next_rank = []
             for i in this_rank:
                 ints[ints[:, icolumns["InputIdx"]] == i, rank_col] = rank
-                parent = ints[ints[:, icolumns["InputIdx"]] == i, icolumns["parent_id"]]
+                parent = ints[ints[:, icolumns["InputIdx"]] == i,
+                              icolumns["parent_id"]]
                 if parent != -1 and parent not in next_rank:
                     next_rank.append(parent)
             this_rank = next_rank
@@ -1510,13 +1571,16 @@ class Traditional(PseudoJet):
 
 
 class IterativeCone(PseudoJet):
-    default_params = {'DeltaR': .8, 'SeedThreshold': 1., 'ExpofPTFormat': 'min', 
+    default_params = {'DeltaR': .8, 'SeedThreshold': 1.,
+                      'ExpofPTFormat': 'min',
                       'ExpofPTMultiplier': 0, 'PhyDistance': 'angular'}
     permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
                        'ExpofPTMultiplier': Constants.numeric_classes['rn'],
-                       'PhyDistance': ['angular', 'normed', 'invarient', 'taxicab'],
+                       'PhyDistance': ['angular', 'normed', 'invarient',
+                                       'taxicab'],
                        'SeedThreshold': Constants.numeric_classes['pdn']}
+
     def __init__(self, eventWise=None, dict_jet_params=None, **kwargs):
         self._set_hyperparams(self.default_params, dict_jet_params, kwargs)
         # check for nonsense in the kwargs or dict_jet_params
@@ -1532,12 +1596,12 @@ class IterativeCone(PseudoJet):
         # fake particle for calculations
         self._cone_particle = np.empty(len(self.float_columns), dtype=float)
         super().__init__(eventWise, **kwargs)
-    
+
     def _step_assign_parents(self):
         """ Take a single step to join pseudojets """
         # find the seed
         next_seed = self._select_seed()
-        if next_seed < 0:
+        if next_seed == -1:
             # we are done
             # everything else is considered bg
             background_indices = self.InputIdx[:self.currently_avalible]
@@ -1548,11 +1612,15 @@ class IterativeCone(PseudoJet):
         cone_phi = self._floats[next_seed][self._Phi_col]
         cone_rapidity = self._floats[next_seed][self._Rapidity_col]
         cone_pt = self._floats[next_seed][self._Rapidity_col]
-        cone_energy = np.inf  # this will have to be calculated at least twice anyway
+        # this will have to be calculated at least twice anyway
+        cone_energy = np.inf  
         while shift > 0.01:
-            local_indices = self._get_cone_content(cone_phi, cone_rapidity, cone_pt)
-            new_cone_energy, cone_phi, cone_rapidity, cone_pt = self._get_cone_kinematics(local_indices)
-            shift = 2*(new_cone_energy - cone_energy)/(cone_energy + new_cone_energy)
+            local_indices = self._get_cone_content(cone_phi, cone_rapidity,
+                                                   cone_pt)
+            new_cone_energy, cone_phi, cone_rapidity, cone_pt = \
+                self._get_cone_kinematics(local_indices)
+            shift = 2*(new_cone_energy - cone_energy) \
+                / (cone_energy + new_cone_energy)
             cone_energy = new_cone_energy
         cone_indices = self.InputIdx[local_indices]
         self._merge_complete_jet(cone_indices)
@@ -1564,18 +1632,13 @@ class IterativeCone(PseudoJet):
         self._cone_particle[:] = 0.
         self._cone_particle[[self._Phi_col,
                              self._Rapidity_col,
-                             self._PT_col]] = [cone_phi, cone_rapidity, cone_pt]
-        distances2 = self.physical_distance2(self._cone_particle,
-                                             self._floats[:self.currently_avalible])
-        #phis = np.fromiter((row[self._Phi_col] for row in self._floats[self.currently_avalible]),
-        #                   dtype=float)
-        #phi_distance = Components.angular_distance(phis, cone_phi)
-        #raps = np.fromiter((row[self._Rapidity_col] for row in self._floats[self.currently_avalible]),
-        #                   dtype=float)
-        #rapidity_distance = np.abs(raps - cone_rapidity)
+                             self._PT_col]] = [cone_phi, cone_rapidity,
+                                               cone_pt]
+        distances2 = self.physical_distance2(
+            self._cone_particle, self._floats[:self.currently_avalible])
         local_indices = np.where(ak.flatten(distances2) < self.deltaR2)[0]
         return local_indices
-    
+
     def _get_cone_kinematics(self, local_indices):
         if len(local_indices) == 0:
             return 0., 0., 0., 0.
@@ -1590,16 +1653,16 @@ class IterativeCone(PseudoJet):
         rapidity = Components.ptpze_to_rapidity(pt, pz, e)
         return e, phi, rapidity, pt
 
-    def _set_distances(self, checkpoints=None):
+    def _set_distances(self):
         """ Use this to set up the calculation,
         for iterative cone there is no real setup, but some object that
         the functions expect must eb created"""
-        self._distances2 = np.empty((self.currently_avalible, self.currently_avalible))
+        self._distances2 = np.empty((self.currently_avalible,
+                                     self.currently_avalible))
 
     def _recalculate_one(self, remove_index, replace_index):
         """ Needed for interface consistancy """
         pass
-        
 
     def _select_seed(self):
         """Pick a seed particle """
@@ -1612,7 +1675,8 @@ class IterativeCone(PseudoJet):
 
 
 class Spectral(PseudoJet):
-    """ Clustering algorithm that embeds the jet inputs into spectral space to cluster """
+    """ Clustering algorithm that embeds the jet inputs into
+        spectral space to cluster """
     # list the params with default values
     default_params = {'DeltaR': .2,
                       'NumEigenvectors': np.inf,
@@ -1630,7 +1694,8 @@ class Spectral(PseudoJet):
                       'PhyDistance': 'angular', 'EigDistance': 'euclidien',
                       'StoppingCondition': 'standard'}
     permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
-                       'NumEigenvectors': [Constants.numeric_classes['nn'], np.inf],
+                       'NumEigenvectors': [Constants.numeric_classes['nn'],
+                                           np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
                        'ExpofPTPosition': ['input', 'eigenspace'],
@@ -1639,13 +1704,18 @@ class Spectral(PseudoJet):
                        'AffinityExp': Constants.numeric_classes['rn'],
                        'Sigma': Constants.numeric_classes['pdn'],
                        'CutoffKNN': [None, Constants.numeric_classes['nn']],
-                       'CutoffDistance': [None, Constants.numeric_classes['pdn']],
-                       'Laplacien': ['unnormalised', 'symmetric', 'energy', 'pt', 'perfect'],
+                       'CutoffDistance': [None,
+                                          Constants.numeric_classes['pdn']],
+                       'Laplacien': ['unnormalised', 'symmetric', 'energy',
+                                     'pt', 'perfect'],
                        'CombineSize': ['sum', 'recalculate'],
                        'EigNormFactor': Constants.numeric_classes['rn'],
                        'EigDistance': ['euclidien', 'spherical', 'abscos'],
-                       'PhyDistance': ['angular', 'normed', 'invarient', 'taxicab'],
-                       'StoppingCondition': ['standard', 'beamparticle', 'conductance', 'meandistance']}
+                       'PhyDistance': ['angular', 'normed', 'invarient',
+                                       'taxicab'],
+                       'StoppingCondition': ['standard', 'beamparticle',
+                                             'conductance', 'meandistance']}
+
     def __init__(self, eventWise=None, dict_jet_params=None, **kwargs):
         """
         Class constructor
@@ -1685,7 +1755,8 @@ class Spectral(PseudoJet):
         if dict_jet_params is not None:
             kwargs['dict_jet_params'] = dict_jet_params
         super().__init__(eventWise, **kwargs)
-        # by this time affinity should exist because caculate distance has been called
+        # by this time affinity should exist because
+        # caculate distance has been called
         # now calculate the size and put it in
         start_sizes = self._calculate_size()
         for i, size in enumerate(start_sizes):
@@ -1696,13 +1767,16 @@ class Spectral(PseudoJet):
         self._NumEigenvectors = int(np.nan_to_num(self.NumEigenvectors))
         self._set_eigenspace()  # we need to make the eigenspace first
         # then we can calculate a size
-        if self.conductance:  # need self.n_inputs to be formed and for an eigenspace to exist
+        if self.conductance:
+            # need inputs to be formed and for an eigenspace to exist
             # set up to calcualte conductance
-            self._conductance_sets = [{r} for r in range(self.currently_avalible)]
+            self._conductance_sets = [{r} for r in
+                                      range(self.currently_avalible)]
             self._set_input_idx = set().union(*self._conductance_sets)
             self._initial_affinity = np.copy(self._affinity)
             self._total_size = np.sum(start_sizes)
-            self._current_conductance = np.sum(self._initial_affinity, axis=1)/start_sizes
+            self._current_conductance = \
+                np.sum(self._initial_affinity, axis=1)/start_sizes
         if assign:
             self.assign_parents()
 
@@ -1727,7 +1801,8 @@ class Spectral(PseudoJet):
             except IndexError as e:
                 if len(self._affinity.flatten()) == 0:
                     return np.zeros(1)
-                text = f"jet_params = {self.jet_parameters}, affinity = {self._affinity}, indices = {indices}"
+                text = (f"jet_params = {self.jet_parameters}, " +
+                        f"affinity = {self._affinity}, indices = {indices}")
                 print(text)
                 raise e
         if self.Laplacien == 'perfect':
@@ -1735,22 +1810,28 @@ class Spectral(PseudoJet):
                 return self.eventWise.JetInputs_PerfectDenominator[indices]
             except IndexError as e:
                 if self.CombineSize == 'recalculate':
-                    raise TypeError("CombineSize must equal 'sum' when Laplacien is 'perfect'")
+                    raise TypeError("CombineSize must equal 'sum' " +
+                                    "when Laplacien is 'perfect'")
                 else:
                     raise e
             except AttributeError:
-                raise TypeError("PseudoJet must be created with an eventWise to use Laplacien 'perfect'")
-        raise NotImplementedError(f"Don't recognise Laplacien {self.Laplacien}")
+                raise TypeError("PseudoJet must be created with an eventWise" +
+                                " to use Laplacien 'perfect'")
+        raise NotImplementedError(
+            f"Don't recognise Laplacien {self.Laplacien}")
 
     def _conductance_check(self, idx_a, idx_b):
-        inside = self._conductance_sets[idx_a].union(self._conductance_sets[idx_b])
+        inside = self._conductance_sets[idx_a].union(
+            self._conductance_sets[idx_b])
         outside = list(self._set_input_idx - inside)
         inside = list(inside)
         numerator = np.sum(self._initial_affinity[inside][:, outside])
-        denominator = np.sum([self._floats[row][self._Size_col] for row in inside])
+        denominator = np.sum([self._floats[row][self._Size_col]
+                              for row in inside])
         denominator = min(denominator, self._total_size)
         new_conductance = numerator/denominator
-        # we will remove any jet with lower conductance than then new conductance
+        # we will remove any jet with lower
+        # conductance than then new conductance
         to_remove = []
         if self._current_conductance[idx_a] < new_conductance:
             to_remove.append(idx_a)
@@ -1758,66 +1839,60 @@ class Spectral(PseudoJet):
             to_remove.append(idx_b)
         return to_remove, new_conductance
 
-    def _set_distances(self, checkpoints=None):
+    def _set_distances(self):
         """ Calculate all distances between avalible pseudojets """
-        # if there is a beam particle need to get the distance to the beam particle too
+        # if there is a beam particle need to get the distance
+        # to the beam particle too
         n_distances = self.currently_avalible + self.beam_particle
         if n_distances < 2:
             self._distances2 = np.zeros((1, 1))
             self._affinity = np.array([[]])
             return
-        checkpoint_name = 'physical_distances2'
-        if checkpoints is not None and  checkpoint_name in checkpoints:
-            physical_distances2 = checkpoints['physical_distances2']
-        else:
-            # to start with create a 'normal' distance measure
-            # this can be based on any of the three algorithms
-            # for speed, make local variables
-            pt_col = self._PT_col
-            # future calculatins will depend on the starting positions
-            self._starting_position = np.array(self._floats[:self.currently_avalible])
-            physical_distances2 = self.physical_distance2(self._starting_position,
-                                                          self._starting_position)
-            infinite_distance = np.isinf(physical_distances2)
-            if np.any(infinite_distance):
-                # soft radation may create undesirable infinities
-                soft_radiation = self._starting_position[:, pt_col] == 0
-                # if this has occured make them 0
-                physical_distances2[np.logical_and(soft_radiation, infinite_distance)] = 0
-            np.fill_diagonal(physical_distances2, 0.)
-            if checkpoints is not None:
-                checkpoints[checkpoint_name] = physical_distances2
+        # to start with create a 'normal' distance measure
+        # this can be based on any of the three algorithms
+        # for speed, make local variables
+        pt_col = self._PT_col
+        # future calculatins will depend on the starting positions
+        self._starting_position = np.array(
+            self._floats[:self.currently_avalible])
+        physical_distances2 = self.physical_distance2(
+            self._starting_position, self._starting_position)
+        infinite_distance = np.isinf(physical_distances2)
+        if np.any(infinite_distance):
+            # soft radation may create undesirable infinities
+            soft_radiation = self._starting_position[:, pt_col] == 0
+            # if this has occured make them 0
+            physical_distances2[np.logical_and(soft_radiation,
+                                               infinite_distance)] = 0
+        np.fill_diagonal(physical_distances2, 0.)
         if self.beam_particle:
             # the beam particles dosn't have a real location,
             # but to preserve the dimensions of future calculations, add it in
-            self._starting_position = np.vstack((self._starting_position,
-                                                 np.ones(len(self.float_columns))))
+            self._starting_position = np.vstack(
+                (self._starting_position, np.ones(len(self.float_columns))))
             # it is added to the end so as to maintain the indices
             # add a row and column to the physical_distances2
-            physical_distances2 = np.vstack((np.hstack((physical_distances2, 
-                                                        np.empty((self.currently_avalible,
-                                                                  1)))),
-                                            np.empty(self.currently_avalible+1)))
-            # the last row and column should give the distance of each particle to the beam
-            physical_distances2[-1, :] = self.beam_distance2(self._starting_position).squeeze()
+            physical_distances2 = np.vstack(
+                (np.hstack((physical_distances2,
+                            np.empty((self.currently_avalible, 1)))),
+                 np.empty(self.currently_avalible+1)))
+            # the last row and column should give the distance
+            # of each particle to the beam
+            physical_distances2[-1, :] = self.beam_distance2(
+                self._starting_position).squeeze()
             physical_distances2[:, -1] = physical_distances2[-1, :]
             physical_distances2[-1, -1] = 0.  # ensure the diagonal is 0.
         # now we are in posessio of a standard distance matrix for all points,
         # we can make an affinity calculation
-        checkpoint_name = 'affinity'
-        if checkpoints is not None and checkpoint_name in checkpoints:
-            self._affinity = checkpoints[checkpoint_name]
-        else:
-            self._affinity = self.calculate_affinity(physical_distances2)
-            # a graph laplacien can be calculated
-            np.fill_diagonal(self._affinity, 0.)  # the affinity may have problems on the diagonal
-            if checkpoints is not None:
-                checkpoints[checkpoint_name] = self._affinity
+        self._affinity = self.calculate_affinity(physical_distances2)
+        # a graph laplacien can be calculated
+        np.fill_diagonal(self._affinity, 0.)
+        # the affinity may have problems on the diagonal
 
     def _set_eigenspace(self):
         """
-        Calculate the embedding of the currently_avalible pseudojets in eignspace
-        Also find the distances in eigenspace and the eigenvalues.
+        Calculate the embedding of the currently_avalible pseudojets in
+        eignspace. Also find the distances in eigenspace and the eigenvalues.
         """
         if np.sum(np.abs(self._affinity), initial=0) == 0.:
             self.embeddingspace = np.eye(self.currently_avalible)
@@ -1830,7 +1905,8 @@ class Spectral(PseudoJet):
         diagonal = np.diag(np.sum(self._affinity, axis=1))
         laplacien = diagonal - self._affinity
         # add the denominator
-        factor = [row[self._Size_col] for row in self._floats[:self.currently_avalible]]
+        factor = [row[self._Size_col] for row in
+                  self._floats[:self.currently_avalible]]
         if self.beam_particle:
             factor += [1]
         factor = np.array(factor)
@@ -1839,19 +1915,23 @@ class Spectral(PseudoJet):
             self.alt_diag = factor**(-0.5)
         self.alt_diag[factor == 0] = 0.
         diag_alt_diag = np.diag(self.alt_diag)
-        laplacien = np.matmul(diag_alt_diag, np.matmul(laplacien, diag_alt_diag))
+        laplacien = np.matmul(diag_alt_diag,
+                              np.matmul(laplacien, diag_alt_diag))
         # get the eigenvectors (we know the smallest will be identity)
         try:
             eigenvalues, eigenvectors = \
-                    scipy.linalg.eigh(laplacien, eigvals=(0, self._NumEigenvectors))
+                scipy.linalg.eigh(laplacien,
+                                  eigvals=(0, self._NumEigenvectors))
         except (ValueError, TypeError):
             # sometimes there are fewer eigenvalues avalible
             # just take waht can be found
             try:
                 eigenvalues, eigenvectors = scipy.linalg.eigh(laplacien)
-            except Exception as e:  # sometimes this still fails, not sure when/why
+            except Exception as e:
+                # sometimes this still fails, not sure when/why
                 # display whatever caused this
-                print(f"Exception while processing event {self.eventWise.selected_index}")
+                print("Exception while processing event " +
+                      f"{self.eventWise.selected_index}")
                 print(f"With jet params; {self.jet_parameters}")
                 print(e)
                 self.currently_avalible = len(self._floats)
@@ -1862,7 +1942,8 @@ class Spectral(PseudoJet):
                 return
         # now remove any trivial eigenvector with 0 eigenvalue
         zero_value = np.where(np.isclose(eigenvalues, 0))[0]
-        to_remove = np.isclose(eigenvectors[:, zero_value], eigenvectors[0, zero_value])
+        to_remove = np.isclose(eigenvectors[:, zero_value],
+                               eigenvectors[0, zero_value])
         to_remove = zero_value[np.all(to_remove, axis=0)]
         if len(to_remove) == 0:
             # then the trivial one has been given varying values....
@@ -1872,21 +1953,26 @@ class Spectral(PseudoJet):
         eigenvalues = np.delete(eigenvalues, to_remove)
         # now the trivial eigenvector should eb removed
         # also remove any eigenvectors with eigenvalus over the limit
-        # assuming that leaves at least 1 iegenvector
         under_limit = np.sum(eigenvalues < self.EigenvalueLimit)
-        under_limit = max(under_limit, 1)
         eigenvalues = eigenvalues[:under_limit]
         eigenvectors = eigenvectors[:, :under_limit]
         self.eigenvalues.append(eigenvalues)
         # at the start the eigenspace positions are the eigenvectors
         self.embeddingspace = np.copy(eigenvectors)
         if self.EigNormFactor != 0:
-            norm_factor = np.clip(self.eigenvalues[-1], 0.001, None)**self.EigNormFactor
+            norm_factor = np.clip(self.eigenvalues[-1],
+                                  0.001, None)**self.EigNormFactor
             self.embeddingspace /= norm_factor
-        # now treating the rows of this matrix as the new points get euclidien distances
-        self._distances2 = self.eigenspace_distance2(self.embeddingspace, self.embeddingspace, self._starting_position, self._starting_position)
-        # if the clustering is not going to stop at 1 we must put something in the diagonal
-        if self.beam_particle or self.conductance:  # in he case of a beam particle we stop the clustering when
+        # now treating the rows of this matrix as 
+        # the new points get euclidien distances
+        self._distances2 = self.eigenspace_distance2(self.embeddingspace,
+                                                     self.embeddingspace,
+                                                     self._starting_position,
+                                                     self._starting_position)
+        # if the clustering is not going to stop at 1
+        # we must put something in the diagonal
+        if self.beam_particle or self.conductance:
+            # in he case of a beam particle we stop the clustering when
             # our particle reaches the beam particle
             # so the diagonal should never be grouped with
             np.fill_diagonal(self._distances2, np.inf)
@@ -1898,9 +1984,11 @@ class Spectral(PseudoJet):
         """ Define functions to caluclate affinity from real distance """
         sigma = self.Sigma
         knn_cutoff = self.CutoffKNN if self.CutoffKNN is not None else np.inf
-        distance2_cutoff = self.CutoffDistance**2 if self.CutoffDistance is not None else np.inf
+        distance2_cutoff = (self.CutoffDistance**2
+                            if self.CutoffDistance is not None else np.inf)
         if self.AffinityType == 'exponent':
             exponent = self.AffinityExp*0.5
+
             def calculate_affinity(distances2):
                 """
                 Given physical distance squared, find an affinity.
@@ -1921,7 +2009,8 @@ class Spectral(PseudoJet):
                             knn(distances2, knn_cutoff) *
                             (distances2 <= distance2_cutoff))
                 return affinity
-        elif self.AffinityType == 'linear':  # this actually makes for relative distances
+        elif self.AffinityType == 'linear':
+            # this actually makes for relative distances
             def calculate_affinity(distances2):
                 """
                 Given physical distance squared, find an affinity.
@@ -1977,11 +2066,9 @@ class Spectral(PseudoJet):
         """
         Define a function that measures distance in eigen space,
         """
-        pt_col = self._PT_col
         # set up a few more variables
-        exponent = self.ExpofPTMultiplier * 2
+        pt_col = self._PT_col
         exponent_now = self.ExpofPTPosition == 'eigenspace'
-        deltaR2 = self.DeltaR**2
         if self.EigDistance == 'euclidien':
             def eigenspace_distance2(position_a, position_b, row_a, row_b):
                 """
@@ -1994,9 +2081,11 @@ class Spectral(PseudoJet):
                 position_b : list of floats
                     position of particle in eigenspace
                 row_a : list of floats
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
                 row_b : list of floats
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -2008,15 +2097,16 @@ class Spectral(PseudoJet):
                     return np.empty((len(position_b), len(position_a)))
                 flat = position_b.ndim == 1
                 if flat:
-                    position_b = np.atleast_2d(position_b)  # sometimes position be is 1 point
+                    position_b = np.atleast_2d(position_b)
+                    # sometimes position be is 1 point
                 # if this is failing try making position_a 2d like above
-                distance2 = scipy.spatial.distance.cdist(position_a, position_b,
-                                                          metric='sqeuclidean')
-
+                distance2 = scipy.spatial.distance.cdist(
+                    position_a, position_b, metric='sqeuclidean')
                 if exponent_now:
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
-                    distance2 *= self.PT_factor(row_a[..., [pt_col]], row_b[..., [pt_col]].T)
+                    distance2 *= self.PT_factor(row_a[..., [pt_col]],
+                                                row_b[..., [pt_col]].T)
                 if flat:
                     distance2 = distance2.flatten()
                 return distance2
@@ -2032,9 +2122,11 @@ class Spectral(PseudoJet):
                 position_b : list of floats
                     position of particle in eigenspace
                 row_a : list of floats
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
                 row_b : list of floats
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -2045,17 +2137,19 @@ class Spectral(PseudoJet):
                 if len(position_a)*len(position_b) == 0:
                     return np.empty((len(position_b), len(position_a)))
                 flat = position_b.ndim == 1
-                if flat:
-                    position_b = np.atleast_2d(position_b)  # sometimes position be is 1 point
+                if flat:  # sometimes position be is 1 point
+                    position_b = np.atleast_2d(position_b)
                 # if this is failing try making position_a 2d like above
-                distance2 = np.abs(scipy.spatial.distance.cdist(position_a, position_b,
-                                                                metric='cosine')) # arcos(abs(cosine(x)))
+                distance2 = \
+                    scipy.spatial.distance.cdist(position_a, position_b,
+                                                 metric='cosine')
 
                 distance2 = np.arccos(1-distance2)
                 if exponent_now:
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
-                    distance2 *= self.PT_factor(row_a[..., [pt_col]], row_b[..., [pt_col]].T)
+                    distance2 *= self.PT_factor(row_a[..., [pt_col]],
+                                                row_b[..., [pt_col]].T)
                 if flat:
                     distance2 = distance2.flatten()
                 return distance2
@@ -2071,9 +2165,11 @@ class Spectral(PseudoJet):
                 position_b : list of floats
                     position of particle in eigenspace
                 row_a : list of floats
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
                 row_b : list of floats
-                    data about particle, in the order specified by the column attributes
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -2085,7 +2181,8 @@ class Spectral(PseudoJet):
                     return np.empty((len(position_b), len(position_a)))
                 flat = position_b.ndim == 1
                 if flat:
-                    position_b = np.atleast_2d(position_b)  # sometimes position be is 1 point
+                    # sometimes position be is 1 point
+                    position_b = np.atleast_2d(position_b)
                 # if this is failing try making position_a 2d like above
                 cos = 1 - scipy.spatial.distance.cdist(position_a, position_b,
                                                        metric='cosine')
@@ -2093,15 +2190,18 @@ class Spectral(PseudoJet):
                 if exponent_now:
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
-                    distance2 *= self.PT_factor(row_a[..., [pt_col]], row_b[..., [pt_col]].T)
+                    distance2 *= self.PT_factor(row_a[..., [pt_col]],
+                                                row_b[..., [pt_col]].T)
                 if flat:
                     distance2 = distance2.flatten()
                 return distance2
         else:
-            raise ValueError(f"Don't recognise {self.EigDistance} as an Eigenspace distance measure")
+            raise ValueError(f"Don't recognise {self.EigDistance}" +
+                             "as an Eigenspace distance measure")
         return eigenspace_distance2
 
-    def _merge_pseudojets(self, pseudojet_index1, pseudojet_index2, distance2, conductance=None):
+    def _merge_pseudojets(self, pseudojet_index1, pseudojet_index2, distance2,
+                          conductance=None):
         """
         Merge two pseudojets to form a new pseudojet, moving the
         exising pseudojets to the back of the ints/floats lists
@@ -2116,15 +2216,17 @@ class Spectral(PseudoJet):
         distance2 : float
             distance squared between them.
         """
-        replace_index, remove_index = sorted([pseudojet_index1, pseudojet_index2])
-        new_pseudojet_ints, new_pseudojet_floats = self._combine(remove_index, replace_index,
-                                                                 distance2)
+        replace_index, remove_index = sorted([pseudojet_index1,
+                                              pseudojet_index2])
+        new_pseudojet_ints, new_pseudojet_floats = \
+            self._combine(remove_index, replace_index, distance2)
         # move the first pseudojet to the back without replacement
         pseudojet1_ints = self._ints.pop(remove_index)
         pseudojet1_floats = self._floats.pop(remove_index)
         self._ints.append(pseudojet1_ints)
         self._floats.append(pseudojet1_floats)
-        # move the second pseudojet to the back but replace it with the new pseudojet
+        # move the second pseudojet to the back but
+        # replace it with the new pseudojet
         pseudojet2_ints = self._ints[replace_index]
         pseudojet2_floats = self._floats[replace_index]
         self._ints.append(pseudojet2_ints)
@@ -2137,10 +2239,11 @@ class Spectral(PseudoJet):
         self._recalculate_one(remove_index, replace_index)
         # if a conductance is given then deal with the conductance lists
         if conductance is not None:
-           removed_set = self._conductance_sets.pop(remove_index)
-           self._conductance_sets[replace_index].update(removed_set)
-           self._current_conductance = np.delete(self._current_conductance, remove_index)
-           self._current_conductance[replace_index] = conductance
+            removed_set = self._conductance_sets.pop(remove_index)
+            self._conductance_sets[replace_index].update(removed_set)
+            self._current_conductance = np.delete(self._current_conductance,
+                                                  remove_index)
+            self._current_conductance[replace_index] = conductance
 
     def _remove_pseudojet(self, pseudojet_index):
         """
@@ -2160,7 +2263,8 @@ class Spectral(PseudoJet):
         self._ints.append(pseudojet_ints)
         self._floats.append(pseudojet_floats)
         # remove from the affinity and eiegnspace
-        self.embeddingspace = np.delete(self.embeddingspace, pseudojet_index, axis=0)
+        self.embeddingspace = np.delete(self.embeddingspace, pseudojet_index,
+                                        axis=0)
         self._affinity = np.delete(self._affinity, pseudojet_index, axis=0)
         self._affinity = np.delete(self._affinity, pseudojet_index, axis=1)
         # remove the alt diag
@@ -2173,14 +2277,15 @@ class Spectral(PseudoJet):
         self.root_jetInputIdxs.append(pseudojet_ints[self._InputIdx_col])
         # if we are tracking conductance, also sort those lists out
         if self.conductance:
-           del self._conductance_sets[pseudojet_index]
-           self._current_conductance = np.delete(self._current_conductance, pseudojet_index)
+            del self._conductance_sets[pseudojet_index]
+            self._current_conductance = np.delete(self._current_conductance,
+                                                  pseudojet_index)
 
     def _recalculate_one(self, remove_index, replace_index):
         """
         Recalculate all the distances involving one pseudojet
-        Also update the embedding space, removing from distances2 and eigenspace
-        the outdted index.
+        Also update the embedding space,
+        removing from distances2 and eigenspace the outdted index.
 
         Parameters
         ----------
@@ -2194,20 +2299,24 @@ class Spectral(PseudoJet):
         """
         # delete the larger index keep the smaller index
         assert remove_index > replace_index
-        # calculate the physical distance of the new point from all original points
+        # calculate the physical distance of the new point
+        # from all original points
         # floats and ints will have been updated already in _mearge_pseudojets
         new_position = self._floats[replace_index]
         # since we take rows out of the eigenspace the
         # laplacien also needs to get corrispondingly smaller
         avalible_floats = self._floats[:self.currently_avalible]
         # this will create a 2d object, but we want a 1d object
-        new_distances2 = self.physical_distance2(avalible_floats, new_position).flatten()
+        new_distances2 = self.physical_distance2(avalible_floats,
+                                                 new_position).flatten()
         if self.beam_particle:
             # then add in one more index for the beam partical
-            new_distances2 = np.append(new_distances2, self.beam_distance2(new_position))
+            new_distances2 = np.append(new_distances2,
+                                       self.beam_distance2(new_position))
         # if needed calculate new sizes
         if self.CombineSize == 'recalculate':
-            self._floats[replace_index][self._Size_col] = self._calculate_size(replace_index)
+            self._floats[replace_index][self._Size_col] = \
+                self._calculate_size(replace_index)
         # from this get a new line of the laplacien
         # need to numpy translation to change the diagonal idx?
         new_laplacien = -self.calculate_affinity(new_distances2)
@@ -2222,7 +2331,8 @@ class Spectral(PseudoJet):
         self.alt_diag[replace_index] = new_alt_diag
         new_laplacien = self.alt_diag * (new_laplacien * new_alt_diag)
         # remove from the eigenspace and the affinity
-        self.embeddingspace = np.delete(self.embeddingspace, (remove_index), axis=0)
+        self.embeddingspace = np.delete(self.embeddingspace,
+                                        (remove_index), axis=0)
         self._affinity = np.delete(self._affinity, (remove_index), axis=0)
         self._affinity = np.delete(self._affinity, (remove_index), axis=1)
         # and make its position in vector space
@@ -2230,7 +2340,10 @@ class Spectral(PseudoJet):
         self.embeddingspace[replace_index] = new_position
         # get the new disntance in eigenspace
         new_row = self._floats[replace_index]
-        new_distances2 = self.eigenspace_distance2(self.embeddingspace, new_position, avalible_floats, new_row)
+        new_distances2 = self.eigenspace_distance2(self.embeddingspace,
+                                                   new_position,
+                                                   avalible_floats,
+                                                   new_row)
         if self.beam_particle or self.conductance:
             new_distances2[replace_index] = np.inf
         else:
@@ -2252,7 +2365,8 @@ class Spectral(PseudoJet):
             index of the pseudojet that is now at the back
         """
         if self.StoppingCondition == 'meandistance':
-            mean_distance = self._distances2[np.tril_indices_from(self._distances2, -1)]
+            mean_distance = \
+                self._distances2[np.tril_indices_from(self._distances2, -1)]
             if len(mean_distance):
                 mean_distance = np.nanmean(np.sqrt(mean_distance))
                 if mean_distance > self.DeltaR:  # remove everything
@@ -2262,7 +2376,8 @@ class Spectral(PseudoJet):
             np.fill_diagonal(self._distances2, np.inf)
         beam_index = self.currently_avalible
         # now find the smallest distance
-        row, column = np.unravel_index(np.argmin(self._distances2), self._distances2.shape)
+        row, column = np.unravel_index(np.argmin(self._distances2),
+                                       self._distances2.shape)
         removed = None
         if row == column:
             if self.beam_particle or self.conductance:
@@ -2278,7 +2393,8 @@ class Spectral(PseudoJet):
                     self._remove_pseudojet(idx)
                 removed = idx   # cannot really include 2 as they have moved
             else:
-                self._merge_pseudojets(row, column, self._distances2[row, column],
+                self._merge_pseudojets(row, column,
+                                       self._distances2[row, column],
                                        conductance=new_conductance)
         elif self.beam_particle and row == beam_index:
             # the column merged with the beam
@@ -2306,7 +2422,8 @@ class Spectral(PseudoJet):
             single_width = 2
             single_height = 2
             spacing = 0.7
-            fig_width = single_width*0.5*num_eigdims + spacing*(0.5*num_eigdims + 1)
+            fig_width = (single_width*0.5*num_eigdims 
+                         + spacing*(0.5*num_eigdims + 1))
             fig_height = single_height*2 + spacing*3
             single_width /= fig_width
             single_height /= fig_height
@@ -2339,7 +2456,8 @@ class Spectral(PseudoJet):
         # find the truth
         solution = self.eventWise.Solution
         source = self.eventWise.JetInputs_SourceIdx
-        truth = np.fromiter((next(j for j, jet in enumerate(solution) if i in jet)
+        truth = np.fromiter((next(j for j, jet in enumerate(solution)
+                                  if i in jet)
                              for i in source), dtype=int)
 
         truth_order = np.argsort(truth)
@@ -2367,13 +2485,14 @@ class Spectral(PseudoJet):
             distances_ax.hist([all_distance[crossings],
                                all_distance[~crossings]],
                               histtype='step',
-                              label=["Crossing jets", "Inside jets"], density=True)
+                              label=["Crossing jets", "Inside jets"],
+                              density=True)
             distances_ax.set_xlabel("Distance in embedding space")
             distances_ax.set_title("Distances at start, not updated")
             distances_ax.legend()
 
         # set up some colours
-        #cmap = matplotlib.cm.get_cmap('gist_rainbow')
+        # cmap = matplotlib.cm.get_cmap('gist_rainbow')
         cmap = matplotlib.cm.get_cmap('Paired')
         if simple:
             jet_colours = {i: cmap(x) for i, x in
@@ -2489,36 +2608,28 @@ class Spectral(PseudoJet):
                         pass
                     ax.set_xlabel(f"dimension {dim1 + 1}")
                     ax.set_ylabel(f"dimension {dim2 + 1}")
-                    ax.xaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
-                    ax.yaxis.set_major_formatter(matplotlib.ticker.EngFormatter())
+                    ax.xaxis.set_major_formatter(
+                        matplotlib.ticker.EngFormatter())
+                    ax.yaxis.set_major_formatter(
+                        matplotlib.ticker.EngFormatter())
                 previous_embedding_space = embedding_space
                 previous_identities = identities
                 if not simple:
-                    eig_ax[-1][0].set_title(f"Num eigenvectors = {self.NumEigenvectors}")
-                    eig_ax[0][0].set_title(f"mean distance = {mean_distance:.2f}")
+                    eig_ax[-1][0].set_title(
+                        f"Num eigenvectors = {self.NumEigenvectors}")
+                    eig_ax[0][0].set_title(
+                        f"mean distance = {mean_distance:.2f}")
                     print(f"mean distance = {mean_distance:.2f}")
                 plt.pause(0.01)
         input("Press enter to continue")
 
 
-class CheckpointsOnly(Spectral):
-    """ By removing functionality from Spectral we create a
-    class that will only generate checpoints """
-    def assign_parents(self):
-        """ Disable this"""
-        self.currently_avalible = 0
-        self.root_jetInputIdxs = list(self.InputIdx)
-
-    def write_event(cls, pseudojets, jet_name=None, event_index=None, eventWise=None):
-        """ Also disable this class"""
-        pass
-
-
 class Indicator(Spectral):
-    """ An extention of Spectral jets to cluster the jets in a divisive, simpler manner """
+    """ An extention of Spectral jets to cluster the jets in a divisive,
+    simpler manner """
     # list the params with default values
     default_params = {'NumEigenvectors': np.inf,
-                      'EigenvalueLimit': np.inf, 
+                      'EigenvalueLimit': np.inf,
                       'ExpofPTFormat': 'min',
                       'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
                       'AffinityType': 'exponent',
@@ -2530,7 +2641,8 @@ class Indicator(Spectral):
                       'Sigma': 1.,
                       'PhyDistance': 'angular',
                       'BaseJump': 0.2, 'JumpEigenFactor': 10}
-    permited_values = {'NumEigenvectors': [Constants.numeric_classes['nn'], np.inf],
+    permited_values = {'NumEigenvectors': [Constants.numeric_classes['nn'],
+                                           np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
                        'ExpofPTPosition': ['input', 'eigenspace'],
@@ -2539,12 +2651,16 @@ class Indicator(Spectral):
                        'AffinityExp': Constants.numeric_classes['rn'],
                        'Sigma': Constants.numeric_classes['pdn'],
                        'CutoffKNN': [None, Constants.numeric_classes['nn']],
-                       'CutoffDistance': [None, Constants.numeric_classes['pdn']],
-                       'Laplacien': ['unnormalised', 'symmetric', 'energy', 'pt', 'perfect'],
+                       'CutoffDistance': [None,
+                                          Constants.numeric_classes['pdn']],
+                       'Laplacien': ['unnormalised', 'symmetric',
+                                     'energy', 'pt', 'perfect'],
                        'CombineSize': ['sum', 'recalculate'],
-                       'PhyDistance': ['angular', 'normed', 'invarient', 'taxicab'],
+                       'PhyDistance': ['angular', 'normed', 'invarient',
+                                       'taxicab'],
                        'BaseJump': Constants.numeric_classes['pdn'],
                        'JumpEigenFactor': Constants.numeric_classes['rn']}
+
     def __init__(self, eventWise=None, dict_jet_params=None, **kwargs):
         """
         Class constructor
@@ -2576,14 +2692,14 @@ class Indicator(Spectral):
         """
         self.StoppingCondition = 'standard'  # this is a property used by Spectral Jets
         self.DeltaR = 1.  # thsi si required for defining the unused beam distances in
-        self.EigDistance = 'euclidien'  # this si also required 
+        self.EigDistance = 'euclidien'  # this si also required
         # _define_physical_distance
         if dict_jet_params is not None:
             kwargs['dict_jet_params'] = dict_jet_params
         super().__init__(eventWise, **kwargs)
 
     # TODO, make tests for this, when your done making changes
-    def _set_distances(self, checkpoints=None):
+    def _set_distances(self):
         """ Calculate all distances between avalible pseudojets """
         n_distances = self.currently_avalible
         # this clusterign mechanism doesn't actually use distances,
@@ -2592,41 +2708,34 @@ class Indicator(Spectral):
         if n_distances < 2:
             self._affinity = np.empty((0, 0))
             return
-        checkpoint_name = 'physical_distances2'
-        if checkpoints is not None and  checkpoint_name in checkpoints:
-            physical_distances2 = checkpoints['physical_distances2']
-        else:
-            # to start with create a 'normal' distance measure
-            # this can be based on any of the three algorithms
-            pt_col = self._PT_col
-            avalible_floats = self._floats[:self.currently_avalible]
-            physical_distances2 = self.physical_distance2(avalible_floats, avalible_floats)
-            infinite_distance = np.isinf(physical_distances2)
-            if np.any(infinite_distance):
-                # soft radation may create undesirable infinities
-                soft_radiation = np.fromiter((row[pt_col] == 0 for row in avalible_floats),
-                                             dtype=bool)
-                # if this has occured make them 0
-                physical_distances2[np.logical_and(soft_radiation, infinite_distance)] = 0
-            # finally, add the diagonals
-            np.fill_diagonal(physical_distances2, 0.)
-            if checkpoints is not None:
-                checkpoints[checkpoint_name] = physical_distances2
+        # to start with create a 'normal' distance measure
+        # this can be based on any of the three algorithms
+        pt_col = self._PT_col
+        avalible_floats = self._floats[:self.currently_avalible]
+        physical_distances2 = self.physical_distance2(avalible_floats,
+                                                      avalible_floats)
+        infinite_distance = np.isinf(physical_distances2)
+        if np.any(infinite_distance):
+            # soft radation may create undesirable infinities
+            soft_radiation = np.fromiter((row[pt_col] == 0
+                                          for row in avalible_floats),
+                                         dtype=bool)
+            # if this has occured make them 0
+            physical_distances2[np.logical_and(soft_radiation,
+                                               infinite_distance)] = 0
+        # finally, add the diagonals
+        np.fill_diagonal(physical_distances2, 0.)
         # now we are in posessio of a standard distance matrix for all points,
         # we can make an affinity calculation, which we will need
-        checkpoint_name = 'affinity'
-        if checkpoints is not None and checkpoint_name in checkpoints:
-            self._affinity = checkpoints[checkpoint_name]
-        else:
-            self._affinity = self.calculate_affinity(physical_distances2)
-            # a graph laplacien can be calculated
-            np.fill_diagonal(self._affinity, 0.)  # the affinity may have problems on the diagonal
-            if checkpoints is not None:
-                checkpoints[checkpoint_name] = self._affinity
+        self._affinity = self.calculate_affinity(physical_distances2)
+        # a graph laplacien can be calculated
+        # the affinity may have problems on the diagonal
+        np.fill_diagonal(self._affinity, 0.)
 
     def _set_eigenspace(self):
         """
-        Calculate the embedding of the currently_avalible pseudojets in eignspace
+        Calculate the embedding of the currently_avalible
+        pseudojets in eignspace
         """
         if np.sum(np.abs(self._affinity)) == 0.:
             self.embeddingspace = np.eye(self.currently_avalible)
@@ -2639,7 +2748,8 @@ class Indicator(Spectral):
         diagonal = np.diag(np.sum(self._affinity, axis=1))
         laplacien = diagonal - self._affinity
         # add the denominator
-        factor = [row[self._Size_col] for row in self._floats[:self.currently_avalible]]
+        factor = [row[self._Size_col]
+                  for row in self._floats[:self.currently_avalible]]
         if self.beam_particle:
             factor += [1]
         factor = np.array(factor)
@@ -2648,17 +2758,17 @@ class Indicator(Spectral):
             self.alt_diag = factor**(-0.5)
         self.alt_diag[factor == 0] = 0.
         diag_alt_diag = np.diag(self.alt_diag)
-        laplacien = np.matmul(diag_alt_diag, np.matmul(laplacien, diag_alt_diag))
+        laplacien = np.matmul(diag_alt_diag,
+                              np.matmul(laplacien, diag_alt_diag))
         # get the eigenvectors (we know the smallest will be identity)
         try:
-            eigenvalues, eigenvectors = scipy.linalg.eigh(laplacien,
-                                                          eigvals=(0, self._NumEigenvectors))
+            eigenvalues, eigenvectors = \
+                scipy.linalg.eigh(laplacien,
+                                  eigvals=(0, self._NumEigenvectors))
         except (ValueError, TypeError):
             # sometimes there are fewer eigenvalues avalible
             # just take waht can be found
             eigenvalues, eigenvectors = scipy.linalg.eigh(laplacien)
-            eigenvalues = eigenvalues
-            eigenvectors = eigenvectors
         except Exception as e:
             # display whatever caused this
             print(f"Exception while processing event {self.eventwise.selected_index}")
@@ -2668,6 +2778,9 @@ class Indicator(Spectral):
                                        self._ints[:self.currently_avalible]]
             self.currently_avalible = 0
             return
+        under_limit = np.sum(eigenvalues < self.EigenvalueLimit)
+        eigenvalues = eigenvalues[:under_limit]
+        eigenvectors = eigenvectors[:, :under_limit]
         # now remove any trivial eigenvector with 0 eigenvalue
         zero_value = np.where(np.isclose(eigenvalues, 0))[0]
         to_remove = np.isclose(eigenvectors[:, zero_value], eigenvectors[0, zero_value])
@@ -2835,7 +2948,7 @@ class Indicator(Spectral):
         str_eigenvalues = ''.join([f'{val:.3e}, ' + '\n'*((i+1)%3==0)
                                    for i, val in enumerate(eigenvalues)])
         PlottingTools.discribe_jet(properties_dict=self.jet_parameters, ax=ax0,
-                                   additional_text=f"NumJets; {len(self._jets)}\n" + 
+                                   additional_text=f"NumJets; {len(self._jets)}\n" +
                                    f"Eigenvalues; {str_eigenvalues}\n" +
                                    f"MaxJump; {self.max_jump}")
         colorbar = plt.colorbar(points, ax=ax0)
@@ -2851,22 +2964,24 @@ class Indicator(Spectral):
 
 
 class Splitting(Indicator):
-    """ An extention of Spectral jets to cluster the jets in a divisive, simpler manner """
+    """ An extention of Spectral jets to cluster the jets in a divisive,
+    simpler manner """
     # list the params with default values
     default_params = {'NumEigenvectors': np.inf,
-                       'EigenvalueLimit': np.inf, 
-                  'ExpofPTFormat': 'min',
-                  'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
-                  'AffinityType': 'exponent',
-                  'AffinityExp': 1.,
-                  'Sigma': 1.,
-                  'CutoffKNN': None,
-                  'CutoffDistance': None,
-                  'Laplacien': 'unnormalised',
-                  'CombineSize': 'recalculate',
-                  'PhyDistance': 'angular',
-                  'MaxCutScore': 0.2}
-    permited_values = {'NumEigenvectors': [Constants.numeric_classes['nn'], np.inf],
+                      'EigenvalueLimit': np.inf,
+                      'ExpofPTFormat': 'min',
+                      'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
+                      'AffinityType': 'exponent',
+                      'AffinityExp': 1.,
+                      'Sigma': 1.,
+                      'CutoffKNN': None,
+                      'CutoffDistance': None,
+                      'Laplacien': 'unnormalised',
+                      'CombineSize': 'recalculate',
+                      'PhyDistance': 'angular',
+                      'MaxCutScore': 0.2}
+    permited_values = {'NumEigenvectors': [Constants.numeric_classes['nn'],
+                                           np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
                        'ExpofPTPosition': ['input', 'eigenspace'],
@@ -2907,7 +3022,6 @@ class Splitting(Indicator):
         n_trials = len(self._avaliable) - 1
         post_flip = False  # switch for having found the flip point
         # if the laplacien is symmetric this is needed to find the flip point
-        sum_avalible_affinity = np.sum(self._affinity[self._avaliable])
         # get the indices of the avaliable particles
         avaliable_idxs = self._order[self._avaliable]
         # the set of all idxs is useful in finding what is not in this group
@@ -3108,7 +3222,7 @@ class Splitting(Indicator):
             # split ends denote the last element of each jet
             # when we have reached the trial number corrisponding to that
             # element it is time to switch jets
-            # so if the first jet ends on particle 0, then the 
+            # so if the first jet ends on particle 0, then the
             # first jet is a switch
             switch = i >= splits[split_num]
             if switch:
@@ -3241,7 +3355,7 @@ class SpectralKMeans(Spectral):
                        'Laplacien': ['unnormalised', 'symmetric', 'energy', 'pt', 'perfect'],
                        'EigNormFactor': Constants.numeric_classes['rn'],
                        'PhyDistance': ['angular', 'normed', 'invarient', 'taxicab']}
-   
+
     def __init__(self, eventWise=None, dict_jet_params=None, **kwargs):
         """
         Class constructor
@@ -3284,8 +3398,6 @@ class SpectralKMeans(Spectral):
         """
         Take a single step to join pseudojets
         """
-        num_particles = self.currently_avalible
-        #num_jets = np.sum(self.eigenvalues[-1] < self.EigenvalueLimit)*np.log(num_particles)
         num_jets = self.embeddingspace.shape[1]   # currently set as equal to the above
         #old_num_jets = len(self.eventWise.SolJet_Energy)
         kmeans = Custom_KMeans(self.eigenspace_distance2)
@@ -3340,7 +3452,7 @@ class SpectralKMeans(Spectral):
         distances_ax.set_title("Distances at start, not updated")
         distances_ax.legend()
 
-        
+
         # set up some colours
         cmap = matplotlib.cm.get_cmap('gist_rainbow')
         jet_colours = {i: cmap(x) for i, x in
@@ -3385,7 +3497,6 @@ class SpectralKMeans(Spectral):
             limits[3] = max(limits[3], 1)
             ax_limits.append(limits)
         ax.set_title(f"Num eigenvectors = {self.NumEigenvectors}")
-        #num_jets = np.sum(self.eigenvalues[-1] < self.EigenvalueLimit)*np.log(num_particles)
         num_jets = self.embeddingspace.shape[1]   # currently set as equal to the above
         print(num_jets)
         print(self.eigenvalues[-1][self.eigenvalues[-1]<self.EigenvalueLimit])
@@ -3544,7 +3655,7 @@ def _run_applyfastjet(input_lines, DeltaR, algorithm_num, program_path="./src/ap
     while process.poll() is None:
         output_lines = None
         process_output = process.stdout.readline()
-        if process_output[:2] == b' *': # all system prompts start with *
+        if process_output[:2] == b' *':  # all system prompts start with *
             # note that SusHi reads the input file several times
             if b'**send input file to stdin' in process_output:
                 process.stdin.write(input_lines)
@@ -3565,118 +3676,8 @@ def _run_applyfastjet(input_lines, DeltaR, algorithm_num, program_path="./src/ap
     return output_lines
 
 
-def identify_matching_checkpoints(checkpoint_content, checkpoint_hyper,
-                                  jet_params, default_params=None):
-    if checkpoint_content is None:
-        return None  # we don't actually want this
-    checkpoints = {}
-    if default_params is not None:
-        # make a new dict to avoid altering the orriginal
-        # update to be sure the jet params override the defaults
-        all_jet_params = {**default_params}
-        all_jet_params.update(jet_params)
-        jet_params = all_jet_params
-    # first look for PhyDistance
-    desired = jet_params['PhyDistance']
-    possible = [name.split('_', 1)[0] for name, value in checkpoint_hyper.items()
-                if name.endswith('PhyDistance') and value == desired]
-    # based on the position of the PT exponent may need to filter
-    if jet_params['ExpofPTPosition'] == 'input':
-        desired = jet_params['ExpofPTFormat']
-        possible = [name for name in possible
-                    if checkpoint_hyper[name+'_ExpofPTFormat'] == desired]
-        # then we also need the right multiplier
-        desired = jet_params['ExpofPTMultiplier']
-        possible = [name for name in possible
-                    if np.isclose(checkpoint_hyper[name+'_ExpofPTMultiplier'], desired)]
-    # reaching this stage means that one checkpoint can be taken
-    if possible:
-        checkpoint_name = 'physical_distances2'
-        this_name = next(name for name in checkpoint_content
-                         if name.endswith(checkpoint_name)
-                         and name.split('_', 1)[0] in possible)
-        checkpoints[checkpoint_name] = checkpoint_content[this_name]
-    else:
-        return checkpoints
-    # now check affinity cutoff
-    desired = jet_params['CutoffKNN']
-    if desired is None:
-        possible = [name for name in possible
-                    if checkpoint_hyper[name + '_CutoffKNN'] is None]
-    else:
-        possible = [name for name in possible
-                    if np.isclose(checkpoint_hyper[name + '_CutoffKNN'], desired)]
-    desired = jet_params['CutoffDistance']
-    if desired is None:
-        possible = [name for name in possible
-                    if checkpoint_hyper[name + '_CutoffDistance'] is None]
-    else:
-        possible = [name for name in possible
-                    if np.isclose(checkpoint_hyper[name + '_CutoffDistance'], desired)]
-    # chech if the stopping ondition matches, becuase beam particle adds a row
-    desired = jet_params['StoppingCondition']
-    possible = [name for name in possible
-                if checkpoint_hyper[name+'_StoppingCondition'] == desired]
-    # finnaly check the form of the affinity
-    desired = jet_params['AffinityType']
-    possible = [name for name in possible
-                if checkpoint_hyper[name+'_AffinityType'] == desired]
-    desired = jet_params['AffinityExp']
-    possible = [name for name in possible
-                if np.isclose(checkpoint_hyper[name+'_AffinityExp'],desired)]
-    desired = jet_params['Sigma']
-    possible = [name for name in possible
-                if np.isclose(checkpoint_hyper[name+'_Sigma'],desired)]
-    if possible:
-        checkpoint_name = 'affinity'
-        this_name = next(name for name in checkpoint_content
-                         if name.endswith(checkpoint_name)
-                         and name.split('_', 1)[0] in possible)
-        checkpoints[checkpoint_name] = checkpoint_content[this_name]
-    return checkpoints
-
-
-def update_checkpoint_dict(checkpoint_content, checkpoint_hyper, jet, checkpoint):
-    has_changed = False
-    if checkpoint is None:
-        return has_changed
-    event_num = jet.eventWise.selected_index
-    jet_name = jet.jet_name
-    # add the jets parameters
-    my_params = jet.create_param_dict()
-    new_hyper = {jet_name + '_' + name: my_params[name] for name in my_params}
-    checkpoint_hyper.update(new_hyper)
-    # add it to the right part of the eventWise
-    for variable in checkpoint:
-        name = jet_name + "_Cpt_" + variable
-        found = list(checkpoint_content.get(name, []))
-        while len(found) <= event_num:
-            found.append(None)
-        if found[event_num] is None:
-            found[event_num] = checkpoint[variable]
-            checkpoint_content[name] = found
-            has_changed = True
-    return has_changed
-
-
-def retrive_checkpoint_dict(eventWise_list):
-    checkpoint_hyper = {}
-    checkpoint_content = {}
-    for eventWise in eventWise_list:
-        if isinstance(eventWise, str):
-            eventWise = Components.EventWise.from_file(eventWise)
-        jet_names = {name.split('_Cpt_', 1)[0] for name in eventWise if '_Cpt_' in name}
-        for name in jet_names:
-            checkpoint_hyper.update(get_jet_params(eventWise, name))
-            content = {c_name: getattr(eventWise, c_name) for c_name in eventWise.columns
-                       if c_name.startswith(name + '_Cpt_')}
-            checkpoint_content.update(content)
-    return checkpoint_hyper, checkpoint_content
-
-
 def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
-                       jet_name=None, batch_length=100, silent=False,
-                       checkpoint_hyper=None, checkpoint_content=None):
+                       jet_name=None, batch_length=100, silent=False):
     """
     Apply a clustering algorithm to many events.
 
@@ -3712,10 +3713,6 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
             if algorithm == cluster_algorithm:
                 jet_name = name
                 break
-    new_checkpoints = False
-    checkpoints = identify_matching_checkpoints(checkpoint_content, checkpoint_hyper,
-                                                dict_jet_params, cluster_algorithm.default_params)
-    check_here = None
     additional_parameters = {}
     additional_parameters["jet_name"] = jet_name
     if cluster_algorithm == run_FastJet:
@@ -3746,26 +3743,20 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
     if has_eigenvalues:
         eigenvalues = []
     for event_n in range(start_point, end_point):
-        if event_n % 100 == 0 and not silent:
+        if event_n % 10 == 0 and not silent:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_index = event_n
         if len(eventWise.JetInputs_PT) == 0:
             continue  # there are no observables
-        # look for checkpoints
-        if checkpoints is not None:
-            check_here = {k:v[event_n] for k, v in checkpoints.items()
-                          if len(v) > event_n and v[event_n] is not None}
         try:
-            jets = cluster_algorithm(eventWise, dict_jet_params=dict_jet_params,
-                                     checkpoints=check_here,
+            jets = cluster_algorithm(eventWise,
+                                     dict_jet_params=dict_jet_params,
                                      **additional_parameters)
         except np.linalg.LinAlgError:  # we can just ignore this event
             eigenvalues.append([])
             if not silent:
                 print(f"LinAlgError in event {event_n}")
             continue
-        new_checkpoints += update_checkpoint_dict(checkpoint_content, checkpoint_hyper,
-                                                  jets, check_here)
         if has_eigenvalues:
             eigenvalues.append(ak.from_iter(jets.eigenvalues))
         jets = jets.split()
@@ -3774,9 +3765,6 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
             checked = True
         updated_dict = jet_class.create_updated_dict(jets, jet_name, event_n, eventWise, updated_dict)
     updated_dict = {name: ak.from_iter(updated_dict[name]) for name in updated_dict}
-    if new_checkpoints:
-        checkpoint_content = {k: ak.from_iter(v) for k, v in checkpoint_content.items()}
-        updated_dict.update(checkpoint_content)
     if has_eigenvalues:
         updated_dict[jet_name + "_Eigenvalues"] = ak.from_iter(eigenvalues)
     eventWise.append(**updated_dict)
@@ -3784,7 +3772,9 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
 
 
 # track which classes in this module are cluster classes
-cluster_classes = ["Traditional", "IterativeCone", "Spectral", "CheckpointsOnly", "Splitting", "SpectralFull", "SpectralMean", "Indicator", "SpectralKMeans"]
+cluster_classes = ["Traditional", "IterativeCone", "Spectral", 
+                   "Splitting", "SpectralFull", "SpectralMean",
+                   "Indicator", "SpectralKMeans"]
 # track which things are valid inputs to multiapply
 multiapply_input = {"Fast": run_FastJet, "Home": Traditional}
 for name in cluster_classes:
@@ -3859,16 +3849,20 @@ def get_jet_params(eventWise, jet_name, add_defaults=False):
     Returns
     -------
     columns : dict
-        dictionary with keys being parameter names and values being parameter values
+        dictionary with keys being parameter names
+        and values being parameter values
 
     """
     possible_params = set(sum([list(cluster_class.permited_values.keys())
                                for cluster_class in
-                               [Traditional, Splitting, Spectral, Indicator]], []))
-    prefix = jet_name + "_"
-    trim = len(prefix)
-    columns = {name[trim:]: getattr(eventWise, name) for name in eventWise.hyperparameter_columns
-               if name.startswith(prefix) and name.split('_', 1)[1] in possible_params}
+                               [Traditional, Splitting, Spectral, Indicator]],
+                              []))
+    prefix = jet_name
+    trim = len(prefix) + 1
+    columns = {name[trim:]: getattr(eventWise, name)
+               for name in eventWise.hyperparameter_columns
+               if name.startswith(prefix) and
+               name.split('_', 1)[1] in possible_params}
 
     if add_defaults:
         if jet_name.startswith("SpectralMean"):
@@ -3899,8 +3893,9 @@ def get_jet_names(eventWise):
 
     """
     # grab an ending from the pseudojet int columns
-    ending = '_' + PseudoJet.int_columns[0].split('_', 1)[1]
-    possibles = [name.split('_', 1)[0] for name in eventWise.columns if name.endswith(ending)]
+    ending = '_' + PseudoJet.int_columns[0]
+    possibles = [name.split('_', 1)[0] for name in eventWise.columns
+                 if name.endswith(ending)]
     # with the word Jet put on the end
     possibles = [name for name in possibles if 'Jet' in name]
     return possibles
@@ -3977,8 +3972,8 @@ def check_for_jet(eventWise, parameters, name_start=None, pottentials=None):
         values = [getattr(eventWise, name+'_'+key) for name in pottentials]
         if isinstance(required, tuple):
             pottentials = [name for name, value in zip(pottentials, values)
-                           if isinstance(value, tuple) and 
-                           value[0] == required[0] and 
+                           if isinstance(value, tuple) and
+                           value[0] == required[0] and
                            np.isclose(value[1], required[1])]
         elif isinstance(required, (str, bool, type(None))):  # can require strict equality
             pottentials = [name for name, value in zip(pottentials, values)
@@ -4370,7 +4365,7 @@ def run_path(eventWise_path):
                                EigenvalueLimit=0.4,
                                #BaseJump=0.05,
                                #JumpEigenFactor=10,
-                               #MaxCutScore=0.2, 
+                               #MaxCutScore=0.2,
                                Laplacien='symmetric',
                                DeltaR=1.26,
                                AffinityType='exponent',
@@ -4381,17 +4376,14 @@ def run_path(eventWise_path):
                                CutoffKNN=5,
                                CutoffDistance=None,
                                PhyDistance='angular')
-    #checkpoint_hyper = {}
-    #checkpoint_content = {}
     #eventWise.selected_index = event_num
     #jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
     #jets.plt_assign_parents(simple=True)
-    #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf, checkpoint_hyper=checkpoint_hyper, checkpoint_content=checkpoint_content)
+    #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf)
     FormJetInputs.create_jetInputs(eventWise, batch_length=np.inf)
     cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "SpectralJet", batch_length=np.inf)
     cluster_multiapply(eventWise, Traditional, antiktp4_params, "AntiKTp4Jet", batch_length=np.inf)
     cluster_multiapply(eventWise, Traditional, antiktp8_params, "AntiKTp8Jet", batch_length=np.inf)
-    #eventWise.append(**checkpoint_content)
     #return jets
 
 if __name__ == '__main__':
