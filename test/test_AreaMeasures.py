@@ -5,7 +5,7 @@ import os
 import awkward as ak
 import numpy.testing as tst
 from test.tools import TempTestDir
-from test.test_FormJets import make_simple_jets, SimpleClusterSamples
+from test.test_FormJets import make_simple_jets, SimpleClusterSamples, set_JetInputs
 
 def test_width():
     linear = np.array([0, np.inf])
@@ -203,16 +203,20 @@ def jet_ghost_tests(pseudojets, initial_indices, ghost_indices):
 def test_clustering_with_ghosts():
     with TempTestDir("pseudojet") as dir_name:
         # need a eventWise to call clustering
-        empty_name = "empty.parquet"
-        empty_ew = Components.EventWise(os.path.join(dir_name, empty_name))
-        empty_ew.selected_index = 0
-        ghost_indices, cluster_class = AreaMeasures.clustering_with_ghosts(FormJets.Traditional, 2)
+        name = "empty.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, name))
+        ew.selected_index = 0
+        ghost_indices, cluster_class = AreaMeasures.clustering_with_ghosts(
+            FormJets.Traditional, 2)
         # start by finding some data to cluster
-        ints = SimpleClusterSamples.two_degenerate['ints']
-        initial_indices = {row[0] for row in ints}
         floats = SimpleClusterSamples.two_degenerate['floats']
+        # must put this into the eventwise as calling with
+        # ints_floats causes the cluster to skip the ghosts
+        set_JetInputs(ew, floats)
+        ew.selected_index = None
+        initial_indices = list(range(ew.JetInputs_Energy))
         # now call the clustering algorithm
-        pseudojets = cluster_class(empty_ew, ints_floats=(ints, floats))
+        pseudojets = cluster_class(ew)
         jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
         pseudojets.assign_parents()
         jet_ghost_tests(pseudojets, initial_indices, ghost_indices)

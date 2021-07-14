@@ -1,4 +1,5 @@
 """ Module for tools to create and handle jets """
+import time
 import warnings
 import matplotlib
 import subprocess
@@ -1941,16 +1942,16 @@ class Spectral(PseudoJet):
                 self.currently_avalible = 0
                 return
         # now remove any trivial eigenvector with 0 eigenvalue
-        zero_value = np.where(np.isclose(eigenvalues, 0))[0]
-        to_remove = np.isclose(eigenvectors[:, zero_value],
-                               eigenvectors[0, zero_value])
-        to_remove = zero_value[np.all(to_remove, axis=0)]
-        if len(to_remove) == 0:
-            # then the trivial one has been given varying values....
-            # this is possible when the laplacien contains all zero rows
-            to_remove = np.argmin(eigenvalues)
-        eigenvectors = np.delete(eigenvectors, to_remove, axis=1)
-        eigenvalues = np.delete(eigenvalues, to_remove)
+        #zero_value = np.where(np.isclose(eigenvalues, 0))[0]
+        #to_remove = np.isclose(eigenvectors[:, zero_value],
+        #                       eigenvectors[0, zero_value])
+        #to_remove = zero_value[np.all(to_remove, axis=0)]
+        #if len(to_remove) == 0:
+        #    # then the trivial one has been given varying values....
+        #    # this is possible when the laplacien contains all zero rows
+        #    to_remove = np.argmin(eigenvalues)
+        #eigenvectors = np.delete(eigenvectors, to_remove, axis=1)
+        #eigenvalues = np.delete(eigenvalues, to_remove)
         # now the trivial eigenvector should eb removed
         # also remove any eigenvectors with eigenvalus over the limit
         under_limit = np.sum(eigenvalues < self.EigenvalueLimit)
@@ -2782,15 +2783,15 @@ class Indicator(Spectral):
         eigenvalues = eigenvalues[:under_limit]
         eigenvectors = eigenvectors[:, :under_limit]
         # now remove any trivial eigenvector with 0 eigenvalue
-        zero_value = np.where(np.isclose(eigenvalues, 0))[0]
-        to_remove = np.isclose(eigenvectors[:, zero_value], eigenvectors[0, zero_value])
-        to_remove = zero_value[np.all(to_remove, axis=0)]
-        if len(to_remove) == 0:
-            # then the trivial one has been given varying values....
-            # this is possible when the laplacien contains all zero rows
-            to_remove = np.argmin(eigenvalues)
-        eigenvectors = np.delete(eigenvectors, to_remove, axis=1)
-        eigenvalues = np.delete(eigenvalues, to_remove)
+        #zero_value = np.where(np.isclose(eigenvalues, 0))[0]
+        #to_remove = np.isclose(eigenvectors[:, zero_value], eigenvectors[0, zero_value])
+        #to_remove = zero_value[np.all(to_remove, axis=0)]
+        #if len(to_remove) == 0:
+        #    # then the trivial one has been given varying values....
+        #    # this is possible when the laplacien contains all zero rows
+        #    to_remove = np.argmin(eigenvalues)
+        #eigenvectors = np.delete(eigenvectors, to_remove, axis=1)
+        #eigenvalues = np.delete(eigenvalues, to_remove)
         self.eigenvalues.append(eigenvalues)
         # at the start the eigenspace positions are the eigenvectors
         self.embeddingspace = eigenvectors
@@ -3677,7 +3678,7 @@ def _run_applyfastjet(input_lines, DeltaR, algorithm_num, program_path="./src/ap
 
 
 def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
-                       jet_name=None, batch_length=100, silent=False):
+                       jet_name=None, batch_length=100, save_frequency=5., silent=False):
     """
     Apply a clustering algorithm to many events.
 
@@ -3696,6 +3697,9 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
     batch_length : int
         numebr of events to process
         (Default value = 100)
+    save_frequency : float
+        how often to save progress, in minutes
+        (Default value = 5.)
     silent : bool
         should print statments indicating progrss be suppressed?
         useful for running in parallel
@@ -3725,7 +3729,6 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
         # make sure the assignment is done on creation
         additional_parameters["assign"] = True
     eventWise.selected_index = None
-    dir_name = eventWise.dir_name
     n_events = len(eventWise.JetInputs_Energy)
     start_point = len(getattr(eventWise, jet_name+"_Energy", []))
     if start_point >= n_events:
@@ -3739,40 +3742,60 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
     # updated_dict will be replaced in the first batch
     updated_dict = None
     checked = False
+    # get additional claculated values
     has_eigenvalues = 'NumEigenvectors' in dict_jet_params
     if has_eigenvalues:
-        eigenvalues = []
+        eigenvalue_name = jet_name + "_Eigenvalues"
+        eigenvalues = ak.to_list(getattr(eventWise, eigenvalue_name, []))
+    duration_name = jet_name + "_Duration"
+    duration = ak.to_list(getattr(eventWise, eigenvalue_name, []))
+    other_dict = {duration_name: duration, eigenvalue_name: eigenvalues}
+    # set up to save
+    last_save = time.time()
+    save_frequency_seconds = save_frequency*60
+    print_frequency = max(int((end_point-start_point)/100), 1)
+    # begin loop
     for event_n in range(start_point, end_point):
-        if event_n % 10 == 0 and not silent:
+        if not silent and event_n % print_frequency == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_index = event_n
         if len(eventWise.JetInputs_PT) == 0:
             continue  # there are no observables
         try:
+            start_time = time.time()
             jets = cluster_algorithm(eventWise,
                                      dict_jet_params=dict_jet_params,
                                      **additional_parameters)
+            end_time = time.time()
         except np.linalg.LinAlgError:  # we can just ignore this event
             eigenvalues.append([])
+            duration.append(np.nan)
             if not silent:
                 print(f"LinAlgError in event {event_n}")
             continue
+        duration.append(end_time - start_time)
         if has_eigenvalues:
             eigenvalues.append(ak.from_iter(jets.eigenvalues))
         jets = jets.split()
         if not checked and len(jets) > 0:
-            assert jets[0].check_params(eventWise), f"Jet parameters don't match recorded parameters for {jet_name}"
+            assert jets[0].check_params(eventWise), \
+                f"Parameters don't match recorded parameters for {jet_name}"
             checked = True
-        updated_dict = jet_class.create_updated_dict(jets, jet_name, event_n, eventWise, updated_dict)
-    updated_dict = {name: ak.from_iter(updated_dict[name]) for name in updated_dict}
-    if has_eigenvalues:
-        updated_dict[jet_name + "_Eigenvalues"] = ak.from_iter(eigenvalues)
+        updated_dict = jet_class.create_updated_dict(jets, jet_name, event_n,
+                                                     eventWise, updated_dict)
+        if (end_time - last_save) > save_frequency_seconds:
+            # periodically save
+            eventWise.append(**updated_dict)
+            eventWise.append(**other_dict)
+            last_save = time.time()
+    # save again at the end
     eventWise.append(**updated_dict)
+    eventWise.append(**other_dict)
     return end_point == n_events
 
 
 # track which classes in this module are cluster classes
-cluster_classes = ["Traditional", "IterativeCone", "Spectral", 
+cluster_classes = ["Traditional", "IterativeCone", "Spectral",
                    "Splitting", "SpectralFull", "SpectralMean",
                    "Indicator", "SpectralKMeans"]
 # track which things are valid inputs to multiapply
