@@ -581,6 +581,8 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
     remove_cols = []
     particle_inputidxs = set(particle_inputidxs)
     for jet_name in jet_names:
+        if jet_name.startswith(prefix):
+            continue
         print(jet_name)
         eventWise.selected_index = None
         # some columns

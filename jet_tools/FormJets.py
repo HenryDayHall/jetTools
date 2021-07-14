@@ -248,6 +248,7 @@ class PseudoJet:
     def assign_parents(self):
         """ Join pseudojets until all avalible psseudojets are taken """
         while self.currently_avalible > 0:
+            print(f"\t\t {self.currently_avalible}", end='\r')  # TODO temporary.....
             self._step_assign_parents()
 
     def plt_assign_parents(self):
@@ -1942,16 +1943,16 @@ class Spectral(PseudoJet):
                 self.currently_avalible = 0
                 return
         # now remove any trivial eigenvector with 0 eigenvalue
-        #zero_value = np.where(np.isclose(eigenvalues, 0))[0]
-        #to_remove = np.isclose(eigenvectors[:, zero_value],
-        #                       eigenvectors[0, zero_value])
-        #to_remove = zero_value[np.all(to_remove, axis=0)]
-        #if len(to_remove) == 0:
-        #    # then the trivial one has been given varying values....
-        #    # this is possible when the laplacien contains all zero rows
-        #    to_remove = np.argmin(eigenvalues)
-        #eigenvectors = np.delete(eigenvectors, to_remove, axis=1)
-        #eigenvalues = np.delete(eigenvalues, to_remove)
+        zero_value = np.where(np.isclose(eigenvalues, 0))[0]
+        to_remove = np.isclose(eigenvectors[:, zero_value],
+                               eigenvectors[0, zero_value])
+        to_remove = zero_value[np.all(to_remove, axis=0)]
+        if len(to_remove) == 0:
+            # then the trivial one has been given varying values....
+            # this is possible when the laplacien contains all zero rows
+            to_remove = np.argmin(eigenvalues)
+        eigenvectors = np.delete(eigenvectors, to_remove, axis=1)
+        eigenvalues = np.delete(eigenvalues, to_remove)
         # now the trivial eigenvector should eb removed
         # also remove any eigenvectors with eigenvalus over the limit
         under_limit = np.sum(eigenvalues < self.EigenvalueLimit)
@@ -2783,15 +2784,15 @@ class Indicator(Spectral):
         eigenvalues = eigenvalues[:under_limit]
         eigenvectors = eigenvectors[:, :under_limit]
         # now remove any trivial eigenvector with 0 eigenvalue
-        #zero_value = np.where(np.isclose(eigenvalues, 0))[0]
-        #to_remove = np.isclose(eigenvectors[:, zero_value], eigenvectors[0, zero_value])
-        #to_remove = zero_value[np.all(to_remove, axis=0)]
-        #if len(to_remove) == 0:
-        #    # then the trivial one has been given varying values....
-        #    # this is possible when the laplacien contains all zero rows
-        #    to_remove = np.argmin(eigenvalues)
-        #eigenvectors = np.delete(eigenvectors, to_remove, axis=1)
-        #eigenvalues = np.delete(eigenvalues, to_remove)
+        zero_value = np.where(np.isclose(eigenvalues, 0))[0]
+        to_remove = np.isclose(eigenvectors[:, zero_value], eigenvectors[0, zero_value])
+        to_remove = zero_value[np.all(to_remove, axis=0)]
+        if len(to_remove) == 0:
+            # then the trivial one has been given varying values....
+            # this is possible when the laplacien contains all zero rows
+            to_remove = np.argmin(eigenvalues)
+        eigenvectors = np.delete(eigenvectors, to_remove, axis=1)
+        eigenvalues = np.delete(eigenvalues, to_remove)
         self.eigenvalues.append(eigenvalues)
         # at the start the eigenspace positions are the eigenvectors
         self.embeddingspace = eigenvectors

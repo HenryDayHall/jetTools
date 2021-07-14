@@ -137,7 +137,15 @@ def plt_kde(ax, x_lims, y_lims, xs, ys, weights, cmap='viridis'):
     Z = np.log(Z)/np.log(2)
 
     #ax.imshow(np.rot90(Z), cmap=cmap, extent=[xmin, xmax, ymin, ymax])
-    ax.contourf(X, Y, Z, cmap=cmap)
+    contour = ax.contourf(X, Y, Z, cmap=cmap)
+    # the simplist way to label the contours is the invert the log
+    def label_fmt(log2_value):
+        value = 2**log2_value
+        return f"{value:.1g}"
+    ax.clabel(contour, fmt=label_fmt, colors='w', fontsize=8., inline=False)
+    levels = contour.levels
+    values = 2**np.array(levels)
+    return levels, values
 
 
 def get_data_file(input_file):
@@ -293,7 +301,7 @@ def pt_heatmap_from_files(input_files, ax=None, with_background=True,
     phi_lims = [-np.pi, np.pi]
     phi_lims, phi = center_points(b_phi, phi, phi_lims)
 
-    plt_bins(ax, rapidity_lims, phi_lims, rapidity, phi, pt)
+    plt_kde(ax, rapidity_lims, phi_lims, rapidity, phi, pt)
     ax.set_xlabel("Rapidity")
     ax.set_ylabel("$\\phi$")
 
