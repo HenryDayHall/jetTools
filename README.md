@@ -1,4 +1,4 @@
-![Travis (.com)](https://travis-ci.com/HenryDayHall/jetTools.svg?branch=master)
+![Run python tests](https://github.com/HenryDayHall/jetTools/actions/workflows/ci.yml/badge.svg)
 ![Codecov](https://img.shields.io/codecov/c/gh/HenryDayHall/jetTools)
 # Tools for jet physics
 
