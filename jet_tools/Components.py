@@ -19,8 +19,8 @@ def flatten(nested):
     nested : iterable
         the object to be flattened
 
-    Returns
-    -------
+    Yields
+    ------
     : iterable
         a flat iterable
 

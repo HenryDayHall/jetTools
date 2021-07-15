@@ -1,10 +1,11 @@
 """ Test the function in AreaMeasures.py """
-from jet_tools import AreaMeasures, Components, FormShower
+from jet_tools import AreaMeasures, Components, FormShower, FormJets
 import numpy as np
 import os
 import awkward as ak
 import numpy.testing as tst
 from test.tools import TempTestDir
+from test.test_FormJets import make_simple_jets, SimpleClusterSamples, set_JetInputs
 
 def test_width():
     linear = np.array([0, np.inf])

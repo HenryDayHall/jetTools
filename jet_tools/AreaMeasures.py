@@ -5,6 +5,7 @@ import awkward as ak
 from matplotlib import pyplot as plt
 import numpy as np
 from jet_tools import FormShower, TrueTag, FormJets, Components, PlottingTools
+import jet_tools
 
 
 def width(linear, cyclic):
@@ -190,11 +191,6 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
         rapidity = getattr(eventWise, jet_name + "_Rapidity")[tagged][is_leaf]
         phi = getattr(eventWise, jet_name + "_Phi")[tagged][is_leaf]
         widths_here = [width(r, p) for r, p in zip(rapidity, phi)]
-        #if np.max(widths_here) > 5.:
-        #    largest = np.argmax(widths_here)
-        #    plt.scatter(rapidity[largest], phi[largest])
-        #    st()
-        #    width(rapidity[largest], phi[largest])
         widths.append(widths_here)
     widths = ak.from_iter(widths)
     eventWise.append(**{name: widths})
@@ -299,5 +295,4 @@ def plot_jet_v_shower(eventWise, jet_name, silent=False, colour='PT', ax=None, s
     #plt.title("Width of shower vs width of jet")
     #plt.show()
     return jet_widths, shower_widths, colour_var
-        
 
