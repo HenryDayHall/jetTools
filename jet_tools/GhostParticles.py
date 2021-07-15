@@ -155,6 +155,7 @@ def generate_ghost_random(number):
     energy *= delta
     return energy, px, py, pz, rapidity, phi
 
+
 def clustering_with_ghosts(clustering_algorithm, spacing):
     """ Alter the clustering algorithm so that the init
     method also adds ghost particles. It can then be used as before.
