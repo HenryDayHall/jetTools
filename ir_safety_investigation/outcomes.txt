@@ -1,1 +1,3 @@
 This text file will log out attempts to find an IR safe method
+
+Let's start!
