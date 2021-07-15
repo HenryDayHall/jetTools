@@ -213,8 +213,8 @@ def test_clustering_with_ghosts():
         # must put this into the eventwise as calling with
         # ints_floats causes the cluster to skip the ghosts
         set_JetInputs(ew, floats)
-        ew.selected_index = None
-        initial_indices = list(range(ew.JetInputs_Energy))
+        ew.selected_index = 0
+        initial_indices = set(range(len(ew.JetInputs_Energy)))
         # now call the clustering algorithm
         pseudojets = cluster_class(ew)
         jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
