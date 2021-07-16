@@ -248,7 +248,7 @@ class PseudoJet:
     def assign_parents(self):
         """ Join pseudojets until all avalible psseudojets are taken """
         while self.currently_avalible > 0:
-            print(f"\t\t {self.currently_avalible}", end='\r')  # TODO temporary.....
+            #print(f"\t\t {self.currently_avalible}", end='\r')  # TODO temporary.....
             self._step_assign_parents()
 
     def plt_assign_parents(self):
@@ -970,6 +970,10 @@ class PseudoJet:
             "Need to assign_parents before splitting"
         if len(self) == 0:  # nothing else to do if the jet is empty
             return []
+        self._set_roots()  # very ocassionally the process terminates wihtout
+        # all correct roots being known
+        # A simple fix for this is to get the roots again before splitting
+        # TODO consider abandoing tracking roots.
         assert len(self.root_jetInputIdxs), \
             "A fully merged cluster should have at least one jet root"
         self.JetList = []
@@ -1898,9 +1902,9 @@ class Spectral(PseudoJet):
         """
         if np.sum(np.abs(self._affinity), initial=0) == 0.:
             self.embeddingspace = np.eye(self.currently_avalible)
-            self.eigenvalues = np.ones(self.currently_avalible)
+            self.eigenvalues = [np.ones(self.currently_avalible)]
             # everything is seperated
-            self.root_jetInputIdxs = [row[self._InputIdx_col] for row in
+            self.root_jetInputIdxs += [row[self._InputIdx_col] for row in
                                       self._ints[:self.currently_avalible]]
             self.currently_avalible = 0
             return
@@ -1936,10 +1940,9 @@ class Spectral(PseudoJet):
                       f"{self.eventWise.selected_index}")
                 print(f"With jet params; {self.jet_parameters}")
                 print(e)
-                self.currently_avalible = len(self._floats)
                 self._set_distances()
-                self.root_jetInputIdxs = [row[self._InputIdx_col] for row in
-                                          self._ints[:self.currently_avalible]]
+                self.root_jetInputIdxs += [row[self._InputIdx_col] for row in
+                                           self._ints[:self.currently_avalible]]
                 self.currently_avalible = 0
                 return
         # now remove any trivial eigenvector with 0 eigenvalue
@@ -2741,7 +2744,7 @@ class Indicator(Spectral):
         """
         if np.sum(np.abs(self._affinity)) == 0.:
             self.embeddingspace = np.eye(self.currently_avalible)
-            self.eigenvalues = np.ones(self.currently_avalible)
+            self.eigenvalues = [np.ones(self.currently_avalible)]
             # everything is seperated
             self.root_jetInputIdxs += [row[self._InputIdx_col] for row in
                                        self._ints[:self.currently_avalible]]
@@ -3745,12 +3748,14 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
     checked = False
     # get additional claculated values
     has_eigenvalues = 'NumEigenvectors' in dict_jet_params
+    other_dict = {}
     if has_eigenvalues:
         eigenvalue_name = jet_name + "_Eigenvalues"
         eigenvalues = ak.to_list(getattr(eventWise, eigenvalue_name, []))
+        other_dict[eigenvalue_name] = eigenvalues
     duration_name = jet_name + "_Duration"
-    duration = ak.to_list(getattr(eventWise, eigenvalue_name, []))
-    other_dict = {duration_name: duration, eigenvalue_name: eigenvalues}
+    duration = ak.to_list(getattr(eventWise, duration_name, []))
+    other_dict[duration_name] = duration
     # set up to save
     last_save = time.time()
     save_frequency_seconds = save_frequency*60

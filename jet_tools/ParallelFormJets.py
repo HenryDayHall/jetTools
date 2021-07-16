@@ -590,11 +590,6 @@ def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_paramet
         if not given the events are not scored
     irc_prep: bool
         should the file be preped for irc calculations?
-
-    Returns
-    -------
-    time_remaining : float
-        estimate for how long it would take to finish this scan.
     
     """
     if isinstance(scan_parameters, str):

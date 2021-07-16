@@ -1,0 +1,27 @@
+import awkward as ak
+from jet_tools import Components, FormJets
+
+spectral_jet_params = dict(ExpofPTMultiplier=0,
+                               ExpofPTPosition='input',
+                               ExpofPTFormat='min',
+                               NumEigenvectors=np.inf,
+                               StoppingCondition='meandistance',
+                               EigNormFactor=1.4,
+                               EigenvalueLimit=0.4,
+                               Laplacien='symmetric',
+                               DeltaR=1.26,
+                               AffinityType='exponent',
+                               AffinityExp=2.,
+                               Sigma=.15,
+                               CombineSize='sum',
+                               EigDistance='abscos',
+                               CutoffKNN=5,
+                               CutoffDistance=None,
+                               PhyDistance='angular')
+
+
+antikt_p4_params = dict(DeltaR=.4, ExpofPTMultiplier=-1, ExpofPTFormat='min')
+data = EventWise.from_file("../megaIgnore/ghost_ir_samples.parquet")
+
+create_jetInputs(data)
+colours = ['r', 'g', 'b', 'y', 'k', 'm', 'orange', 'grey', 'pink', 'cyan', 'brown', 'teal', 'palegreen']

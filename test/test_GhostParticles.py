@@ -88,10 +88,14 @@ def test_clustering_with_ghosts():
         jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
         pseudojets.assign_parents()
         jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
+        # try with non gridded
+        ghost_indices, cluster_class = GhostParticles.clustering_with_ghosts(
+            FormJets.Traditional, 10, False)
+        pseudojets = cluster_class(ew, assign=True)
+        jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
 
 
-
-def test_generate_ghosts():
+def test_generate_ghost_grid():
     spacing = 10  # Only one point will fit
     output = GhostParticles.generate_ghost_grid(spacing)
     for var in output:
@@ -110,6 +114,30 @@ def test_generate_ghosts():
     tst.assert_allclose(sorted(set(output[5]))[1], -np.pi+spacing)
     tst.assert_allclose(output[4][0], -2.5)
     tst.assert_allclose(sorted(set(output[4]))[1], -2.5+spacing)
+    massless = output[0]**2 - output[1]**2 - output[2]**2 - output[3]**2
+    tst.assert_allclose(massless, 0, atol=1e-5)
+    mask = np.abs(output[2]) > 0.001
+    tst.assert_allclose(output[1][mask]/output[2][mask], np.cos(output[5][mask]))
+
+
+def test_generate_ghost_random():
+    # shouldn't choke on 0 particles
+    output = GhostParticles.generate_ghost_random(0)
+    for var in output:
+        assert len(var) == 0
+    # just one particle
+    output = GhostParticles.generate_ghost_random(1)
+    for var in output:
+        assert len(var) == 1
+    massless = output[0]**2 - output[1]**2 - output[2]**2 - output[3]**2
+    tst.assert_allclose(massless, 0, atol=1e-5)
+    mask = np.abs(output[2]) > 0.001
+    tst.assert_allclose(output[1][mask]/output[2][mask], np.cos(output[5][mask]))
+    # many points
+    n_points = 10
+    output = GhostParticles.generate_ghost_random(n_points)
+    for var in output:
+        assert len(var) == n_points
     massless = output[0]**2 - output[1]**2 - output[2]**2 - output[3]**2
     tst.assert_allclose(massless, 0, atol=1e-5)
     mask = np.abs(output[2]) > 0.001

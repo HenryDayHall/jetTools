@@ -156,7 +156,7 @@ def generate_ghost_random(number):
     return energy, px, py, pz, rapidity, phi
 
 
-def clustering_with_ghosts(clustering_algorithm, spacing):
+def clustering_with_ghosts(clustering_algorithm, variable, on_grid=True):
     """ Alter the clustering algorithm so that the init
     method also adds ghost particles. It can then be used as before.
 
@@ -164,8 +164,12 @@ def clustering_with_ghosts(clustering_algorithm, spacing):
     ----------
     clustering_algorithm : class inheriting from FormJets.PseudoJet
         the clustering algorithm to be modified.
-    spacing : float
-        the spacing of the grid
+    variable : float
+        if on_grid is True; the spacing of the grid
+        else; the number of particles
+    on_grid : bool
+        should the ghosts be on a grid?
+        if this is False they will be randomly distributed
 
     Returns
     -------
@@ -175,8 +179,16 @@ def clustering_with_ghosts(clustering_algorithm, spacing):
         the modified clustering algorithm
     
     """
-    particles = generate_ghost_grid(spacing)
-    particle_inputidxs, new_ints, new_floats = create_jet_internals(*particles)
+    particle_inputidxs = []
+    if on_grid:
+        # thent he floats and ints will be the same every time
+        # so we can pre-generate
+        particles = generate_ghost_grid(variable)
+        particle_inputidxs, grid_ints, grid_floats = \
+            create_jet_internals(*particles)
+    else:  # we still need input idxs, which wil not change
+        particles = generate_ghost_random(variable)
+        particle_inputidxs, _, _ = create_jet_internals(*particles)
     
     class GhostCluster(clustering_algorithm):
         def __init__(self, *args, **kwargs):
@@ -188,11 +200,20 @@ def clustering_with_ghosts(clustering_algorithm, spacing):
                 kwargs['assign'] = False
                 # now do normal init
                 super().__init__(*args, **kwargs)
+                if not on_grid:
+                    # then the floats and ints will differ each time
+                    particles = generate_ghost_random(variable)
+                    _, random_ints, random_floats = \
+                        create_jet_internals(*particles)
+                    ints = self._ints + random_ints
+                    floats = self._floats + random_floats
+                else:
+                    # it's very important to make a copy of
+                    # new_ints and new_floats,
+                    # or the behavior will be weird as fuck
+                    ints = self._ints + [row[:] for row in grid_ints]
+                    floats = self._floats + [row[:] for row in grid_floats]
                 # using the ints and floats generated here, init again
-                # it's very important to make a copy of new_ints and new_floats, 
-                # or the behavior will be weird as fuck
-                ints = self._ints + [row[:] for row in new_ints]
-                floats = self._floats + [row[:] for row in new_floats]
                 kwargs['ints_floats'] = (ints, floats)
                 kwargs['assign'] = assign
             super().__init__(*args, **kwargs)
@@ -336,7 +357,7 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
                                                     old_child1[event_n, jet_n],
                                                     old_child2[event_n, jet_n],
                                                     particle_inputidxs)
-                except:
+                except Exception as e:
                     jet_tools.st()
                 ghost_free[event_n].append(keep_mask)
                 new_parents[event_n].append(parents)
@@ -369,8 +390,10 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
     eventWise.append(**new_content)
 
 
-def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm, dict_jet_params={},
-                       jet_name=None, batch_length=100, silent=False, spacing=0.1):
+def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm,
+                                   dict_jet_params={}, jet_name=None,
+                                   batch_length=100, silent=False,
+                                   variable=0.1, on_grid=True):
     """
     Apply a clustering algorithm to many events, 
     also incluse ghost particles to get jet areas.
@@ -394,9 +417,14 @@ def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm, dict_jet_params
         should print statments indicating progrss be suppressed?
         useful for running in parallel
         (Default value = False)
-    spacing : float
-        spacing of the ghost particles
+    variable : float
+        if on_grid is True; the spacing of the grid
+        else; the number of particles
         (Default value = 0.1)
+    on_grid : bool
+        should the ghosts be on a grid?
+        if this is False they will be randomly distributed
+        (Default value = True)
 
     Returns
     -------
@@ -404,7 +432,7 @@ def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm, dict_jet_params
         All events in the eventWise have been clustered
 
     """
-    particle_inputidxs, cluster_algorithm = clustering_with_ghosts(cluster_algorithm, spacing)
+    particle_inputidxs, cluster_algorithm = clustering_with_ghosts(cluster_algorithm, variable, on_grid)
     clustered = FormJets.cluster_multiapply(eventWise=eventWise,
                                             cluster_algorithm=cluster_algorithm,
                                             dict_jet_params=dict_jet_params,
