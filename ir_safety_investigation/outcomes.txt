@@ -22,34 +22,6 @@ as in the paper.
 5. Take up to 4 eigenvectors, no accounting for eigenvalue.
 6. Make the embedding space from the eigenvectors as they are, 
 no scaling with eigenvalue.
-
-5. Take up to 4 eigenvectors, no accounting for eigenvalue.
-6. Make the embedding space from the eigenvectors as they are, 
-no scaling with eigenvalue.
-
-5. Take up to 4 eigenvectors, no accounting for eigenvalue.
-6. Make the embedding space from the eigenvectors as they are, 
-no scaling with eigenvalue.
-
-5. Take up to 4 eigenvectors, no accounting for eigenvalue.
-6. Make the embedding space from the eigenvectors as they are, 
-no scaling with eigenvalue.
-
-5. Take up to 4 eigenvectors, no accounting for eigenvalue.
-6. Make the embedding space from the eigenvectors as they are, 
-no scaling with eigenvalue.
-
-5. Take up to 4 eigenvectors, no accounting for eigenvalue.
-6. Make the embedding space from the eigenvectors as they are, 
-no scaling with eigenvalue.
-
-5. Take up to 4 eigenvectors, no accounting for eigenvalue.
-6. Make the embedding space from the eigenvectors as they are, 
-no scaling with eigenvalue.
-
-5. Take up to 4 eigenvectors, no accounting for eigenvalue.
-6. Make the embedding space from the eigenvectors as they are, 
-no scaling with eigenvalue.
 7. Measure distance in terms of cosine of angle in embedding space.
 8. Stopping condition is distance to the 'beam particle'
 
