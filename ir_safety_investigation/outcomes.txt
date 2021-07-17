@@ -38,3 +38,14 @@ subtle sometimes (only one problems in 51 events).
 This we should watch out for as it might trick us into thinking that
 a combination was IR safe.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+First round; giorgio
+
+I have started looking at possible solution, without any good results.
+So far, I have just focused on distance's and affinity's def.
+Tried different powers of PT and log(PT).
+What I learnt from this first attempt is that it won't be that simple.
+We need to think of how these ghost particles change the ES and
+what's their role in there.
+
+Question: 'only one problems in 51 events' was considering 10ghosts?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
