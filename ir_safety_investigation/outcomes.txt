@@ -85,4 +85,8 @@ the problematic links.
 Also, collinear splitting should be scaled appropriately in the denominator
 of the NCut function
 
+Update; tried this.
+It can be done by setting ExpofPTPosition = 'affinity'
+It does not produce IR safety on it's own.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
