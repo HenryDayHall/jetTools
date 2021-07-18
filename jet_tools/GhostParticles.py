@@ -310,7 +310,6 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
     for jet_name in jet_names:
         if jet_name.startswith(prefix):
             continue
-        print(jet_name)
         eventWise.selected_index = None
         # some columns
         input_col = jet_name + "_InputIdx"
@@ -319,6 +318,7 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
         set_event_0 = set(ak.flatten(input_idxs[0]))
         if not set_event_0.intersection(particle_inputidxs):
             continue
+        print(jet_name)
         # else it contins ghosts and we should rewrite this
         # non trivial columns that need fixing
         parent_col = jet_name + "_Parent"

@@ -207,7 +207,7 @@ class PseudoJet:
                 self._ints = self._ints.tolist()
             if isinstance(self._floats, np.ndarray):
                 self._floats = self._floats.tolist()
-            self.root_jetInputIdxs = kwargs.get('root_jetInputIdxs', [])
+            self.root_jetInputIdxs = list(kwargs.get('root_jetInputIdxs', []))
             n_inputs = 0  # there are no raw inputs
         else:
             assert "JetInputs_PT" in eventWise.columns,\
@@ -1704,7 +1704,7 @@ class Spectral(PseudoJet):
                                            np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTPosition': ['input', 'eigenspace'],
+                       'ExpofPTPosition': ['input', 'affinity', 'eigenspace'],
                        'ExpofPTMultiplier': Constants.numeric_classes['rn'],
                        'AffinityType': ['linear', 'exponent', 'inverse'],
                        'AffinityExp': Constants.numeric_classes['rn'],
@@ -1752,12 +1752,14 @@ class Spectral(PseudoJet):
             (Default; False)
         """
         self._set_hyperparams(self.default_params, dict_jet_params, kwargs)
-        self._define_calculate_affinity()
         self.eigenvalues = []  # create a list to track the eigenvalues
         self.beam_particle = self.StoppingCondition == 'beamparticle'
         self.conductance = self.StoppingCondition == 'conductance'
         assign = kwargs.get('assign', False)
         kwargs['assign'] = False  # don't let the super constructor assign
+        # _define_calculate_affinity needs the self._PT_col
+        self._set_column_numbers()
+        self._define_calculate_affinity()
         if dict_jet_params is not None:
             kwargs['dict_jet_params'] = dict_jet_params
         super().__init__(eventWise, **kwargs)
@@ -1890,7 +1892,9 @@ class Spectral(PseudoJet):
             physical_distances2[-1, -1] = 0.  # ensure the diagonal is 0.
         # now we are in posessio of a standard distance matrix for all points,
         # we can make an affinity calculation
-        self._affinity = self.calculate_affinity(physical_distances2)
+        self._affinity = self.calculate_affinity(physical_distances2,
+                                                 self._starting_position,
+                                                 self._starting_position)
         # a graph laplacien can be calculated
         np.fill_diagonal(self._affinity, 0.)
         # the affinity may have problems on the diagonal
@@ -1989,12 +1993,14 @@ class Spectral(PseudoJet):
         """ Define functions to caluclate affinity from real distance """
         sigma = self.Sigma
         knn_cutoff = self.CutoffKNN if self.CutoffKNN is not None else np.inf
+        pt_now = self.ExpofPTPosition == 'affinity'
+        pt_col = self._PT_col
         distance2_cutoff = (self.CutoffDistance**2
                             if self.CutoffDistance is not None else np.inf)
         if self.AffinityType == 'exponent':
             exponent = self.AffinityExp*0.5
 
-            def calculate_affinity(distances2):
+            def calculate_affinity(distances2, row_a, row_b):
                 """
                 Given physical distance squared, find an affinity.
 
@@ -2002,6 +2008,12 @@ class Spectral(PseudoJet):
                 ----------
                 distances2 : array like of floats
                     the distances squared
+                row_a : list of floats
+                    data about particle,
+                    in the order specified by the column attributes
+                row_b : list of floats
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -2013,10 +2025,15 @@ class Spectral(PseudoJet):
                 affinity = (affinity *
                             knn(distances2, knn_cutoff) *
                             (distances2 <= distance2_cutoff))
+                if pt_now:
+                    row_a = np.array(row_a)
+                    row_b = np.array(row_b)
+                    affinity *= self.PT_factor(row_a[..., [pt_col]],
+                                               row_b[..., [pt_col]].T)
                 return affinity
         elif self.AffinityType == 'linear':
             # this actually makes for relative distances
-            def calculate_affinity(distances2):
+            def calculate_affinity(distances2, row_a, row_b):
                 """
                 Given physical distance squared, find an affinity.
 
@@ -2024,6 +2041,12 @@ class Spectral(PseudoJet):
                 ----------
                 distances2 : array like of floats
                     the distances squared
+                row_a : list of floats
+                    data about particle,
+                    in the order specified by the column attributes
+                row_b : list of floats
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -2037,9 +2060,14 @@ class Spectral(PseudoJet):
                 affinity = ((affinity - np.min(affinity)) *
                             knn(distances2, knn_cutoff) *
                             (distances2 <= distance2_cutoff))
+                if pt_now:
+                    row_a = np.array(row_a)
+                    row_b = np.array(row_b)
+                    affinity *= self.PT_factor(row_a[..., [pt_col]],
+                                               row_b[..., [pt_col]].T)
                 return affinity
         elif self.AffinityType == 'inverse':
-            def calculate_affinity(distances2):
+            def calculate_affinity(distances2, row_a, row_b):
                 """
                 Given physical distance squared, find an affinity.
 
@@ -2047,6 +2075,12 @@ class Spectral(PseudoJet):
                 ----------
                 distances2 : array like of floats
                     the distances squared
+                row_a : list of floats
+                    data about particle,
+                    in the order specified by the column attributes
+                row_b : list of floats
+                    data about particle,
+                    in the order specified by the column attributes
 
                 Returns
                 -------
@@ -2061,6 +2095,11 @@ class Spectral(PseudoJet):
                 mask = np.isinf(affinity)
                 affinity[mask] = (np.nan_to_num(affinity[mask])
                                   / (2*len(affinity[mask])))
+                if pt_now:
+                    row_a = np.array(row_a)
+                    row_b = np.array(row_b)
+                    affinity *= self.PT_factor(row_a[..., [pt_col]],
+                                               row_b[..., [pt_col]].T)
                 return affinity
         else:
             raise ValueError(f"affinity type {self.AffinityType} unknown")
@@ -2324,7 +2363,8 @@ class Spectral(PseudoJet):
                 self._calculate_size(replace_index)
         # from this get a new line of the laplacien
         # need to numpy translation to change the diagonal idx?
-        new_laplacien = -self.calculate_affinity(new_distances2)
+        new_laplacien = -self.calculate_affinity(new_distances2,
+                                                 new_position, avalible_floats)
         new_laplacien[replace_index] = 0
         new_laplacien[replace_index] = -np.sum(new_laplacien)
         self.alt_diag = np.delete(self.alt_diag, remove_index)
@@ -2650,7 +2690,7 @@ class Indicator(Spectral):
                                            np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTPosition': ['input', 'eigenspace'],
+                       'ExpofPTPosition': ['input', 'affinity', 'eigenspace'],
                        'ExpofPTMultiplier': Constants.numeric_classes['rn'],
                        'AffinityType': ['linear', 'exponent', 'inverse'],
                        'AffinityExp': Constants.numeric_classes['rn'],
@@ -2732,7 +2772,9 @@ class Indicator(Spectral):
         np.fill_diagonal(physical_distances2, 0.)
         # now we are in posessio of a standard distance matrix for all points,
         # we can make an affinity calculation, which we will need
-        self._affinity = self.calculate_affinity(physical_distances2)
+        self._affinity = self.calculate_affinity(physical_distances2,
+                                                 avalible_floats,
+                                                 avalible_floats)
         # a graph laplacien can be calculated
         # the affinity may have problems on the diagonal
         np.fill_diagonal(self._affinity, 0.)
@@ -2989,7 +3031,7 @@ class Splitting(Indicator):
                                            np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTPosition': ['input', 'eigenspace'],
+                       'ExpofPTPosition': ['input', 'affinity', 'eigenspace'],
                        'ExpofPTMultiplier': Constants.numeric_classes['rn'],
                        'AffinityType': ['linear', 'exponent', 'inverse'],
                        'AffinityExp': Constants.numeric_classes['rn'],
@@ -3350,7 +3392,7 @@ class SpectralKMeans(Spectral):
     permited_values = {'NumEigenvectors': [Constants.numeric_classes['nn'], np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTPosition': ['input', 'eigenspace'],
+                       'ExpofPTPosition': ['input', 'affinity', 'eigenspace'],
                        'ExpofPTMultiplier': Constants.numeric_classes['rn'],
                        'AffinityType': ['linear', 'exponent', 'inverse'],
                        'AffinityExp': Constants.numeric_classes['rn'],

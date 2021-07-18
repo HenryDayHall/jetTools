@@ -13,15 +13,22 @@ def check_same_groupings(groupings1, groupings2):
             continue
         element = group1[0]
         # every element shoudl exist somewhere
-        idx, group2 = next((idx, group)
-                           for idx, group in enumerate(groupings2)
-                           if element in group)
+        try:
+            idx, group2 = next((idx, group)
+                               for idx, group in enumerate(groupings2)
+                               if element in group)
+        except StopIteration:
+            msg = ("Both nested lists should contain the same elements." +
+                   f" Found {element} in groupings1, but not in groupings2")
+            raise ValueError(msg)
         not_seen2[idx] = False  # seen it
         if set(group1) != set(group2):
             return False
     for group2 in groupings2[not_seen2]:
         if len(group2):
-            return False
+            msg = ("Both nested lists should contain the same elements." +
+                   f" Found {group2} in groupings2, but not in groupings1")
+            raise ValueError(msg)
     return True
         
     

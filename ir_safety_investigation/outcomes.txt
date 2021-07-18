@@ -48,4 +48,41 @@ We need to think of how these ghost particles change the ES and
 what's their role in there.
 
 Question: 'only one problems in 51 events' was considering 10ghosts?
+> Answer; yes - 10 ghosts per event, randomly placed.
+          so apparently this is enough to rule out most algorithms,
+          but probably not good enough to be sure there is no issue.
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+So far I have gone through 3 more variants.
+Spectral, SpectralKMeans and SpectralMean. 
+All these exist as classes in FormJets.py,
+but to summarise;
+
+Spectral Works using a rough update;
+- When two particles are combined, the new laplacian
+is created but instead of repeating the eigenvector calculation
+the location of the new point is found by multiplying the 
+previous eigenvector by the new row of the laplacian.
+
+SpectralKMeans creates an embedding space one time only,
+ and performs KMeans clustering in that embedding space.
+
+SpectralMean creates an embedding space one time only,
+and performs agglomerative clustering in that embedding space.
+
+All three of these were tested with varied parameter choices,
+as before for SpectralFull. None of them are IR safe.
+
+My next move is to try a slight change in when the PT factor is applied;
+I will;
+- Take a regular CA distance metric
+- Make affinities
+- Then apply the PT factor to the affinities
+   So a_{i,j} = min(pt_i, pt_j)*exp(-d_{i,j}^2/sigma)
+
+I think this should mean that a vanishing PT factor properly suppresses
+the problematic links.
+Also, collinear splitting should be scaled appropriately in the denominator
+of the NCut function
+
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
