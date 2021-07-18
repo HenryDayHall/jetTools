@@ -2028,8 +2028,11 @@ class Spectral(PseudoJet):
                 if pt_now:
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
-                    affinity *= self.PT_factor(row_a[..., [pt_col]],
+                    pt_factor = self.PT_factor(row_a[..., [pt_col]],
                                                row_b[..., [pt_col]].T)
+                    if len(distances2.shape) == 1:
+                        pt_factor = pt_factor.flatten()
+                    affinity *= pt_factor
                 return affinity
         elif self.AffinityType == 'linear':
             # this actually makes for relative distances
@@ -2063,8 +2066,11 @@ class Spectral(PseudoJet):
                 if pt_now:
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
-                    affinity *= self.PT_factor(row_a[..., [pt_col]],
+                    pt_factor = self.PT_factor(row_a[..., [pt_col]],
                                                row_b[..., [pt_col]].T)
+                    if len(distances2.shape) == 1:
+                        pt_factor = pt_factor.flatten()
+                    affinity *= pt_factor
                 return affinity
         elif self.AffinityType == 'inverse':
             def calculate_affinity(distances2, row_a, row_b):
@@ -2098,8 +2104,11 @@ class Spectral(PseudoJet):
                 if pt_now:
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
-                    affinity *= self.PT_factor(row_a[..., [pt_col]],
+                    pt_factor = self.PT_factor(row_a[..., [pt_col]],
                                                row_b[..., [pt_col]].T)
+                    if len(distances2.shape) == 1:
+                        pt_factor = pt_factor.flatten()
+                    affinity *= pt_factor
                 return affinity
         else:
             raise ValueError(f"affinity type {self.AffinityType} unknown")
