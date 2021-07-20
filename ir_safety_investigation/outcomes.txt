@@ -88,5 +88,12 @@ of the NCut function
 Update; tried this.
 It can be done by setting ExpofPTPosition = 'affinity'
 It does not produce IR safety on it's own.
+
+Update; tried a bunch of other settings, this approach isn't leading anywhere.
+Full plot of all the things not working is henry_10ghosts_check4.png,
+and the data, including parameters is in ghost_ir_samples.parquet.
+
+Next attempt will be to create a toy model involving only 4 real particles
+and one ghost, see if I can recreate the issue in a toy.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
