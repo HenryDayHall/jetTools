@@ -48,28 +48,42 @@ def check_leaf_changes(eventWise, jet_name1, jet_name2=None):
     return changed
 
 
-def compare_binary_tree(labels_a, parents_a, labels_b, parents_b):
+
+def check_tree_changes(eventWise, jet_name1, jet_name2=None):
+    """ Check if the jets are the same """
+    eventWise.selected_index = None
+    if jet_name2 is None:
+        jet_name2 = "NoGhost" + jet_name1
+    label1 = getattr(eventWise, jet_name1 + "_InputIdx")
+    parent1 = getattr(eventWise, jet_name1 + "_Parent")
+    label2 = getattr(eventWise, jet_name2 + "_InputIdx")
+    parent2 = getattr(eventWise, jet_name2 + "_Parent")
+    changed = np.empty(len(label1), dtype=bool)
+    for i, (l1, p1, l2, p2) in enumerate(zip(label1, parent1,
+                                             label2, parent2)):
+        changed[i] = not \
+            check_same_trees(ak.flatten(l1), ak.flatten(p1),
+                             ak.flatten(l2), ak.flatten(p2))
+    return changed
+
+
+def check_same_trees(labels_a, parents_a, labels_b, parents_b):
     """ Check that two binary trees have the same structure,
     ignoring the labels of non-leaf nodes"""
     # to remain insensitive to left right parities, it is enough
     # to start at the base, and for each join
     # the subgroups remain the same
     # this removes the left-right question
-    leaves_a = np.array([[i, label] for i, label in enumerate(labels_a)
-                         if label not in parents_a and label != -1])
-    leaves_b = np.array([[i, label] for i, label in enumerate(labels_b)
-                         if label not in parents_b and label != -1])
-    if set(leaves_a[:, 1]) != set(leaves_b[:, 1]):
+    nodes_a = [label for label in labels_a if label not in parents_a]
+    nodes_b = [label for label in labels_b if label not in parents_b]
+    if sorted(nodes_a) != sorted(nodes_b):
         return False
     # will need to call index
     labels_a = list(labels_a)
     labels_b = list(labels_b)
-    # record the node index
-    nodes_a = leaves_a[:, 0].tolist()
-    nodes_b = leaves_a[:, 0].tolist()
     # record of the children of that node
-    leaves_a = leaves_a[:, [1]].tolist()
-    leaves_b = leaves_b[:, [1]].tolist()
+    leaves_a = [[node] for node in nodes_a]
+    leaves_b = [[node] for node in nodes_b]
     while True:
         nodes_a, leaves_a, finished_a = \
             binary_tree_step_join(labels_a, parents_a, nodes_a, leaves_a)
@@ -118,7 +132,8 @@ def binary_tree_step_join(all_labels, all_parents, old_nodes, old_leaves):
     return new_nodes, new_leaves, finished
 
 
-def single_check(eventWise, jet_class, jet_name, jet_params={}, num_particles=10):
+def single_check(eventWise, jet_class, jet_name, jet_params={}, num_particles=10,
+                 compare_tree=True):
     print("Clustering without ghosts")
     jet_name_no = "NoGhost" + jet_name
     FormJets.cluster_multiapply(eventWise, jet_class, jet_params, jet_name_no,

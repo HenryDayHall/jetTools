@@ -128,5 +128,48 @@ def test_binary_tree_step_join():
         assert sorted(leaves) == sorted(new_leaves[idx])
         
     
-
+def test_check_same_trees():
+    # shouldn't choke on empty events
+    labels_a =  []
+    parents_a = []
+    labels_b =  []
+    parents_b = []
+    same = IRSafety.check_same_trees(labels_a, parents_a, labels_b, parents_b)
+    assert same
+    #  two same events
+    labels_a =  [1, 2, 3, 4, 5, 6]
+    parents_a = [2, 5, 2, 5, -1, -1]
+    labels_b =  [1, 7, 3, 4, 8, 6]
+    parents_b = [7, 8, 7, 8, -1, -1]
+    same = IRSafety.check_same_trees(labels_a, parents_a, labels_b, parents_b)
+    assert same
+    # should know if we mix things around
+    labels_b =  [4, 7, 3, 1, 8, 9]
+    same = IRSafety.check_same_trees(labels_a, parents_a, labels_b, parents_b)
+    assert not same
+    # should also know if the leaves differ
+    labels_b =  [1, 7, 3, 10, 8, 9]
+    same = IRSafety.check_same_trees(labels_a, parents_a, labels_b, parents_b)
+    assert not same
     
+
+def test_check_tree_changes():
+    contents = {}
+    # check it does the right thing with a non-empty event
+    contents["DogJet_InputIdx"] = [[[], [1], [2, 3, 4]]]
+    contents["DogJet_Parent"] = [[[], [-1], [3, -1, 3]]]
+    # check it manages an empty event
+    contents["DogJet_Parent"] += [[]]
+    contents["DogJet_InputIdx"] += [[]]
+    # check it does the right thing with a non-empty event
+    contents["NoGhostDogJet_InputIdx"] = [[[], [1], [2, 3, 4]]]
+    contents["NoGhostDogJet_Parent"] = [[[], [-1], [3, -1, 3]]]
+    # check it manages an empty event
+    contents["NoGhostDogJet_Parent"] += [[]]
+    contents["NoGhostDogJet_InputIdx"] += [[]]
+    with TempTestDir("tst") as dir_name:
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+        eventWise.append(**contents)
+        checks = IRSafety.check_tree_changes(eventWise, "DogJet")
+        assert np.all(~checks)
+
