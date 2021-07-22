@@ -148,7 +148,7 @@ def generate_ghost_random(number):
     energy = np.sqrt(3)  # make them massless
     energy = np.full_like(pz, energy)
     # now make them low momentum
-    delta = 1e-5
+    delta = 1e-10
     px *= delta
     py *= delta
     pz *= delta

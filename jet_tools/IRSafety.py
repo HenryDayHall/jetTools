@@ -133,7 +133,15 @@ def binary_tree_step_join(all_labels, all_parents, old_nodes, old_leaves):
 
 
 def single_check(eventWise, jet_class, jet_name, jet_params={}, num_particles=10,
-                 compare_tree=True):
+                 compare_tree=None):
+    if compare_tree is None:
+        # make a guess baes on the jet name
+        if "SKM" in jet_name or "KMeans" in jet_name:
+            compare_tree = False
+        elif "Indicator" or "SI" in jet_name:
+            compare_tree = False
+        else:
+            compare_tree = True
     print("Clustering without ghosts")
     jet_name_no = "NoGhost" + jet_name
     FormJets.cluster_multiapply(eventWise, jet_class, jet_params, jet_name_no,
@@ -144,7 +152,10 @@ def single_check(eventWise, jet_class, jet_name, jet_params={}, num_particles=10
                                    batch_length=np.inf, silent=False,
                                    variable=num_particles, on_grid=False)
     print("Comparing")
-    changed = check_leaf_changes(eventWise, jet_name)
+    if compare_tree:
+        changed = check_tree_changes(eventWise, jet_name)
+    else:
+        changed = check_leaf_changes(eventWise, jet_name)
     if np.any(changed):
         print("Not IR safe")
     else:
