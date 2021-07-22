@@ -56,3 +56,77 @@ def test_check_leaf_changes():
         checks = IRSafety.check_leaf_changes(eventWise, "DogJet")
         assert np.all(~checks)
 
+
+def test_binary_tree_step_join():
+    # it shouldn't choke on an empty event
+    all_labels = []
+    all_parents = []
+    old_nodes = []
+    old_leaves = []
+    new_nodes, new_leaves, finished = \
+        IRSafety.binary_tree_step_join(all_labels, all_parents,
+                                       old_nodes, old_leaves)
+    assert len(new_nodes) == 0
+    assert len(new_leaves) == 0
+    assert finished
+    # adding parents and labels should make no diference
+    all_labels = list(range(10))
+    all_labels =  [0, 1, 2, 3,  4, 5, 6, 7, 8,  9]
+    all_parents = [1, 3, 1, 9, -1, 3, 7, 9, 7, -1]
+    new_nodes, new_leaves, finished = \
+        IRSafety.binary_tree_step_join(all_labels, all_parents,
+                                       old_nodes, old_leaves)
+    assert len(new_nodes) == 0
+    assert len(new_leaves) == 0
+    assert finished
+    # now adding some leaves and joining
+    old_nodes = [0, 2, 4, 5, 6, 8]
+    old_leaves = [[i] for i in old_nodes]
+    new_nodes, new_leaves, finished = \
+        IRSafety.binary_tree_step_join(all_labels, all_parents,
+                                       old_nodes, old_leaves)
+    assert not finished
+    expected_nodes = [1, 4, 5, 7]
+    assert sorted(expected_nodes) == sorted(new_nodes)
+    expected_leaves = [[0, 2], [4], [5], [6, 8]]
+    for node, leaves in zip(expected_nodes, expected_leaves):
+        idx = new_nodes.index(node)
+        assert sorted(leaves) == sorted(new_leaves[idx])
+    # join again
+    old_nodes, old_leaves = new_nodes, new_leaves
+    new_nodes, new_leaves, finished = \
+        IRSafety.binary_tree_step_join(all_labels, all_parents,
+                                       old_nodes, old_leaves)
+    assert not finished
+    expected_nodes = [3, 4, 7]
+    assert sorted(expected_nodes) == sorted(new_nodes)
+    expected_leaves = [[0, 2, 5], [4], [6, 8]]
+    for node, leaves in zip(expected_nodes, expected_leaves):
+        idx = new_nodes.index(node)
+        assert sorted(leaves) == sorted(new_leaves[idx])
+    # join again
+    old_nodes, old_leaves = new_nodes, new_leaves
+    new_nodes, new_leaves, finished = \
+        IRSafety.binary_tree_step_join(all_labels, all_parents,
+                                       old_nodes, old_leaves)
+    assert not finished
+    expected_nodes = [9, 4]
+    assert sorted(expected_nodes) == sorted(new_nodes)
+    expected_leaves = [[0, 2, 5, 6, 8], [4]]
+    for node, leaves in zip(expected_nodes, expected_leaves):
+        idx = new_nodes.index(node)
+        assert sorted(leaves) == sorted(new_leaves[idx])
+    # join again
+    old_nodes, old_leaves = new_nodes, new_leaves
+    new_nodes, new_leaves, finished = \
+        IRSafety.binary_tree_step_join(all_labels, all_parents,
+                                       old_nodes, old_leaves)
+    assert finished
+    assert sorted(expected_nodes) == sorted(new_nodes)
+    for node, leaves in zip(expected_nodes, expected_leaves):
+        idx = new_nodes.index(node)
+        assert sorted(leaves) == sorted(new_leaves[idx])
+        
+    
+
+    

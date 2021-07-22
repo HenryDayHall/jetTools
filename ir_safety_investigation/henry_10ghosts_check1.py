@@ -1,42 +1,28 @@
 # coding: utf-8
 # the scripts used to make the data
+import numpy as np
 import awkward as ak
 from jet_tools import Components, FormJets
+from jet_tools import FormJetInputs
+from jet_tools import IRSafety
 
 spectral_jet_params = dict(ExpofPTMultiplier=0,
-                               ExpofPTPosition='input',
-                               ExpofPTFormat='min',
-                               NumEigenvectors=np.inf,
-                               StoppingCondition='meandistance',
-                               EigNormFactor=1.4,
-                               EigenvalueLimit=0.4,
-                               Laplacien='symmetric',
-                               DeltaR=1.26,
-                               AffinityType='exponent',
-                               AffinityExp=2.,
-                               Sigma=.15,
-                               CombineSize='sum',
-                               EigDistance='abscos',
-                               CutoffKNN=5,
-                               CutoffDistance=None,
-                               PhyDistance='angular')
-simplespectral_jet_params = dict(ExpofPTMultiplier=0,
-                               ExpofPTPosition='input',
-                               ExpofPTFormat='min',
-                               NumEigenvectors=4,
-                               StoppingCondition='beamparticle',
-                               EigNormFactor=0.,
-                               EigenvalueLimit=np.inf,
-                               Laplacien='symmetric',
-                               DeltaR=1.,
-                               AffinityType='exponent',
-                               AffinityExp=2.,
-                               Sigma=.15,
-                               CombineSize='sum',
-                               EigDistance='abscos',
-                               CutoffKNN=5,
-                               CutoffDistance=None,
-                               PhyDistance='angular')
+                           ExpofPTPosition='input',
+                           ExpofPTFormat='min',
+                           NumEigenvectors=np.inf,
+                           StoppingCondition='meandistance',
+                           EigNormFactor=1.4,
+                           EigenvalueLimit=0.4,
+                           Laplacien='symmetric',
+                           DeltaR=1.26,
+                           AffinityType='exponent',
+                           AffinityExp=2.,
+                           Sigma=.15,
+                           CombineSize='sum',
+                           EigDistance='abscos',
+                           CutoffKNN=5,
+                           CutoffDistance=None,
+                           PhyDistance='angular')
 
 spectral_kt_jet_params = {key: value for key, value in spectral_jet_params.items()}
 spectral_kt_jet_params['ExpofPTFormat'] = 1
@@ -49,53 +35,58 @@ kt_p4_params = dict(DeltaR=.4, ExpofPTMultiplier=1, ExpofPTFormat='min')
 kt_p8_params = dict(DeltaR=.8, ExpofPTMultiplier=1, ExpofPTFormat='min')
 ca_p4_params = dict(DeltaR=.4, ExpofPTMultiplier=0, ExpofPTFormat='min')
 ca_p8_params = dict(DeltaR=.8, ExpofPTMultiplier=0, ExpofPTFormat='min')
-get_ipython().run_line_magic('run', 'jet_tools/Components')
-get_ipython().run_line_magic('run', 'jet_tools/FormJetInputs.py')
-data = EventWise.from_file("../megaIgnore/ghost_ir_samples.parquet")
-%run jet_tools/FormJets
-%run jet_tools/IRSafety
-options = {key: value for key, value in SpectralFull.permited_values.items()}
-del options['EigenvalueLimit']
-del options['NumEigenvectors']
-del options['AffinityExp']
-del options['Sigma']
-del options['CutoffDistance']
-del options['EigNormFactor']
-del options['DeltaR']
-del options["CutoffKNN"]
-options['ExpofPTMultiplier'] = [-1, 0, 1]
-options['Laplacien'] = options['Laplacien'][:-1]
-existing_jet_names = get_jet_names(data)
-exceptions = []
-for option_name in options:
-    print(option_name)
-    param_copy = {key: value for key, value in simplespectral_jet_params.items()}
-    for value in options[option_name]:
-        if simplespectral_jet_params[option_name] == value:
-            continue
-        print(value)
-        jet_name = f"SF{option_name}{value}Jet"
-        jet_name = jet_name.replace('.', '').replace('-1', 'antikt')
-        jet_name = jet_name.replace('+', '').replace('-', '')
-        jet_name = jet_name.replace('1', 'kt').replace('0', 'ca')
-        if jet_name in existing_jet_names:
-            print("Done")
-            continue
-        param_copy[option_name] = value
-        try:
-            single_check(data, SpectralFull, jet_name, param_copy)
-        except Exception as e:
-            print(e)
-            exceptions.append((jet_name, e))
+data = Components.EventWise.from_file("../megaIgnore/ghost_ir_samples3.parquet")
+
             
-single_check(data, Traditional, "AntiKTp4Jet", antikt_p4_params)
-single_check(data, Traditional, "AntiKTp8Jet", antikt_p8_params)
-single_check(data, Traditional, "KTp4Jet", kt_p4_params)
+#IRSafety.single_check(data, FormJets.Traditional, "AntiKTp4Jet", antikt_p4_params)
+#IRSafety.single_check(data, FormJets.Traditional, "AntiKTp8Jet", antikt_p8_params)
+#IRSafety.single_check(data, FormJets.Traditional, "KTp4Jet", kt_p4_params)
+#IRSafety.single_check(data, FormJets.Traditional, "KTp8Jet", kt_p8_params)
+#IRSafety.single_check(data, FormJets.Traditional, "CAp4Jet", ca_p4_params)
+#IRSafety.single_check(data, FormJets.Traditional, "CAp8Jet", ca_p8_params)
+#IRSafety.single_check(data, FormJets.SpectralFull, "SpectralPaperJet", spectral_jet_params)
 
+#alternative = {name: value for name, value in spectral_jet_params.items()}
+simple_jet_params = dict(ExpofPTMultiplier=0,
+                         ExpofPTPosition='input',
+                         ExpofPTFormat='min',
+                         NumEigenvectors=np.inf,
+                         StoppingCondition='meandistance',
+                         EigNormFactor=0,
+                         EigenvalueLimit=0.4,
+                         Laplacien='symmetric',
+                         DeltaR=1.26,
+                         AffinityType='exponent',
+                         AffinityExp=2.,
+                         Sigma=.15,
+                         CombineSize='recalculate',
+                         EigDistance='abscos',
+                         CutoffKNN=5,
+                         CutoffDistance=None,
+                         PhyDistance='angular')
 
-single_check(data, Traditional, "KTp8Jet", kt_p8_params)
-single_check(data, Traditional, "CAp4Jet", ca_p4_params)
-single_check(data, Traditional, "CAp8Jet", ca_p8_params)
-single_check(data, SpectralFull, "SpectralPaperJet", spectral_jet_params)
+#skm_alternative = {name: value for name, value in spectral_jet_params.items()
+#                   if name in FormJets.SpectralKMeans.permited_values}
+current_names = FormJets.get_jet_names(data)
+for position in FormJets.SpectralFull.permited_values["ExpofPTPosition"]:
+    if position != 'eigenspace':
+        continue
+    for pname, pvalue in [("AKT", -1), ("KT", 1)]:
+        for knn_name, knn_value in [("", None), ("KNN5", 5)]:
+            simple_jet_params["ExpofPTPosition"] = position
+            simple_jet_params["ExpofPTMultiplier"] = pvalue
+            simple_jet_params["CutoffKNN"] = knn_value
+            jet_name = f"SFBetazero{position}{pname}{knn_name}Jet"
+            if jet_name in current_names:
+                continue
+            IRSafety.single_check(data, FormJets.SpectralFull,
+                                  jet_name, simple_jet_params,
+                                  num_particles=100)
+            #skm_alternative["ExpofPTPosition"] = position
+            #skm_alternative["ExpofPTMultiplier"] = pvalue
+            #skm_jet_name = f"SKM{position}{pname}Jet"
+            #IRSafety.single_check(data, FormJets.SpectralKMeans,
+            #                      skm_jet_name, skm_alternative)
 
-plt_changed(data)
+        
+IRSafety.plt_changed(data)
