@@ -505,7 +505,7 @@ scan_checkpoint_final = dict(
                             AffinityType=['linear', 'inverse', 'exponent'],
                             AffinityExp=[1., 2.],
                             )
-fix_checkpoint_final = dict(ExpofPTPosition='eigenspace',
+fix_checkpoint_final = dict(ExpofPTPosition='embedding',
                             PhyDistance='taxicab')
 # Traditional -----------------------------
 

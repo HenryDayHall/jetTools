@@ -528,10 +528,10 @@ def plot_phys_overall(eventWise, *jet_names):
 
 
 
-# Eigenspace distance ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# Embeddingspace distance ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def create_eigenvectors(eventWise, jet_params):
     """
-    Create and return the initial eigenspace and eigenvectors.
+    Create and return the initial embedding and eigenvectors.
     The jet params relevent to this are;
     PhyDistance, AffinityType, CutoffDistance, CutoffKNN, Laplacien, ExpOfPTMultiplier
     SpectralMean will be used.
@@ -547,10 +547,10 @@ def create_eigenvectors(eventWise, jet_params):
     Returns
     -------
     eigenvalues : list of numpy arrays of floats
-        Non trivial eigenvalues for inital eigenspace
+        Non trivial eigenvalues for inital embedding
 
     eigenvectors : list of numpy arrays of floats
-        Non trivial eigenvectors for inital eigenspace
+        Non trivial eigenvectors for inital embedding
 
     """
     eventWise.selected_index = None
@@ -610,7 +610,7 @@ def append_eig_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
         # add the hyper parameters
         for key in params:
             new_hyper[name+'_'+key] = params[key]
-        # get the eigenspace
+        # get the embedding
         eigenvalue_name = name + "_InitialEigenvalues"
         eigenvector_name = name + "_InitialEigenvectors"
         if eigenvalue_name not in eventWise.columns:

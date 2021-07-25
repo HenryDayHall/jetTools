@@ -248,7 +248,6 @@ class PseudoJet:
     def assign_parents(self):
         """ Join pseudojets until all avalible psseudojets are taken """
         while self.currently_avalible > 0:
-            #print(f"\t\t {self.currently_avalible}", end='\r')  # TODO temporary.....
             self._step_assign_parents()
 
     def plt_assign_parents(self):
@@ -331,27 +330,28 @@ class PseudoJet:
 
     def _define_PT_factor(self):
         # set up a few more variables
-        exponent = self.ExpofPTMultiplier * 2
         try:
-            inv_invar_exp = self.event_mass**-exponent
+            inv_invar = 1/self.event_mass
+            # TODO remove!
+            inv_invar = 1.
         except ZeroDivisionError:
             # if the event is massless it should have one particle at most
             assert len(self._floats) < 2,\
                 "why is a multiparticle event massless?"
-            inv_invar_exp = np.nan  # clusterign is meaningless here anyway
-        def beam_PT_factor(pt):
-            return inv_invar_exp*pt**exponent
+            inv_invar = np.nan  # clusterign is meaningless here anyway
+        def beam_PT_factor(pt, exponent):
+            return (inv_invar**exponent)*pt**exponent
         if self.ExpofPTFormat == 'min':
-            def min_PT_factor(row_pt, column_pt):
+            def min_PT_factor(row_pt, column_pt, exponent):
                 factor = np.minimum(row_pt**exponent, column_pt**exponent)
-                factor *= inv_invar_exp
+                factor *= inv_invar**exponent
                 return factor
             return beam_PT_factor, min_PT_factor
         elif self.ExpofPTFormat == 'Luclus':
-            def luclus_PT_factor(row_pt, column_pt):
+            def luclus_PT_factor(row_pt, column_pt, exponent):
                 factor = ((row_pt*column_pt)**exponent) *\
                          (row_pt + column_pt)**-exponent
-                factor *= inv_invar_exp
+                factor *= inv_invar**exponent
                 return factor
             return beam_PT_factor, luclus_PT_factor
 
@@ -362,7 +362,8 @@ class PseudoJet:
         """
         pt_col = self._PT_col
         # set up a few more variables
-        exponent_now = self.ExpofPTPosition == 'input'
+        exponent_now = self.ExpofPTInput != 0.
+        exponent = self.ExpofPTInput
         deltaR2 = self.DeltaR**2
         # same for everything but Luclus
         if exponent_now:
@@ -385,7 +386,7 @@ class PseudoJet:
                 if len(rows) == 0:
                     return np.empty(0)
                 row_pt = np.array(rows)[..., [pt_col]]
-                return deltaR2 * self.beam_PT_factor(row_pt)
+                return deltaR2 * self.beam_PT_factor(row_pt, exponent)
         else:
             def beam_distance2(rows):
                 """
@@ -451,7 +452,8 @@ class PseudoJet:
                              * inv_invar2)
                 if exponent_now:
                     distance2 *= self.PT_factor(row[..., [pt_col]],
-                                                column[..., [pt_col]].T)
+                                                column[..., [pt_col]].T,
+                                                exponent)
                 return distance2
         elif self.PhyDistance == 'normed':
             px_col = self._Px_col
@@ -492,7 +494,8 @@ class PseudoJet:
                                  / energies)
                 if exponent_now:
                     distance2 *= self.PT_factor(row[..., [pt_col]],
-                                                column[..., [pt_col]].T)
+                                                column[..., [pt_col]].T,
+                                                exponent)
                 return distance2
         elif self.PhyDistance == 'angular':
             rap_col = self._Rapidity_col
@@ -529,7 +532,8 @@ class PseudoJet:
                              + angular_distance**2)
                 if exponent_now:
                     distance2 *= self.PT_factor(row[..., [pt_col]],
-                                                column[..., [pt_col]].T)
+                                                column[..., [pt_col]].T,
+                                                exponent)
                 return distance2
         elif self.PhyDistance == 'taxicab':
             rap_col = self._Rapidity_col
@@ -566,7 +570,8 @@ class PseudoJet:
                              + angular_distance)
                 if exponent_now:
                     distance2 *= self.PT_factor(row[..., [pt_col]],
-                                                column[..., [pt_col]].T)
+                                                column[..., [pt_col]].T,
+                                                exponent)
                 return distance2
         else:
             raise ValueError(f"Don't recognise {self.PhyDistance}"
@@ -1294,10 +1299,10 @@ class PseudoJet:
 class Traditional(PseudoJet):
     """ Jet clustering in the style of kt/anti-kt/cambridge-acchen """
     default_params = {'DeltaR': .8, 'ExpofPTFormat': 'min',
-                      'ExpofPTMultiplier': 0, 'PhyDistance': 'angular'}
+                      'ExpofPTInput': 0, 'PhyDistance': 'angular'}
     permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTMultiplier': Constants.numeric_classes['rn'],
+                       'ExpofPTInput': Constants.numeric_classes['rn'],
                        'PhyDistance': ['angular', 'normed', 'invarient',
                                        'taxicab']
                        }
@@ -1331,13 +1336,6 @@ class Traditional(PseudoJet):
             (Default; False)
         """
         self._set_hyperparams(self.default_params, dict_jet_params, kwargs)
-        # check for nonsense in the kwargs or dict_jet_params
-        pos = kwargs.get('ExpofPTPosition', 'input')
-        if dict_jet_params is not None:
-            pos = dict_jet_params.get('ExpofPTPosition', pos)
-        assert pos == 'input'  # don't just silently swallow nonsense
-        # then set the right thing anyway
-        self.ExpofPTPosition = 'input'
         if dict_jet_params is not None:
             kwargs['dict_jet_params'] = dict_jet_params
         super().__init__(eventWise, **kwargs)
@@ -1452,11 +1450,11 @@ class Traditional(PseudoJet):
         DeltaR = float(header[0].split('=')[1])
         algorithm_name = header[1]
         if algorithm_name == 'kt_algorithm':
-            ExpofPTMultiplier = 1
+            ExpofPTInput = 1
         elif algorithm_name == 'cambridge_algorithm':
-            ExpofPTMultiplier = 0
+            ExpofPTInput = 0
         elif algorithm_name == 'antikt_algorithm':
-            ExpofPTMultiplier = -1
+            ExpofPTInput = -1
         else:
             raise ValueError(f"Algorithm {algorithm_name} not recognised")
         # get the colums for the header
@@ -1568,7 +1566,7 @@ class Traditional(PseudoJet):
         new_pseudojet = cls(ints_floats=(ints, floats),
                             eventWise=eventWise,
                             DeltaR=DeltaR,
-                            ExpofPTMultiplier=ExpofPTMultiplier,
+                            ExpofPTInput=ExpofPTInput,
                             ExpofPTFormat='min',
                             jet_name=jet_name)
         new_pseudojet.currently_avalible = 0
@@ -1579,23 +1577,17 @@ class Traditional(PseudoJet):
 class IterativeCone(PseudoJet):
     default_params = {'DeltaR': .8, 'SeedThreshold': 1.,
                       'ExpofPTFormat': 'min',
-                      'ExpofPTMultiplier': 0, 'PhyDistance': 'angular'}
+                      'ExpofPTInput': 0.,
+                      'PhyDistance': 'angular'}
     permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTMultiplier': Constants.numeric_classes['rn'],
+                       'ExpofPTInput': Constants.numeric_classes['rn'],
                        'PhyDistance': ['angular', 'normed', 'invarient',
                                        'taxicab'],
                        'SeedThreshold': Constants.numeric_classes['pdn']}
 
     def __init__(self, eventWise=None, dict_jet_params=None, **kwargs):
         self._set_hyperparams(self.default_params, dict_jet_params, kwargs)
-        # check for nonsense in the kwargs or dict_jet_params
-        pos = kwargs.get('ExpofPTPosition', 'input')
-        if dict_jet_params is not None:
-            pos = dict_jet_params.get('ExpofPTPosition', pos)
-        assert pos == 'input'  # don't just silently swallow nonsense
-        # then set the right thing anyway
-        self.ExpofPTPosition = 'input'
         if dict_jet_params is not None:
             kwargs['dict_jet_params'] = dict_jet_params
         self.deltaR2 = self.DeltaR**2
@@ -1688,7 +1680,9 @@ class Spectral(PseudoJet):
                       'NumEigenvectors': np.inf,
                       'EigenvalueLimit': np.inf,
                       'ExpofPTFormat': 'min',
-                      'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
+                      'ExpofPTInput': 0.,
+                      'ExpofPTAffinity': 0.,
+                      'ExpofPTEmbedding': 0.,
                       'AffinityType': 'exponent',
                       'AffinityExp': 1.,
                       'Sigma': 1.,
@@ -1704,8 +1698,9 @@ class Spectral(PseudoJet):
                                            np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTPosition': ['input', 'affinity', 'eigenspace'],
-                       'ExpofPTMultiplier': Constants.numeric_classes['rn'],
+                       'ExpofPTInput': Constants.numeric_classes['rn'],
+                       'ExpofPTAffinity': Constants.numeric_classes['rn'],
+                       'ExpofPTEmbedding': Constants.numeric_classes['rn'],
                        'AffinityType': ['linear', 'exponent', 'inverse'],
                        'AffinityExp': Constants.numeric_classes['rn'],
                        'Sigma': Constants.numeric_classes['pdn'],
@@ -1716,7 +1711,7 @@ class Spectral(PseudoJet):
                                      'pt', 'perfect'],
                        'CombineSize': ['sum', 'recalculate'],
                        'EigNormFactor': Constants.numeric_classes['rn'],
-                       'EigDistance': ['euclidien', 'spherical', 'abscos'],
+                       'EigDistance': ['euclidien', 'spherical', 'abscos', 'hardness'],
                        'PhyDistance': ['angular', 'normed', 'invarient',
                                        'taxicab'],
                        'StoppingCondition': ['standard', 'beamparticle',
@@ -1769,14 +1764,14 @@ class Spectral(PseudoJet):
         start_sizes = self._calculate_size()
         for i, size in enumerate(start_sizes):
             self._floats[i][self._Size_col] = size
-        self.eigenspace_distance2 = self._define_eigenspace_distance()
+        self.embedding_distance2 = self._define_embedding_distance()
         # make a version of the number of eigenvalues that
         # is garenteed to be finitie
         self._NumEigenvectors = int(np.nan_to_num(self.NumEigenvectors))
-        self._set_eigenspace()  # we need to make the eigenspace first
+        self._set_embedding()  # we need to make the embedding first
         # then we can calculate a size
         if self.conductance:
-            # need inputs to be formed and for an eigenspace to exist
+            # need inputs to be formed and for an embedding to exist
             # set up to calcualte conductance
             self._conductance_sets = [{r} for r in
                                       range(self.currently_avalible)]
@@ -1899,10 +1894,10 @@ class Spectral(PseudoJet):
         np.fill_diagonal(self._affinity, 0.)
         # the affinity may have problems on the diagonal
 
-    def _set_eigenspace(self):
+    def _set_embedding(self):
         """
         Calculate the embedding of the currently_avalible pseudojets in
-        eignspace. Also find the distances in eigenspace and the eigenvalues.
+        eignspace. Also find the distances in embedding and the eigenvalues.
         """
         if np.sum(np.abs(self._affinity), initial=0) == 0.:
             self.embeddingspace = np.eye(self.currently_avalible)
@@ -1966,7 +1961,7 @@ class Spectral(PseudoJet):
         eigenvalues = eigenvalues[:under_limit]
         eigenvectors = eigenvectors[:, :under_limit]
         self.eigenvalues.append(eigenvalues)
-        # at the start the eigenspace positions are the eigenvectors
+        # at the start the embedding positions are the eigenvectors
         self.embeddingspace = np.copy(eigenvectors)
         if self.EigNormFactor != 0:
             norm_factor = np.clip(self.eigenvalues[-1],
@@ -1974,7 +1969,7 @@ class Spectral(PseudoJet):
             self.embeddingspace /= norm_factor
         # now treating the rows of this matrix as 
         # the new points get euclidien distances
-        self._distances2 = self.eigenspace_distance2(self.embeddingspace,
+        self._distances2 = self.embedding_distance2(self.embeddingspace,
                                                      self.embeddingspace,
                                                      self._starting_position,
                                                      self._starting_position)
@@ -1993,7 +1988,8 @@ class Spectral(PseudoJet):
         """ Define functions to caluclate affinity from real distance """
         sigma = self.Sigma
         knn_cutoff = self.CutoffKNN if self.CutoffKNN is not None else np.inf
-        pt_now = self.ExpofPTPosition == 'affinity'
+        pt_now = self.ExpofPTAffinity != 0.
+        pt_exponent = self.ExpofPTAffinity
         pt_col = self._PT_col
         distance2_cutoff = (self.CutoffDistance**2
                             if self.CutoffDistance is not None else np.inf)
@@ -2029,7 +2025,8 @@ class Spectral(PseudoJet):
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
                     pt_factor = self.PT_factor(row_a[..., [pt_col]],
-                                               row_b[..., [pt_col]].T)
+                                               row_b[..., [pt_col]].T,
+                                               pt_exponent)
                     if len(distances2.shape) == 1:
                         pt_factor = pt_factor.flatten()
                     affinity *= pt_factor
@@ -2067,7 +2064,8 @@ class Spectral(PseudoJet):
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
                     pt_factor = self.PT_factor(row_a[..., [pt_col]],
-                                               row_b[..., [pt_col]].T)
+                                               row_b[..., [pt_col]].T,
+                                               pt_exponent)
                     if len(distances2.shape) == 1:
                         pt_factor = pt_factor.flatten()
                     affinity *= pt_factor
@@ -2105,7 +2103,8 @@ class Spectral(PseudoJet):
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
                     pt_factor = self.PT_factor(row_a[..., [pt_col]],
-                                               row_b[..., [pt_col]].T)
+                                               row_b[..., [pt_col]].T,
+                                               pt_exponent)
                     if len(distances2.shape) == 1:
                         pt_factor = pt_factor.flatten()
                     affinity *= pt_factor
@@ -2115,24 +2114,25 @@ class Spectral(PseudoJet):
         # this is make into a class fuction becuase it will be needed elsewhere
         self.calculate_affinity = calculate_affinity
 
-    def _define_eigenspace_distance(self):
+    def _define_embedding_distance(self):
         """
         Define a function that measures distance in eigen space,
         """
         # set up a few more variables
         pt_col = self._PT_col
-        exponent_now = self.ExpofPTPosition == 'eigenspace'
+        exponent_now = self.ExpofPTEmbedding != 0
+        exponent = self.ExpofPTEmbedding
         if self.EigDistance == 'euclidien':
-            def eigenspace_distance2(position_a, position_b, row_a, row_b):
+            def embedding_distance2(position_a, position_b, row_a, row_b):
                 """
-                Calculate the eigenspace distance between 2 particles.
+                Calculate the embedding distance between 2 particles.
 
                 Parameters
                 ----------
                 position_a : list of floats
-                    position of particle in eigenspace
+                    position of particle in embedding
                 position_b : list of floats
-                    position of particle in eigenspace
+                    position of particle in embedding
                 row_a : list of floats
                     data about particle,
                     in the order specified by the column attributes
@@ -2159,21 +2159,22 @@ class Spectral(PseudoJet):
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
                     distance2 *= self.PT_factor(row_a[..., [pt_col]],
-                                                row_b[..., [pt_col]].T)
+                                                row_b[..., [pt_col]].T,
+                                                exponent)**2
                 if flat:
                     distance2 = distance2.flatten()
                 return distance2
         elif self.EigDistance == 'abscos':
-            def eigenspace_distance2(position_a, position_b, row_a, row_b):
+            def embedding_distance2(position_a, position_b, row_a, row_b):
                 """
-                Calculate the eigenspace distance between 2 particles.
+                Calculate the embedding distance between 2 particles.
 
                 Parameters
                 ----------
                 position_a : list of floats
-                    position of particle in eigenspace
+                    position of particle in embedding
                 position_b : list of floats
-                    position of particle in eigenspace
+                    position of particle in embedding
                 row_a : list of floats
                     data about particle,
                     in the order specified by the column attributes
@@ -2197,26 +2198,27 @@ class Spectral(PseudoJet):
                     scipy.spatial.distance.cdist(position_a, position_b,
                                                  metric='cosine')
 
-                distance2 = np.arccos(1-distance2)
+                distance2 = np.arccos(1-distance2)**2
                 if exponent_now:
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
                     distance2 *= self.PT_factor(row_a[..., [pt_col]],
-                                                row_b[..., [pt_col]].T)
+                                                row_b[..., [pt_col]].T,
+                                                exponent)**2
                 if flat:
                     distance2 = distance2.flatten()
                 return distance2
         elif self.EigDistance == 'spherical':
-            def eigenspace_distance2(position_a, position_b, row_a, row_b):
+            def embedding_distance2(position_a, position_b, row_a, row_b):
                 """
-                Calculate the eigenspace distance between 2 particles.
+                Calculate the embedding distance between 2 particles.
 
                 Parameters
                 ----------
                 position_a : list of floats
-                    position of particle in eigenspace
+                    position of particle in embedding
                 position_b : list of floats
-                    position of particle in eigenspace
+                    position of particle in embedding
                 row_a : list of floats
                     data about particle,
                     in the order specified by the column attributes
@@ -2239,19 +2241,64 @@ class Spectral(PseudoJet):
                 # if this is failing try making position_a 2d like above
                 cos = 1 - scipy.spatial.distance.cdist(position_a, position_b,
                                                        metric='cosine')
-                distance2 = np.arccos(cos)
+                distance2 = np.arccos(cos)**2
                 if exponent_now:
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
                     distance2 *= self.PT_factor(row_a[..., [pt_col]],
-                                                row_b[..., [pt_col]].T)
+                                                row_b[..., [pt_col]].T,
+                                                exponent)**2
                 if flat:
                     distance2 = distance2.flatten()
                 return distance2
+        elif self.EigDistance == 'hardness':
+            assert not exponent_now, \
+                "Don't combine hardness metric and embedding pt"
+
+            def embedding_distance2(position_a, position_b, row_a, row_b):
+                """
+                Calculate the embedding distance between 2 particles.
+
+                Parameters
+                ----------
+                position_a : list of floats
+                    position of particle in embedding
+                position_b : list of floats
+                    position of particle in embedding
+                row_a : list of floats
+                    data about particle,
+                    in the order specified by the column attributes
+                row_b : list of floats
+                    data about particle,
+                    in the order specified by the column attributes
+
+                Returns
+                -------
+                : float
+                    the distance squared between the two particles
+
+                """
+                if len(position_a)*len(position_b) == 0:
+                    return np.empty((len(position_b), len(position_a)))
+                flat = position_b.ndim == 1
+                if flat:
+                    # sometimes position be is 1 point
+                    position_b = np.atleast_2d(position_b)
+                # normalise and multiply by pt
+                position_a /= np.expand_dims(np.sum(position_a, axis=1), 1)
+                position_a *= np.array(row_a)[..., [pt_col]]
+                position_b /= np.expand_dims(np.sum(position_b, axis=1), 1)
+                position_b *= np.array(row_b)[..., [pt_col]]
+                distance2 = scipy.spatial.distance.cdist(
+                    position_a, position_b, metric='sqeuclidean')
+                if flat:
+                    distance2 = distance2.flatten()
+                return distance2
+
         else:
             raise ValueError(f"Don't recognise {self.EigDistance}" +
-                             "as an Eigenspace distance measure")
-        return eigenspace_distance2
+                             "as an Embeddingspace distance measure")
+        return embedding_distance2
 
     def _merge_pseudojets(self, pseudojet_index1, pseudojet_index2, distance2,
                           conductance=None):
@@ -2338,7 +2385,7 @@ class Spectral(PseudoJet):
         """
         Recalculate all the distances involving one pseudojet
         Also update the embedding space,
-        removing from distances2 and eigenspace the outdted index.
+        removing from distances2 and embedding the outdted index.
 
         Parameters
         ----------
@@ -2356,7 +2403,7 @@ class Spectral(PseudoJet):
         # from all original points
         # floats and ints will have been updated already in _mearge_pseudojets
         new_position = self._floats[replace_index]
-        # since we take rows out of the eigenspace the
+        # since we take rows out of the embedding the
         # laplacien also needs to get corrispondingly smaller
         avalible_floats = self._floats[:self.currently_avalible]
         # this will create a 2d object, but we want a 1d object
@@ -2384,7 +2431,7 @@ class Spectral(PseudoJet):
             new_alt_diag = 0.
         self.alt_diag[replace_index] = new_alt_diag
         new_laplacien = self.alt_diag * (new_laplacien * new_alt_diag)
-        # remove from the eigenspace and the affinity
+        # remove from the embedding and the affinity
         self.embeddingspace = np.delete(self.embeddingspace,
                                         (remove_index), axis=0)
         self._affinity = np.delete(self._affinity, (remove_index), axis=0)
@@ -2392,9 +2439,9 @@ class Spectral(PseudoJet):
         # and make its position in vector space
         new_position = np.dot(self.embeddingspace.T, new_laplacien)
         self.embeddingspace[replace_index] = new_position
-        # get the new disntance in eigenspace
+        # get the new disntance in embedding
         new_row = self._floats[replace_index]
-        new_distances2 = self.eigenspace_distance2(self.embeddingspace,
+        new_distances2 = self.embedding_distance2(self.embeddingspace,
                                                    new_position,
                                                    avalible_floats,
                                                    new_row)
@@ -2421,6 +2468,18 @@ class Spectral(PseudoJet):
         if self.StoppingCondition == 'meandistance':
             mean_distance = \
                 self._distances2[np.tril_indices_from(self._distances2, -1)]
+            #TODO remove!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            real_exp_mul = self.ExpofPTEmbedding
+            self.ExpofPTEmbedding = 0.
+            other_dist = self._define_embedding_distance()
+            self.ExpofPTEmbedding = real_exp_mul
+            mean_distance = other_dist(self.embeddingspace,
+                                       self.embeddingspace,
+                                       self._floats[:self.currently_avalible],
+                                       self._floats[:self.currently_avalible])
+
+            mean_distance = np.sqrt(mean_distance[np.tril_indices_from(mean_distance, -1)])
+            # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~`
             if len(mean_distance):
                 mean_distance = np.nanmean(np.sqrt(mean_distance))
                 if mean_distance > self.DeltaR:  # remove everything
@@ -2637,7 +2696,7 @@ class Spectral(PseudoJet):
                     mean_distance = np.nanmean(np.sqrt(
                         self._distances2[
                             np.tril_indices_from(self._distances2, -1)]))
-                # delete items in the eigenspace axis
+                # delete items in the embedding axis
                 identities = self.InputIdx[:self.currently_avalible]
                 embedding_space = np.array(self.embeddingspace)
                 if previous_embedding_space is not None:
@@ -2685,7 +2744,9 @@ class Indicator(Spectral):
     default_params = {'NumEigenvectors': np.inf,
                       'EigenvalueLimit': np.inf,
                       'ExpofPTFormat': 'min',
-                      'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
+                      'ExpofPTInput': 0.,
+                      'ExpofPTAffinity': 0.,
+                      'ExpofPTEmbedding': 0.,
                       'AffinityType': 'exponent',
                       'AffinityExp': 1.,
                       'CutoffKNN': None,
@@ -2699,8 +2760,9 @@ class Indicator(Spectral):
                                            np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTPosition': ['input', 'affinity', 'eigenspace'],
-                       'ExpofPTMultiplier': Constants.numeric_classes['rn'],
+                       'ExpofPTInput': Constants.numeric_classes['rn'],
+                       'ExpofPTAffinity': Constants.numeric_classes['rn'],
+                       'ExpofPTEmbedding': Constants.numeric_classes['rn'],
                        'AffinityType': ['linear', 'exponent', 'inverse'],
                        'AffinityExp': Constants.numeric_classes['rn'],
                        'Sigma': Constants.numeric_classes['pdn'],
@@ -2788,7 +2850,7 @@ class Indicator(Spectral):
         # the affinity may have problems on the diagonal
         np.fill_diagonal(self._affinity, 0.)
 
-    def _set_eigenspace(self):
+    def _set_embedding(self):
         """
         Calculate the embedding of the currently_avalible
         pseudojets in eignspace
@@ -2848,7 +2910,7 @@ class Indicator(Spectral):
         eigenvectors = np.delete(eigenvectors, to_remove, axis=1)
         eigenvalues = np.delete(eigenvalues, to_remove)
         self.eigenvalues.append(eigenvalues)
-        # at the start the eigenspace positions are the eigenvectors
+        # at the start the embedding positions are the eigenvectors
         self.embeddingspace = eigenvectors
 
     def _recalculate_one(self, remove_index, replace_index):
@@ -2902,9 +2964,9 @@ class Indicator(Spectral):
         """
         # precalculate some quantities, becuase the step will change them
         previously_avalible = self.currently_avalible
-        eigenspace = np.copy(self.embeddingspace)
+        embedding = np.copy(self.embeddingspace)
         eigenvalues = np.copy(self.eigenvalues[0])
-        num_eigs = eigenspace.shape[1]
+        num_eigs = embedding.shape[1]
         shapes = ['v', 's', '*', 'D', 'P', 'X']
         eig_shape = [shapes[i%len(shapes)] for i in range(num_eigs)]
         # work out which points are tag decendants
@@ -2928,7 +2990,7 @@ class Indicator(Spectral):
         jet_colour_map = 'cool'
         jet_map = matplotlib.cm.get_cmap(jet_colour_map)
         # order by the first eigenvector
-        order = np.argsort(eigenspace[:, 0])
+        order = np.argsort(embedding[:, 0])
         order_jet_index = self._jet_index[order]
         order_jet_colours = jet_map(order_jet_index/np.max(order_jet_index))
         # set up the axis
@@ -2965,12 +3027,12 @@ class Indicator(Spectral):
         # plot all the eigenvector values
         for i in range(num_eigs):
             label = f"$\\lambda_{i} = {eigenvalues[i]:.3e}$"
-            ax3.scatter(range(previously_avalible), eigenspace[order, i],
+            ax3.scatter(range(previously_avalible), embedding[order, i],
                         c=order_jet_colours, marker=eig_shape[i], label=label)
-        ax3.scatter(np.where(ordered_tag_mask)[0], eigenspace[order, -1][ordered_tag_mask],
+        ax3.scatter(np.where(ordered_tag_mask)[0], embedding[order, -1][ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         ax3.legend()
-        min_eig, max_eig = np.min(eigenspace), np.max(eigenspace)
+        min_eig, max_eig = np.min(embedding), np.max(embedding)
         # ax2 is the point sin the pt eta plain
         ax2.set_xlabel("Rapidity")
         ax2.set_ylabel("$\\phi$")
@@ -3026,7 +3088,9 @@ class Splitting(Indicator):
     default_params = {'NumEigenvectors': np.inf,
                       'EigenvalueLimit': np.inf,
                       'ExpofPTFormat': 'min',
-                      'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
+                      'ExpofPTInput': 0.,
+                      'ExpofPTAffinity': 0.,
+                      'ExpofPTEmbedding': 0.,
                       'AffinityType': 'exponent',
                       'AffinityExp': 1.,
                       'Sigma': 1.,
@@ -3040,8 +3104,9 @@ class Splitting(Indicator):
                                            np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTPosition': ['input', 'affinity', 'eigenspace'],
-                       'ExpofPTMultiplier': Constants.numeric_classes['rn'],
+                       'ExpofPTInput': Constants.numeric_classes['rn'],
+                       'ExpofPTAffinity': Constants.numeric_classes['rn'],
+                       'ExpofPTEmbedding': Constants.numeric_classes['rn'],
                        'AffinityType': ['linear', 'exponent', 'inverse'],
                        'AffinityExp': Constants.numeric_classes['rn'],
                        'Sigma': Constants.numeric_classes['pdn'],
@@ -3053,8 +3118,8 @@ class Splitting(Indicator):
                        'MaxCutScore': Constants.numeric_classes['pdn']}
 
     # TODO, make tests for this, when your done making changes
-    def _set_eigenspace(self):
-        super()._set_eigenspace()
+    def _set_embedding(self):
+        super()._set_embedding()
         if self.currently_avalible:
             # an order will need to be derived from this
             self._order = np.argsort(self.embeddingspace[:, -1])
@@ -3165,7 +3230,7 @@ class Splitting(Indicator):
         """
         # precalculate some quantities, becuase the step will change them
         previously_avalible = self.currently_avalible
-        eigenspace = np.copy(self.embeddingspace)
+        embedding = np.copy(self.embeddingspace)
         eigenvalues = np.copy(self.eigenvalues[0])
         # work out which points are tag decendants
         tag_decendants = np.fromiter(FormShower.descendant_idxs(self.eventWise,
@@ -3244,20 +3309,20 @@ class Splitting(Indicator):
                      rotation='vertical', c=split_colour)
         ax3.set_xlabel("Eigenvector element")
         # plot all the other eigenvector values in grey
-        for i in range(eigenspace.shape[1]):
+        for i in range(embedding.shape[1]):
             if i == self._NumEigenvectors-1:
                 continue
             alpha = 1/(i+2)
             shape = ['v', 's', '*', 'D', 'P', 'X'][i%6]
-            ax3.scatter(range(previously_avalible), eigenspace[self._order, i],
+            ax3.scatter(range(previously_avalible), embedding[self._order, i],
                         c='black', alpha=alpha, marker=shape, label=i)
         # plot the focal ones in colour
-        points = ax3.scatter(range(previously_avalible), eigenspace[self._order, -1],
+        points = ax3.scatter(range(previously_avalible), embedding[self._order, -1],
                              c=ordered_pts, **colour_args, label=self._NumEigenvectors)
-        ax3.scatter(np.where(ordered_tag_mask)[0], eigenspace[self._order, -1][ordered_tag_mask],
+        ax3.scatter(np.where(ordered_tag_mask)[0], embedding[self._order, -1][ordered_tag_mask],
                     c=np.zeros((1, 4)), edgecolors=TRUTH_COLOUR, marker='o')
         ax3.legend()
-        min_eig, max_eig = np.min(eigenspace), np.max(eigenspace)
+        min_eig, max_eig = np.min(embedding), np.max(embedding)
         for split in splits[:-1]:
             split += 0.5
             ax3.vlines(split, min_eig, max_eig, colors=split_colour)
@@ -3340,15 +3405,15 @@ class SpectralMean(Spectral):
         self._distances2 = np.delete(self._distances2, (remove_index), axis=1)
         if self.CombineSize == 'recalculate':
             self._floats[replace_index][self._Size_col] = self._calculate_size(replace_index)
-        # and make its position in eigenspace
+        # and make its position in embedding
         new_position = (self.embeddingspace[remove_index] + self.embeddingspace[replace_index])*0.5
-        # Changed -> simply delete the eigenspace line
+        # Changed -> simply delete the embedding line
         self.embeddingspace = np.delete(self.embeddingspace, remove_index, axis=0)
         self.embeddingspace[replace_index] = new_position
-        # get the new disntance in eigenspace
+        # get the new disntance in embedding
         new_row = self._floats[replace_index]
         avalible_floats = self._floats[:self.currently_avalible]
-        new_distances2 = self.eigenspace_distance2(self.embeddingspace, new_position, avalible_floats, new_row)
+        new_distances2 = self.embedding_distance2(self.embeddingspace, new_position, avalible_floats, new_row)
         if self.beam_particle or self.conductance:
             new_distances2[replace_index] = np.inf
         else:
@@ -3381,7 +3446,7 @@ class SpectralFull(Spectral):
             new_sizes = self._calculate_size()
             for i, size in enumerate(new_sizes):
                 self._floats[i][self._Size_col] = size
-        self._set_eigenspace()
+        self._set_embedding()
 
 
 class SpectralKMeans(Spectral):
@@ -3389,7 +3454,9 @@ class SpectralKMeans(Spectral):
     default_params = {'NumEigenvectors': np.inf,
                       'EigenvalueLimit': np.inf,
                       'ExpofPTFormat': 'min',
-                      'ExpofPTPosition': 'input', 'ExpofPTMultiplier': 0,
+                      'ExpofPTInput': 0.,
+                      'ExpofPTAffinity': 0.,
+                      'ExpofPTEmbedding': 0.,
                       'AffinityType': 'exponent',
                       'AffinityExp': 1.,
                       'CutoffKNN': None,
@@ -3401,8 +3468,9 @@ class SpectralKMeans(Spectral):
     permited_values = {'NumEigenvectors': [Constants.numeric_classes['nn'], np.inf],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'ExpofPTFormat': ['min', 'Luclus'],
-                       'ExpofPTPosition': ['input', 'affinity', 'eigenspace'],
-                       'ExpofPTMultiplier': Constants.numeric_classes['rn'],
+                       'ExpofPTInput': Constants.numeric_classes['rn'],
+                       'ExpofPTEmbedding': Constants.numeric_classes['rn'],
+                       'ExpofPTAffinity': Constants.numeric_classes['rn'],
                        'AffinityType': ['linear', 'exponent', 'inverse'],
                        'AffinityExp': Constants.numeric_classes['rn'],
                        'Sigma': Constants.numeric_classes['pdn'],
@@ -3456,7 +3524,7 @@ class SpectralKMeans(Spectral):
         """
         num_jets = self.embeddingspace.shape[1]   # currently set as equal to the above
         #old_num_jets = len(self.eventWise.SolJet_Energy)
-        kmeans = Custom_KMeans(self.eigenspace_distance2)
+        kmeans = Custom_KMeans(self.embedding_distance2)
         score, allocations, centeroids = kmeans.fit(num_jets, self.embeddingspace)
         self._jets = [self.InputIdx[allocations==i] for i in range(num_jets)]
         self._merge_complete_jets()
@@ -3561,7 +3629,7 @@ class SpectralKMeans(Spectral):
         print(f"mean distance = {mean_distance:.2f}")
         plt.pause(1.)
         # Do the computation
-        kmeans = Custom_KMeans(self.eigenspace_distance2)
+        kmeans = Custom_KMeans(self.embedding_distance2)
         score, allocations, centeroids = kmeans.fit(num_jets, self.embeddingspace)
         eig_ax[1][0].set_title(f"Score = {score}")
         # plot the centeroids
@@ -3627,7 +3695,7 @@ def produce_summary(eventWise, to_file=True):
         return '\n'.join(rows).encode()
 
 
-def run_FastJet(eventWise, DeltaR, ExpofPTMultiplier, jet_name="FastJet", use_pipe=True):
+def run_FastJet(eventWise, DeltaR, ExpofPTInput, jet_name="FastJet", use_pipe=True):
     """
     Run fastjet on one event. Data not written to eventWise.
 
@@ -3637,7 +3705,7 @@ def run_FastJet(eventWise, DeltaR, ExpofPTMultiplier, jet_name="FastJet", use_pi
         Input data file
     DeltaR: float
         stoppign parameter for clustering
-    ExpofPTMultiplier : int
+    ExpofPTInput : int
         should be -1, 0, or 1 depending if anti-kt, cambridge aachen or
         kt clustering is required
     jet_name: string
@@ -3654,15 +3722,15 @@ def run_FastJet(eventWise, DeltaR, ExpofPTMultiplier, jet_name="FastJet", use_pi
 
     """
     assert eventWise.selected_index is not None
-    if ExpofPTMultiplier == -1:
+    if ExpofPTInput == -1:
         # antikt algorithm
         algorithm_num = 1
-    elif ExpofPTMultiplier == 0:
+    elif ExpofPTInput == 0:
         algorithm_num = 2
-    elif ExpofPTMultiplier == 1:
+    elif ExpofPTInput == 1:
         algorithm_num = 0
     else:
-        raise ValueError(f"ExpofPTMultiplier should be -1, 0 or 1, found {ExpofPTMultiplier}")
+        raise ValueError(f"ExpofPTInput should be -1, 0 or 1, found {ExpofPTInput}")
     program_name = "./src/applyFastJet"
     if use_pipe:
         summary_lines = produce_summary(eventWise, False)
@@ -4217,9 +4285,9 @@ def plot_cluster(pseudojets, colours, ax=None, spiders=True, pt_text=False, circ
             ax.add_artist(circle)
 
 
-def plot_eigenspace(eventWise, event_n, spectral_jet_params, eigendim1, eigendim2, ax=None, spiders=True, spectral_class=SpectralFull):
+def plot_embedding(eventWise, event_n, spectral_jet_params, eigendim1, eigendim2, ax=None, spiders=True, spectral_class=SpectralFull):
     """
-    Plot the clustering of a spectral jet in the eigenspace embedding
+    Plot the clustering of a spectral jet in the embedding embedding
 
     Parameters
     ----------
@@ -4255,7 +4323,7 @@ def plot_eigenspace(eventWise, event_n, spectral_jet_params, eigendim1, eigendim
     tag_decendants = FormShower.descendant_idxs(eventWise, *eventWise.TagIndex)
     # make the spectral jet and get transformed coordinates
     pseudojet_spectral = spectral_class(eventWise, **spectral_jet_params)
-    eigenspace = pseudojet_spectral.embeddingspace
+    embedding = pseudojet_spectral.embeddingspace
     input_idx = list(pseudojet_spectral.InputIdx)
     energies = np.fromiter((row[pseudojet_spectral._Energy_col] for row in pseudojet_spectral._floats),
                            dtype=float)
@@ -4270,19 +4338,19 @@ def plot_eigenspace(eventWise, event_n, spectral_jet_params, eigendim1, eigendim
             new_input_idx = list(pjet.InputIdx)
             root_new_idx = new_input_idx.index(pjet.root_jetInputIdxs[0])
             leg_idxs = [input_idx.index(idx) for idx, child1 in zip(pjet.InputIdx, pjet.Child1) if child1 == -1]
-            leg_xs = eigenspace[leg_idxs, eigendim1]
-            leg_ys = eigenspace[leg_idxs, eigendim2]
+            leg_xs = embedding[leg_idxs, eigendim1]
+            leg_ys = embedding[leg_idxs, eigendim2]
             legs = np.vstack((leg_xs, leg_ys)).T
             leg_energies = energies[leg_idxs]
             root_pos = np.mean(legs, axis=0)
             plot_spider(ax, SPECTRAL_COLOUR, root_pos, pjet.Energy, legs, leg_energies)
     else:
-        input_x = eigenspace[:, eigendim1]
-        input_y = eigenspace[:, eigendim2]
+        input_x = embedding[:, eigendim1]
+        input_y = embedding[:, eigendim2]
         input_energies = np.array(pseudojet_spectral._floats)[:, pseudojet_spectral._Energy_col]
         ax.scatter(input_x, input_y, s=input_energies, c=SPECTRAL_COLOUR)
     # on top of this plot the truth
-    ax.scatter(eigenspace[is_decendant, eigendim1], eigenspace[is_decendant, eigendim2],
+    ax.scatter(embedding[is_decendant, eigendim1], embedding[is_decendant, eigendim2],
                c=(0., 0., 0., 0.), edgecolors=TRUTH_COLOUR,
                linewidths=TRUTH_LINEWIDTH, s=TRUTH_SIZE, marker='o')
     ax.set_xlabel(f"Eigenvector {eigendim1}")
@@ -4373,7 +4441,7 @@ def plot_realspace(eventWise, event_n, list_jets, list_jet_classes=None, list_je
 
 def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_class):
     """
-    Grid of plots discribing the state of the eigenspace embedding,
+    Grid of plots discribing the state of the embedding embedding,
     plus the real space state and the parameters of the jet
 
     Parameters
@@ -4417,7 +4485,7 @@ def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_clas
             axarry[0, i].axis('off')
     # bottom row
     for i in range(1, num_eig):
-        plot_eigenspace(eventWise, event_num, spectral_jet_params, i, 0, ax=axarry[1, i-1], spectral_class=c_class)
+        plot_embedding(eventWise, event_num, spectral_jet_params, i, 0, ax=axarry[1, i-1], spectral_class=c_class)
         if i > 1:
             axarry[1, i-1].set_ylabel(None)
     plt.show()
@@ -4427,17 +4495,18 @@ def run_path(eventWise_path):
     eventWise = Components.EventWise.from_file(eventWise_path)
     #event_num = InputTools.get_literal("Event number? ", int)
     #eventWise.selected_index = event_num
-    #fast_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0)
-    #traditional_jet_params = dict(DeltaR=.8, ExpofPTMultiplier=0, ExpofPTFormat='min')
-    antiktp4_params = dict(DeltaR=.4, ExpofPTMultiplier=-1, ExpofPTFormat='min')
-    antiktp8_params = dict(DeltaR=.8, ExpofPTMultiplier=-1, ExpofPTFormat='min')
+    #fast_jet_params = dict(DeltaR=.8, ExpofPTInput=0)
+    #traditional_jet_params = dict(DeltaR=.8, ExpofPTInput=0, ExpofPTFormat='min')
+    antiktp4_params = dict(DeltaR=.4, ExpofPTInput=-1, ExpofPTFormat='min')
+    antiktp8_params = dict(DeltaR=.8, ExpofPTInput=-1, ExpofPTFormat='min')
     #pseudojets = Traditional(eventWise, fast_jet_params, assign=False)
     #pseudojets.plt_assign_parents()
 
     #c_class = SpectralKMeans
     #c_class = SpectralFull
-    spectral_jet_params = dict(ExpofPTMultiplier=0,
-                               ExpofPTPosition='input',
+    spectral_jet_params = dict(ExpofPTInput=0,
+                               ExpofPTAffinity=0.,
+                               ExpofPTEmbedding=0.,
                                ExpofPTFormat='Luclus',
                                NumEigenvectors=np.inf,
                                StoppingCondition='meandistance',
