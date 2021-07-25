@@ -97,3 +97,11 @@ Next attempt will be to create a toy model involving only 4 real particles
 and one ghost, see if I can recreate the issue in a toy.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+The best I could get so far is a 85% accuracy on 50 events with 50 ghosts each. 
+The changes that lead me there were the following:
+- min(PT_i**-2,PT_j**2) * affinity
+- reculatulation of weights every time
+- no K_nn
+- evecs are divided by eval without any beta power
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
