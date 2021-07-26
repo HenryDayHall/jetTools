@@ -1,0 +1,783 @@
+import numpy as np
+import bisect
+from jet_tools import Components, Constants
+import scipy.spatial
+import scipy.linalg
+import awkward as ak
+
+
+def ca_distances2(rapidity, phi, rapidity_column=None, phi_column=None):
+    """ Distances in physical space"""
+    if rapidity_column is None:
+        rapidity_column = np.expand_dims(rapidity, 1)
+    rapidity_distances = np.abs(rapidity - rapidity_column)
+    if phi_column is None:
+        phi_column = np.expand_dims(phi, 1)
+    phi_distances = Components.angular_distance(phi, phi_column)
+    distances2 = phi_distances**2 + rapidity_distances**2
+    return distances2
+
+
+def genkt_factor(exponent, pt, pt_column=None):
+    """A gen-kt factor, which will be used to reduce
+    affinity to particles with low pt"""
+    pt_power = pt**exponent
+    if pt_column is None:
+        pt_power_column = np.expand_dims(pt_power, 1)
+    else:
+        pt_power_column = pt_column**exponent
+    factor = np.minimum(pt_power, pt_power_column)
+    return factor
+
+
+def ratiokt_factor(exponent, pt, pt_column=None):
+    """A gen-kt factor, which will be used to reduce affinity
+    to particles with low pt"""
+    pt_power = pt**exponent
+    if pt_column is None:
+        pt_power_column = np.expand_dims(pt_power, 1)
+    else:
+        pt_power_column = pt_column**exponent
+    mins = np.minimum(pt_power, pt_power_column)
+    maxes = np.maximum(pt_power, pt_power_column)
+    return mins/maxes
+
+
+def exp_affinity(distances2, sigma=1, exponent=2):
+    """Calculating the affinity from a_ij = exp(-d_ij^exponent/sigma)"""
+    aff = np.exp((-distances2**(exponent/2))/sigma)
+    np.fill_diagonal(aff, 0.)
+    return aff
+
+
+def unnormed_laplacian(affinities):
+    """Construct an unnormed laplacian, L = D-A"""
+    diagonal = np.diag(np.sum(affinities, axis=-2))
+    laplacian = diagonal - affinities
+    return laplacian
+
+
+def normalised_laplacian(affinities, norm_by):
+    """Construct a laplacian with arbitary norm,
+    Z=norm_by, L = Z^-1/2(D-A)Z^-1/2"""
+    laplacian = unnormed_laplacian(affinities)
+    if len(norm_by.shape) < len(affinities.shape):  # it's a 1d list of weights
+        norm_by_invhalf = np.diag(1/np.sqrt(norm_by))
+    else:
+        # need to do a real matrix inverse
+        norm_by_invhalf = np.linalg.inv(np.sqrt(norm_by))
+    laplacian = np.matmul(norm_by_invhalf, np.matmul(laplacian,
+                                                     norm_by_invhalf))
+    return laplacian
+
+
+def symmetric_laplacian(affinities):
+    """Construct a symmetric laplacian, L = D^-1/2(D-A)D^-1/2"""
+    norm_by = np.sum(affinities, axis=-2)
+    return normalised_laplacian(affinities, norm_by)
+
+
+def pt_laplacian(affinities, pt):
+    return normalised_laplacian(affinities, pt)
+
+
+def embedding_space(laplacian, num_dims=None, max_eigval=None):
+    """Calculate eigenvectors of the laplacian to make the embedding space"""
+    if num_dims is None and max_eigval is None:
+        raise ValueError
+    if max_eigval is not None:
+        values, vectors = scipy.linalg.eigh(laplacian,
+                                            eigvals=(1, len(laplacian)-1))
+        mask = values < max_eigval
+        return values[mask], vectors[:, mask]
+    else:
+        values, vectors = scipy.linalg.eigh(laplacian, eigvals=(1, num_dims))
+        return values, vectors
+
+    
+def dimension_hardness(embedding, pt):
+    """Calculate the hardness factors of eahc dimensions of the embedding space.
+       Used to ensure dimensions with soft particles are small"""
+    pt_column = np.expand_dims(pt, 1)
+    return np.mean(np.abs(embedding)*pt_column, axis=0)
+
+
+def embedding_balance(embedding, dimension_weights=None):
+    # apply weights if required
+    if dimension_weights is None:
+        dimension_weights = 1
+    else:  # needs the right shape
+        dimension_weights = np.expand_dims(dimension_weights, -2)
+    assert len(embedding.shape) == 2
+    # normalise
+    norm = np.expand_dims(np.sqrt(np.sum(embedding**2, axis=-1)), -1)
+    embedding = (dimension_weights/norm)*embedding
+    return embedding
+
+
+def embedding_distance(embedding):
+    distances = scipy.spatial.distance.pdist(embedding, metric='sqeuclidean')
+    distances = scipy.spatial.distance.squareform(distances)
+    np.fill_diagonal(distances, np.inf)
+    return distances
+
+
+class Agglomerative:
+    int_columns = ["Label",
+                   "Parent", "Child1", "Child2",
+                   "Rank"]
+    float_columns = ["PT", "Rapidity", "Phi",
+                     "Energy", "Px", "Py", "Pz",
+                     "JoinDistance", "Size"]
+    default_params = {}
+    permited_values = {}
+    debug_attributes = ["avaliable_mask", "distances2"]
+
+    def __init__(self, input_data, jet_name="AgglomerativeJet",
+                 dict_jet_params=None, run=False):
+        """
+        Class constructor
+
+        Parameters
+        ----------
+        input_data : EventWise or (2d array of ints, 2d array of floats)
+            data file for inputs
+        jet_name : string (optional)
+            name to prefix the jet properties with when saving
+            (Default; "PseudoJet")
+        dict_jet_params : dict (optional)
+            Settings for jet clustering. If not given defaults are used.
+        run : bool (optional)
+            Should the jets eb clustered immediatly?
+            (Default; False)
+        """
+        self.setup_hyperparams(self.default_params, dict_jet_params)
+        self.setup_column_numbers()
+        if not jet_name.endswith("Jet"):
+            jet_name += "Jet"
+        self.jet_name = jet_name
+        self._ints, self._floats, self._next_free_row = None, None, None
+        self.setup_ints_floats(input_data)
+        #  This is called before run;
+        #  self.setup_internal()
+        if run:
+            self.run()
+
+    def setup_ints_floats(self, input_data):
+        if isinstance(input_data, tuple):
+            start_ints, start_floats = input_data
+        else:
+            start_ints, start_floats = self.read_ints_floats(input_data)
+        self.next_free_row = len(start_ints)
+        self.ints, self.floats = \
+            self.create_int_float_tables(start_ints, start_floats)
+
+    def read_ints_floats(self, eventWise):
+        n_inputs = len(eventWise.JetInputs_PT)
+        ints = [[i, -1, -1, -1, -1] for i in range(n_inputs)]
+        floats = [eventWise.JetInputs_PT,
+                  eventWise.JetInputs_Rapidity,
+                  eventWise.JetInputs_Phi,
+                  eventWise.JetInputs_Energy,
+                  eventWise.JetInputs_Px,
+                  eventWise.JetInputs_Py,
+                  eventWise.JetInputs_Pz,
+                  np.zeros(n_inputs),  # Join distance
+                  np.ones(n_inputs)]  # Size
+        # transpose a list of iterables
+        floats = list(map(list, zip(*self._floats)))
+        return ints, floats
+
+    def create_int_float_tables(self, start_ints, start_floats):
+        start_labels = [row[self._col_num["Label"]] for row in start_ints]
+        assert -1 not in start_labels, "-1 is a reserved label"
+        # this will form a binary tree,
+        # so at most there can be
+        # n_inputs + (n_unclustered*(n_unclustered-1))/2
+        n_inputs = len(start_ints)
+        # don't assume the form of start_ints
+        n_unclustered = np.sum([row[self._col_num["Parent"]] == -1
+                                for row in start_ints])
+        max_elements = n_inputs + int(0.5*(n_unclustered*(n_unclustered-1)))
+        ints = -np.ones((max_elements, len(self.int_columns)),
+                        dtype=int)
+        ints[:n_inputs] = start_ints
+        floats = np.full((max_elements, len(self.float_columns)),
+                         np.nan, dtype=float)
+        floats[:n_inputs] = start_floats
+        return ints, floats
+
+    def setup_hyperparams(self, default_params, dict_jet_params):
+        """
+        Using the default parameters and the chosen parameters set
+        the attributes of the Pseudojet to contain the parameters
+        used for clustering.  Harmless to call multiple times.
+
+        Parameters
+        ----------
+        default_params : dict of params
+            dictionary of default settings, to be applied
+            when parameters are not set elsewhere
+            key is parameter name, value is parameter value
+        dict_jet_params : dict of params
+            parameters may be supplied together as a dictionary
+            key is parameter name, value is parameter value
+        """
+        if dict_jet_params is None:
+            dict_jet_params = {}
+        for name in self.default_params:
+            value = getattr(dict_jet_params, name, self.default_params[name])
+            setattr(self, name, value)
+
+    def setup_column_numbers(self):
+        """
+        Using the list of column names make a dict for quick indexing
+        """
+        self._col_nums = {}
+        # int columns
+        for i, name in enumerate(self.int_columns):
+            self._col_nums[name] = i
+        # float columns
+        self._float_contents = {}
+        for i, name in enumerate(self.float_columns):
+            self._col_nums[name] = i
+
+    def __dir__(self):
+        """ Ensure the attributes are displayed in consistant order """
+        new_attrs = set(super().__dir__())
+        return sorted(new_attrs)
+
+    def __getattr__(self, attr_name):
+        """
+        Make the attributes for the floats and ints used to construct jets.
+        The integer columns are simply returned as numpy arrays.
+        The float columns are used to calculate overall flat properties of
+        each formed jet.
+        """
+        if attr_name in self.float_columns:
+            # floats return the value of the root
+            # or list if more than one root
+            mask = self._ints[self._col_nums["Child1"]] == -1
+            col_num = self._col_nums[attr_name]
+            values = self._floats[mask, col_num]
+            if attr_name == 'Phi':  # make sure it's -pi to pi
+                values = Components.confine_angle(values)
+            return values
+        if attr_name in self.int_columns:
+            # ints return every value
+            col_num = self._col_nums[attr_name]
+            return self._ints[:, col_num]
+        if attr_name == "Rapidity":
+            # if the jet was constructed with pseudorapidity
+            # we might still want to know the rapidity
+            return Components.ptpze_to_rapidity(self.PT, self.Pz, self.Energy)
+        if attr_name == "Pseudorapidity":
+            # vice verca
+            return Components.theta_to_pseudorapidity(self.Theta)
+        raise AttributeError(
+                f"{self.__class__.__name__} does not have {attr_name}")
+
+    def setup_internal(self):
+        """Create all debug attributes"""
+        raise NotImplementedError
+
+    def run(self):
+        self.setup_internal()
+        self._avaliable_mask = self.Label != -1
+        self._avaliable_idxs = np.where(self._avaliable_mask).tolist()
+        idx1, idx2 = self.chose_pair()
+        while not self.stopping_condition(idx1, idx2):
+            self.step(idx1, idx2)
+            idx1, idx2 = self.chose_pair()
+
+    def _update_avalible(self, idxs_out, idxs_in=set()):
+        for idx in idxs_out:
+            self._avaliable_mask[idx] = False
+            self._avaliable_idxs.remove(idx)
+        for idx in idxs_in:
+            self._avaliable_idxs[idx] = True
+            bisect.insort(self._avaliable_idxs, idx)
+
+    def stopping_condition(self, idx1, idx2):
+        raise NotImplementedError
+
+    def step(self, idx1, idx2):
+        if idx1 == idx2:
+            self._step_same(idx1)
+        else:
+            self._step_differ(idx1, idx2)
+
+    def _step_same(self, idx):
+        self._update_avalible([idx])
+
+    def _step_differ(self, idx1, idx2):
+        distance2 = self._distances2[idx1, idx2]
+        new_int_row, new_float_row = self.combine_ints_floats(idx1, idx2,
+                                                              distance2)
+        self._ints[self._next_free_row] = new_int_row
+        self._floats[self._next_free_row] = new_float_row
+        idx_parent = self._next_free_row
+        self._next_free_row += 1
+        self._update_avalible([idx1, idx2], [idx_parent])
+        self.update_after_join(idx1, idx2, idx_parent)
+
+    def chose_pair(self):
+        masked_distances2 = \
+            self._distances2[self._avaliable_mask][:, self._avaliable_mask]
+        # this is the row and col in the masked array
+        row, column = np.unravel_index(np.argmin(masked_distances2),
+                                       masked_distances2.shape)
+        # this is the row and col in the whole array
+        row = self._avaliable_idxs[row]
+        column = self._avaliable_idxs[column]
+        return row, column
+
+    def combine_ints_floats(self, idx1, idx2, distance2):
+        new_id = np.max(self.Label) + 1
+        self.Parent[idx1] = new_id
+        self.Parent[idx2] = new_id
+        rank = max(self.Rank[idx1], self.Rank[idx2]) + 1
+        # inputidx, parent, idx1, idx2 rank
+        # idx1 shoul
+        ints = [new_id,
+                -1,
+                self.Label[idx1],
+                self.Label[idx2],
+                rank]
+        # PT px py pz eta phi energy join_distance
+        # it's easier conceptually to calculate pt, phi and rapidity
+        # afresh than derive them
+        # from the exisiting pt, phis and rapidity
+        floats = [f1 + f2 for f1, f2 in
+                  zip(self._floats[idx1],
+                      self._floats[idx2])]
+        px = floats[self._col_num["Px"]]
+        py = floats[self._col_num["Py"]]
+        pz = floats[self._col_num["Pz"]]
+        energy = floats[self._col_num["Energy"]]
+        phi, pt = Components.pxpy_to_phipt(px, py)
+        floats[self._col_num["PT"]] = pt
+        floats[self._col_num["Phi"]] = phi
+        floats[self._col_num["Rapidity"]] = \
+            Components.ptpze_to_rapidity(pt, pz, energy)
+        # fix the distance
+        floats[self._col_num["JoinDistance"]] = np.sqrt(distance2)
+        return ints, floats
+
+    def update_after_join(self, idx1, idx2, idx_parent):
+        raise NotImplementedError
+
+    def get_decendants(self, last_only=True, start_label=None, start_idx=None):
+        """
+        Get all decendants of a chosen particle
+        within the structure of the jet.
+
+        Parameters
+        ----------
+        last_only : bool
+            Only return the end point decendants
+            (Default value = True)
+        start_label : int
+            start_label used to identify the starting particle
+            if not given idx required
+            (Default value = None)
+        start_idx : int
+            Internal index to identify the particle
+            if not given start_label required
+            (Default value = None)
+
+        Returns
+        -------
+        decendants : list of ints
+            local indices of the decendants
+
+        """
+        label = self.Label.tolist()
+        child1 = self.Child1
+        child2 = self.Child2
+        local_obs = np.where(child1 == -1)[0]
+        if start_idx is None:
+            start_idx = np.where(label == start_label)[0][0]
+        elif start_label is None:
+            start_label = label[start_idx]
+        else:
+            raise TypeError("Need to specify a pseudojet")
+        stack = [start_idx]
+        decendants = []
+        while stack:
+            idx = stack.pop()
+            if idx in local_obs:
+                decendants.append(idx)
+                continue
+            stack.append(label.index(child1[idx]))
+            stack.append(label.index(child2[idx]))
+            if not last_only:
+                decendants.append(idx)
+        return decendants
+
+    def split(self):
+        """
+        Split this PseudoJet into as many unconnected jets as it contains
+
+        Returns
+        -------
+        JetList : list of PseudoJet
+            the indervidual jets found in here
+        """
+        if self._ints.shape[0] == 0:  # nothing else to do if the jet is empty
+            return []
+        roots = np.array(self._avaliable_idxs)[
+            self.Parent[self._avaliable_mask] == -1]
+        jet_list = []
+        jet_params = self.create_param_dict()
+        for root in roots:
+            group = self.get_decendants(last_only=False, start_idx=root)
+            ints = self._ints[group]
+            floats = self._floats[group]
+            jet = type(self)(input_data=(ints, floats),
+                             jet_name=self.jet_name,
+                             dict_jet_params=jet_params)
+            jet_list.append(jet)
+        return jet_list
+
+
+class GeneralisedKT(Agglomerative):
+    default_params = {'DeltaR': .8,
+                      'ExpofPTInput': 0}
+    permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
+                       'ExpofPTInput': Constants.numeric_classes['rn'],
+                       }
+
+    def setup_internal(self):
+        """Create all debug attributes"""
+        kt_factor2 = genkt_factor(self.ExpofPTInput, self.PT)**2
+        angular_distances2 = ca_distances2(
+            self._floats[:, self._col_num["Rapidity"],
+            self._floats[:, self._col_num["Phi"])
+        self._DeltaR2 = self.DeltaR**2
+        np.fill_diagonal(angular_distances2, self._DeltaR2)
+        # the distances2 array should be large enough to
+        # evenually take all nodes
+        self._distances2 = np.empty((self._ints.shape[0], self._ints.shape[0]),
+                                    dtype=float)
+
+        self._distances2[self._avaliable_mask][:, self._avaliable_mask] =\
+            angular_distances2*kt_factor2
+        
+    def stopping_condition(self, idx1, idx2):
+        pass
+
+    def update_after_join(self, idx1, idx2, idx_parent):
+        new_rapidity = self.Rapidity[[idx_parent]]
+        new_phi = self.Phi[[idx_parent]]
+        new_angular_distance2 = ca_distances2(
+            self._floats[:, self._col_num["Rapidity"],
+            self._floats[:, self._col_num["Phi"],
+            new_rapidity, new_phi)
+        new_angular_distance2[idx_parent] = self._DeltaR2
+        new_pt = self.PT[[idx_parent]]
+        new_kt_factor2 = genkt_factor(self.ExpofPTInput,
+            self._floats[:, self._col_num["PT"], new_pt)**2
+        new_distance2 = new_angular_distance2*new_kt_factor2
+        self._distances2[idx_parent][self._avaliable_mask] = new_distance2
+        self._distances2.T[idx_parent][self._avaliable_mask] = new_distance2
+
+
+def create_jet_contents(jet_list, existing_contents=None):
+    jet_name = jet_list[0].jet_name
+    int_names = [f"{jet_name}_{name}" for name in jet_list[0].int_columns]
+    float_names = [f"{jet_name}_{name}" for name in jet_list[0].float_columns]
+    if existing_contents is None:
+        contents = {name: [[] for _ in jet_list] for name in
+                    int_names + float_names}
+    else:
+        contents = existing_contents
+    for event_n, jets in enumerate(jet_list):
+        split_jets = jets.split()
+        for jet in split_jets:
+            valid_rows = jet.Label != -1
+            for name, values in zip(int_names, jet._ints.T):
+                contents[name][event_n].append(values[valid_rows])
+            for name, values in zip(float_names, jet._floats.T):
+                contents[name][event_n].append(values[valid_rows])
+    return contents
+
+
+def get_jet_params(eventWise, jet_name, add_defaults=False):
+    """
+    Given an eventwise in which a jet was written return it's settings.
+
+    Parameters
+    ----------
+    eventWise : EventWise
+        data structure with jets
+    jet_name : string
+        Prefix name of jet we are interested in
+    add_defaults : bool
+        should class default be put inplace on unspecified settings?
+        (Default value = False)
+
+    Returns
+    -------
+    columns : dict
+        dictionary with keys being parameter names
+        and values being parameter values
+
+    """
+    possible_params = set(sum([list(cluster_class.permited_values.keys())
+                               for cluster_class in
+                               [Traditional, Splitting, Spectral, Indicator]],
+                              []))
+    prefix = jet_name
+    trim = len(prefix) + 1
+    columns = {name[trim:]: getattr(eventWise, name)
+               for name in eventWise.hyperparameter_columns
+               if name.startswith(prefix) and
+               name.split('_', 1)[1] in possible_params}
+
+    if add_defaults:
+        if jet_name.startswith("SpectralMean"):
+            defaults = SpectralMean.default_params
+        elif jet_name.startswith("Spectral"):
+            defaults = Spectral.default_params
+        else:
+            defaults = Traditional.default_params
+        not_found = {name: defaults[name] for name in defaults
+                     if name not in columns}
+        columns = {**columns, **not_found}
+    return columns
+
+
+def get_jet_names(eventWise):
+    """
+    Given and eventwise get the Prefix names of all jets inside it.
+
+    Parameters
+    ----------
+    eventWise : EventWise
+        data structure with jets
+
+    Returns
+    -------
+    possibles : list of strings
+        names of jets inside this eventWise
+
+    """
+    # grab an ending from the pseudojet int columns
+    ending = '_' + PseudoJet.int_columns[0]
+    possibles = [name.split('_', 1)[0] for name in eventWise.columns
+                 if name.endswith(ending)]
+    # with the word Jet put on the end
+    possibles = [name for name in possibles if 'Jet' in name]
+    return possibles
+
+
+def check_hyperparameters(cluster_class, params):
+    """
+    Check the clustering parameters chosen are valid for the
+    clustering class to be used.
+    Raises a ValueError if there is a problem.
+
+    Parameters
+    ----------
+    cluster_class : class
+        clusteirng class defining requirements
+    params : dict
+        parameters to be checked
+
+    """
+    if isinstance(cluster_class, str):
+        cluster_class = cluster_classes[cluster_class]
+    permitted = cluster_class.permited_values
+    # check all the given params are the in permitted
+    if not set(params.keys()).issubset(permitted.keys()):
+        unwanted_keys = [name for name in params.keys()
+                         if name not in permitted]
+        raise ValueError("Some parameters not permited for"
+                         + f"{cluster_class.__name__}; {unwanted_keys}")
+    error_str = f"In {cluster_class.__name__} {{}} is not a permitted " +\
+            f"value for {{}}. Permitted value are {{}}"
+    for name, opts in permitted.items():
+        try:
+            value = params[name]
+        except KeyError:
+            continue  # the default will be used
+        try:
+            if value in opts:
+                continue  # no problem
+        except TypeError:
+            pass
+        try:
+            if Constants.is_numeric_class(value, opts):
+                continue  # no problem
+        except (ValueError, TypeError):
+            pass
+        if isinstance(opts, list):
+            found_correct = False
+            for opt in opts:
+                try:
+                    if Constants.is_numeric_class(value, opt):
+                        found_correct = True
+                        break
+                except (ValueError, TypeError):
+                    pass
+            if found_correct:
+                continue  # no problem
+        # if we have yet ot hit a continue statment
+        # then this option is not valid
+        raise ValueError(error_str.format(value, name, opts))
+
+
+def check_params(jet, eventWise):
+    """
+    If the eventWise contains params, verify they are the same
+    as in this jet.
+    If no parameters are found in the eventWise add them.
+
+    Parameters
+    ----------
+    jet : Agglomerative
+        the jet with parameters
+    eventWise : EventWise
+        eventWise object to look for jet parameters in
+
+    Returns
+    -------
+    : bool
+        The parameters in the eventWise match those of this jet.
+
+    """
+    jet_name = jet.jet_name
+    my_params = {getattr(jet, name, jet.default_params[name])
+                 for name in jet.default_params}
+    written_params = get_jet_params(eventWise, jet_name)
+    if written_params:
+        # if written params exist check they match jets params
+        # returning false imediatly if not
+        if set(written_params.keys()) != set(my_params.keys()):
+            return False
+        for name in written_params:
+            try:
+                same = np.allclose(written_params[name], my_params[name])
+                if not same:
+                    return False
+            except TypeError:
+                if not written_params[name] == my_params[name]:
+                    # small bug in awkward string comparison
+                    # equality works, inequality does not
+                    return False
+    else:  # save the jets params
+        new_hyper = {jet_name + '_' + name: my_params[name]
+                     for name in my_params}
+        eventWise.append_hyperparameters(**new_hyper)
+    # if we get here everything went well
+    return True
+
+
+# track which classes in this module are cluster classes
+cluster_classes = ["GeneralisedKT"]
+# track which things are valid inputs to multiapply
+for name in cluster_classes:
+    multiapply_input[name] = locals()[name]
+
+def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
+                       jet_name=None, batch_length=100, save_frequency=5.,
+                       silent=False):
+    """
+    Apply a clustering algorithm to many events.
+
+    Parameters
+    ----------
+    eventWise : EventWise
+        data file with inputs, results are also written here
+    cluster_algorithm: callable
+        function or class that will create the jets
+    dict_jet_params : dict
+        dictionary of input parameters for clustering settings
+        (Default value = {})
+    jet_name : string
+        Prefix name for the jet in eventWise
+        (Default value = None)
+    batch_length : int
+        numebr of events to process
+        (Default value = 100)
+    save_frequency : float
+        how often to save progress, in minutes
+        (Default value = 5.)
+    silent : bool
+        should print statments indicating progrss be suppressed?
+        useful for running in parallel
+        (Default value = False)
+
+    Returns
+    -------
+    : bool
+        All events in the eventWise have been clustered
+
+    """
+    check_hyperparameters(cluster_algorithm, dict_jet_params)
+    if jet_name is None:
+        for name, algorithm in multiapply_input.items():
+            if algorithm == cluster_algorithm:
+                jet_name = name
+                break
+    additional_parameters = {}
+    additional_parameters["jet_name"] = jet_name
+    additional_parameters["assign"] = True
+    eventWise.selected_index = None
+    n_events = len(eventWise.JetInputs_Energy)
+    start_point = len(getattr(eventWise, jet_name+"_Energy", []))
+    if start_point >= n_events:
+        if not silent:
+            print("Finished")
+        return True
+    end_point = min(n_events, start_point+batch_length)
+    if not silent:
+        print(f" Starting at {start_point/n_events:.1%}")
+        print(f" Will stop at {end_point/n_events:.1%}")
+    checked = False
+    content_dict = create_jet_contents([])
+    duration_name = jet_name + "_Duration"
+    duration = ak.to_list(getattr(eventWise, duration_name, []))
+    content_dict[duration_name] = duration
+    # set up to save
+    last_save = time.time()
+    save_frequency_seconds = save_frequency*60
+    print_frequency = max(int((end_point-start_point)/100), 1)
+    # begin loop
+    jet_list = []
+    for event_n in range(start_point, end_point):
+        if not silent and event_n % print_frequency == 0:
+            print(f"{event_n/n_events:.1%}", end='\r', flush=True)
+        eventWise.selected_index = event_n
+        if len(eventWise.JetInputs_PT) == 0:
+            continue  # there are no observables
+        try:
+            start_time = time.time()
+            jets = cluster_algorithm(eventWise,
+                                     dict_jet_params=dict_jet_params,
+                                     **additional_parameters)
+            end_time = time.time()
+        except np.linalg.LinAlgError:  # we can just ignore this event
+            eigenvalues.append([])
+            duration.append(np.nan)
+            if not silent:
+                print(f"LinAlgError in event {event_n}")
+            continue
+        duration.append(end_time - start_time)
+        jet_list.append(jets)
+        if not checked:
+            assert jets[0].check_params(eventWise), \
+                f"Parameters don't match recorded parameters for {jet_name}"
+            checked = True
+        if (end_time - last_save) > save_frequency_seconds:
+            content_dict = create_jet_contents(jet_list, content_dict)
+            jet_list = []
+            # periodically save
+            eventWise.append(**content_dict)
+            last_save = time.time()
+    # save again at the end
+    content_dict = create_jet_contents(jet_list, content_dict)
+    eventWise.append(**content_dict)
+    return end_point == n_events
+
