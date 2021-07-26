@@ -168,11 +168,14 @@ class Agglomerative:
             start_ints, start_floats = input_data
         else:
             start_ints, start_floats = self.read_ints_floats(input_data)
-        self.next_free_row = len(start_ints)
-        self.ints, self.floats = \
+        self._next_free_row = len(start_ints)
+        self._ints, self._floats = \
             self.create_int_float_tables(start_ints, start_floats)
+        self._avaliable_mask = self.Label != -1
+        self._avaliable_idxs = np.where(self._avaliable_mask)[0].tolist()
 
     def read_ints_floats(self, eventWise):
+        assert eventWise.selected_index is not None
         n_inputs = len(eventWise.JetInputs_PT)
         ints = [[i, -1, -1, -1, -1] for i in range(n_inputs)]
         floats = [eventWise.JetInputs_PT,
@@ -185,7 +188,7 @@ class Agglomerative:
                   np.zeros(n_inputs),  # Join distance
                   np.ones(n_inputs)]  # Size
         # transpose a list of iterables
-        floats = list(map(list, zip(*self._floats)))
+        floats = list(map(list, zip(*floats)))
         return ints, floats
 
     def create_int_float_tables(self, start_ints, start_floats):
@@ -207,6 +210,12 @@ class Agglomerative:
         floats[:n_inputs] = start_floats
         return ints, floats
 
+    @property
+    def _2d_avaliable_indices(self):
+        num_avail = len(self._avaliable_idxs)
+        avail = np.tile(self._avaliable_idxs, (num_avail, 1))
+        return avail, avail.T
+        
     def setup_hyperparams(self, default_params, dict_jet_params):
         """
         Using the default parameters and the chosen parameters set
@@ -233,39 +242,43 @@ class Agglomerative:
         """
         Using the list of column names make a dict for quick indexing
         """
-        self._col_nums = {}
+        self._col_num = {}
         # int columns
         for i, name in enumerate(self.int_columns):
-            self._col_nums[name] = i
+            self._col_num[name] = i
         # float columns
         self._float_contents = {}
         for i, name in enumerate(self.float_columns):
-            self._col_nums[name] = i
+            self._col_num[name] = i
 
     def __dir__(self):
         """ Ensure the attributes are displayed in consistant order """
         new_attrs = set(super().__dir__())
+        columns = self.float_columns + self.int_columns
+        new_attrs.update(columns)
+        new_attrs.update(["Leaf_" + name for name in columns])
+        new_attrs.update(["Available_" + name for name in columns])
         return sorted(new_attrs)
 
     def __getattr__(self, attr_name):
         """
         Make the attributes for the floats and ints used to construct jets.
         The integer columns are simply returned as numpy arrays.
-        The float columns are used to calculate overall flat properties of
-        each formed jet.
         """
+        if attr_name.startswith("Leaf_"):
+            mask = self._ints[:, self._col_num["Child1"]] == -1
+            return getattr(self, attr_name[5:])[mask]
+        if attr_name.startswith("Available_"):
+            return getattr(self, attr_name[10:])[self._avaliable_mask]
         if attr_name in self.float_columns:
-            # floats return the value of the root
-            # or list if more than one root
-            mask = self._ints[self._col_nums["Child1"]] == -1
-            col_num = self._col_nums[attr_name]
-            values = self._floats[mask, col_num]
+            col_num = self._col_num[attr_name]
+            values = self._floats[:, col_num]
             if attr_name == 'Phi':  # make sure it's -pi to pi
                 values = Components.confine_angle(values)
             return values
         if attr_name in self.int_columns:
             # ints return every value
-            col_num = self._col_nums[attr_name]
+            col_num = self._col_num[attr_name]
             return self._ints[:, col_num]
         if attr_name == "Rapidity":
             # if the jet was constructed with pseudorapidity
@@ -283,19 +296,17 @@ class Agglomerative:
 
     def run(self):
         self.setup_internal()
-        self._avaliable_mask = self.Label != -1
-        self._avaliable_idxs = np.where(self._avaliable_mask).tolist()
         idx1, idx2 = self.chose_pair()
         while not self.stopping_condition(idx1, idx2):
-            self.step(idx1, idx2)
             idx1, idx2 = self.chose_pair()
+            self.step(idx1, idx2)
 
     def _update_avalible(self, idxs_out, idxs_in=set()):
         for idx in idxs_out:
             self._avaliable_mask[idx] = False
             self._avaliable_idxs.remove(idx)
         for idx in idxs_in:
-            self._avaliable_idxs[idx] = True
+            self._avaliable_mask[idx] = True
             bisect.insort(self._avaliable_idxs, idx)
 
     def stopping_condition(self, idx1, idx2):
@@ -322,8 +333,7 @@ class Agglomerative:
         self.update_after_join(idx1, idx2, idx_parent)
 
     def chose_pair(self):
-        masked_distances2 = \
-            self._distances2[self._avaliable_mask][:, self._avaliable_mask]
+        masked_distances2 = self._distances2[self._2d_avaliable_indices]
         # this is the row and col in the masked array
         row, column = np.unravel_index(np.argmin(masked_distances2),
                                        masked_distances2.shape)
@@ -426,10 +436,11 @@ class Agglomerative:
         """
         if self._ints.shape[0] == 0:  # nothing else to do if the jet is empty
             return []
-        roots = np.array(self._avaliable_idxs)[
-            self.Parent[self._avaliable_mask] == -1]
+        mask = self.Label != -1
+        roots = np.where(mask)[0][self.Parent[mask] == -1]
         jet_list = []
-        jet_params = self.create_param_dict()
+        jet_params = {getattr(self, name, self.default_params[name])
+                      for name in self.default_params}
         for root in roots:
             group = self.get_decendants(last_only=False, start_idx=root)
             ints = self._ints[group]
@@ -450,37 +461,33 @@ class GeneralisedKT(Agglomerative):
 
     def setup_internal(self):
         """Create all debug attributes"""
-        kt_factor2 = genkt_factor(self.ExpofPTInput, self.PT)**2
-        angular_distances2 = ca_distances2(
-            self._floats[:, self._col_num["Rapidity"],
-            self._floats[:, self._col_num["Phi"])
+        kt_factor2 = genkt_factor(self.ExpofPTInput, self.Available_PT)**2
+        angular_distances2 = ca_distances2(self.Available_Rapidity, self.Available_Phi)
         self._DeltaR2 = self.DeltaR**2
         np.fill_diagonal(angular_distances2, self._DeltaR2)
         # the distances2 array should be large enough to
         # evenually take all nodes
         self._distances2 = np.empty((self._ints.shape[0], self._ints.shape[0]),
                                     dtype=float)
-
-        self._distances2[self._avaliable_mask][:, self._avaliable_mask] =\
-            angular_distances2*kt_factor2
+        self._distances2[self._2d_avaliable_indices] = angular_distances2*kt_factor2
         
     def stopping_condition(self, idx1, idx2):
-        pass
+        return not self._avaliable_idxs
 
     def update_after_join(self, idx1, idx2, idx_parent):
         new_rapidity = self.Rapidity[[idx_parent]]
         new_phi = self.Phi[[idx_parent]]
         new_angular_distance2 = ca_distances2(
-            self._floats[:, self._col_num["Rapidity"],
-            self._floats[:, self._col_num["Phi"],
+            self.Available_Rapidity, self.Available_Phi,
             new_rapidity, new_phi)
-        new_angular_distance2[idx_parent] = self._DeltaR2
+        masked_idx_parent = self._avaliable_idxs.index(idx_parent)
+        new_angular_distance2[masked_idx_parent] = self._DeltaR2
         new_pt = self.PT[[idx_parent]]
-        new_kt_factor2 = genkt_factor(self.ExpofPTInput,
-            self._floats[:, self._col_num["PT"], new_pt)**2
+        new_kt_factor2 = genkt_factor(
+            self.ExpofPTInput, self.Available_PT, new_pt)**2
         new_distance2 = new_angular_distance2*new_kt_factor2
-        self._distances2[idx_parent][self._avaliable_mask] = new_distance2
-        self._distances2.T[idx_parent][self._avaliable_mask] = new_distance2
+        self._distances2[idx_parent, self._avaliable_mask] = new_distance2
+        self._distances2.T[idx_parent, self._avaliable_mask] = new_distance2
 
 
 def create_jet_contents(jet_list, existing_contents=None):
@@ -525,8 +532,7 @@ def get_jet_params(eventWise, jet_name, add_defaults=False):
 
     """
     possible_params = set(sum([list(cluster_class.permited_values.keys())
-                               for cluster_class in
-                               [Traditional, Splitting, Spectral, Indicator]],
+                               for cluster_class in cluster_classes.values()],
                               []))
     prefix = jet_name
     trim = len(prefix) + 1
@@ -536,12 +542,9 @@ def get_jet_params(eventWise, jet_name, add_defaults=False):
                name.split('_', 1)[1] in possible_params}
 
     if add_defaults:
-        if jet_name.startswith("SpectralMean"):
-            defaults = SpectralMean.default_params
-        elif jet_name.startswith("Spectral"):
-            defaults = Spectral.default_params
-        else:
-            defaults = Traditional.default_params
+        for name in cluster_classes:
+            if jet_name.startswith(name):
+                defaults = cluster_classes[name].default_params
         not_found = {name: defaults[name] for name in defaults
                      if name not in columns}
         columns = {**columns, **not_found}
@@ -675,10 +678,10 @@ def check_params(jet, eventWise):
 
 
 # track which classes in this module are cluster classes
-cluster_classes = ["GeneralisedKT"]
+cluster_classes = {cls.__name__: cls for cls in Agglomerative.__subclasses__()}
 # track which things are valid inputs to multiapply
-for name in cluster_classes:
-    multiapply_input[name] = locals()[name]
+multiapply_input = cluster_classes
+
 
 def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
                        jet_name=None, batch_length=100, save_frequency=5.,
