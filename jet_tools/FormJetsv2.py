@@ -237,9 +237,10 @@ class Agglomerative:
             parameters may be supplied together as a dictionary
             key is parameter name, value is parameter value
         """
-        check_hyperparameters(type(self), dict_jet_params)
         if dict_jet_params is None:
             dict_jet_params = {}
+        else:
+            check_hyperparameters(type(self), dict_jet_params)
         for name in self.default_params:
             value = dict_jet_params.get(name, self.default_params[name])
             setattr(self, name, value)
@@ -590,7 +591,7 @@ class Spectral(Agglomerative):
         # distance in physical space
         angular_distances2 = ca_distances2(self.Available_Rapidity,
                                            self.Available_Phi)
-        np.fill_diagonal(angular_distances2, np.inf)
+        np.fill_diagonal(angular_distances2, 0.)
         input_kt_factor2 = ratiokt_factor(
             self.ExpofPTInput, self.Available_PT)**2
         physical_distance2 = angular_distances2*input_kt_factor2
@@ -605,6 +606,7 @@ class Spectral(Agglomerative):
                                   dtype=float)
         affinity = exp_affinity(physical_distance2, sigma=self.Sigma,
                                 exponent=self.ExpofPhysDistance)
+        affinity *= ratiokt_factor(self.ExpofPTAffinity, self.Available_PT)**2
         self._affinity[self._2d_avaliable_indices] = affinity
 
     def setup_internal_global(self):
@@ -681,6 +683,8 @@ class Spectral(Agglomerative):
 
     def plt_embedding_space(self, step, dim1=0, dim2=1, ax=None):
         embedding = self.debug_data["embedding"][step]
+        ax.axis('equal')
+        embedding_size = np.max(np.abs(embedding[:, [dim1, dim2]]))*1.5
         mask = self.debug_data["avaliable_mask"][step]
         colours = self.make_leaf_colours()
         if ax is None:
@@ -693,6 +697,8 @@ class Spectral(Agglomerative):
             ax.scatter([emb[dim1]], [emb[dim2]], color=colour)
         ax.set_xlabel(f"Eigenvector {dim1}")
         ax.set_ylabel(f"Eigenvector {dim2}")
+        ax.set_xlim(-embedding_size, embedding_size)
+        ax.set_ylim(-embedding_size, embedding_size)
 
     def plt_balenced_space(self, step, dim1=0, dim2=1, ax=None):
         embedding = self.debug_data["balenced_embedding"][step]
@@ -709,6 +715,20 @@ class Spectral(Agglomerative):
         ax.set_xlabel(f"Embedding {dim1}")
         ax.set_ylabel(f"Embedding {dim2}")
 
+    def plt_dashboard(self, step):
+        fig, ax_arr = plt.subplots(2, 4, figsize=[12, 6])
+        mask = self.debug_data["avaliable_mask"][step]
+        fig.suptitle(f"Step {step}, {np.sum(mask)} jets remain")
+        self.plt_phys_space(step, ax=ax_arr[0, 0])
+        self.plt_phys_distances(step, ax=ax_arr[1, 0])
+        self.plt_affinity(step, ax=ax_arr[0, 1])
+        self.plt_laplacian(step, ax=ax_arr[1, 1])
+        self.plt_eigenvalues(step, ax=ax_arr[0, 2])
+        self.plt_embedding(step, ax=ax_arr[1, 2])
+        self.plt_embedding_space(step, ax=ax_arr[0, 3])
+        self.plt_distances(step, ax=ax_arr[1, 3])
+        fig.set_tight_layout(True)
+
     def stopping_condition(self, idx1, idx2):
         if np.sum(self._avaliable_mask) < 2:
             return True
@@ -724,7 +744,7 @@ class Spectral(Agglomerative):
             self.Available_Rapidity, self.Available_Phi,
             new_rapidity, new_phi)
         masked_idx_parent = self._avaliable_idxs.index(idx_parent)
-        new_angular_distance2[masked_idx_parent] = np.inf
+        new_angular_distance2[masked_idx_parent] = 0.
         new_pt = self.PT[[idx_parent]]
         new_input_kt_factor2 = genkt_factor(
             self.ExpofPTInput, self.Available_PT, new_pt)**2
