@@ -1,4 +1,8 @@
 import numpy as np
+import time
+from matplotlib import pyplot as plt
+from matplotlib.ticker import MaxNLocator
+import jet_tools
 import bisect
 from jet_tools import Components, Constants
 import scipy.spatial
@@ -43,10 +47,11 @@ def ratiokt_factor(exponent, pt, pt_column=None):
     return mins/maxes
 
 
-def exp_affinity(distances2, sigma=1, exponent=2):
+def exp_affinity(distances2, sigma=1, exponent=2, fill_diagonal=True):
     """Calculating the affinity from a_ij = exp(-d_ij^exponent/sigma)"""
-    aff = np.exp((-distances2**(exponent/2))/sigma)
-    np.fill_diagonal(aff, 0.)
+    aff = np.exp((-distances2**(0.5*exponent))/sigma)
+    if fill_diagonal:
+        np.fill_diagonal(aff, 0.)
     return aff
 
 
@@ -115,11 +120,11 @@ def embedding_balance(embedding, dimension_weights=None):
     return embedding
 
 
-def embedding_distance(embedding):
-    distances = scipy.spatial.distance.pdist(embedding, metric='sqeuclidean')
-    distances = scipy.spatial.distance.squareform(distances)
-    np.fill_diagonal(distances, np.inf)
-    return distances
+def embedding_distance2(embedding):
+    distances2 = scipy.spatial.distance.pdist(embedding, metric='sqeuclidean')
+    distances2 = scipy.spatial.distance.squareform(distances2)
+    np.fill_diagonal(distances2, np.inf)
+    return distances2
 
 
 class Agglomerative:
@@ -131,7 +136,7 @@ class Agglomerative:
                      "JoinDistance", "Size"]
     default_params = {}
     permited_values = {}
-    debug_attributes = ["avaliable_mask", "distances2"]
+    debug_attributes = ["avaliable_mask"]
 
     def __init__(self, input_data, jet_name="AgglomerativeJet",
                  dict_jet_params=None, run=False):
@@ -151,7 +156,7 @@ class Agglomerative:
             Should the jets eb clustered immediatly?
             (Default; False)
         """
-        self.setup_hyperparams(self.default_params, dict_jet_params)
+        self.setup_hyperparams(dict_jet_params)
         self.setup_column_numbers()
         if not jet_name.endswith("Jet"):
             jet_name += "Jet"
@@ -216,7 +221,7 @@ class Agglomerative:
         avail = np.tile(self._avaliable_idxs, (num_avail, 1))
         return avail, avail.T
         
-    def setup_hyperparams(self, default_params, dict_jet_params):
+    def setup_hyperparams(self, dict_jet_params):
         """
         Using the default parameters and the chosen parameters set
         the attributes of the Pseudojet to contain the parameters
@@ -232,10 +237,11 @@ class Agglomerative:
             parameters may be supplied together as a dictionary
             key is parameter name, value is parameter value
         """
+        check_hyperparameters(type(self), dict_jet_params)
         if dict_jet_params is None:
             dict_jet_params = {}
         for name in self.default_params:
-            value = getattr(dict_jet_params, name, self.default_params[name])
+            value = dict_jet_params.get(name, self.default_params[name])
             setattr(self, name, value)
 
     def setup_column_numbers(self):
@@ -301,6 +307,65 @@ class Agglomerative:
             idx1, idx2 = self.chose_pair()
             self.step(idx1, idx2)
 
+    def debug_run(self):
+        self.setup_internal()
+        self.debug_data = {name: [np.copy(getattr(self, '_' + name))]
+                           for name in self.debug_attributes}
+        idx1, idx2 = self.chose_pair()
+        while not self.stopping_condition(idx1, idx2):
+            idx1, idx2 = self.chose_pair()
+            self.step(idx1, idx2)
+            for name in self.debug_data:
+                self.debug_data[name].append(
+                    np.copy(getattr(self, '_' + name)))
+
+    def get_historic_2d_mask(self, step):
+        mask = self.debug_data["avaliable_mask"][step]
+        idxs = np.where(mask)[0]
+        num_avail = idxs.shape[0]
+        avail = np.tile(idxs, (num_avail, 1))
+        return (avail, avail.T)
+
+    def setup_matrix_plt(self, ax):
+        if ax is None:
+            ax = plt.gca()
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+        return ax
+
+    def make_leaf_colours(self):
+        leaf_idxs = np.where((self.Label != -1)*(self.Child1 == -1))[0]
+        colour_map = plt.get_cmap('nipy_spectral')
+        colours = {idx: colour for idx, colour in 
+                   zip(leaf_idxs,
+                       colour_map(np.linspace(0.1, 0.9, len(leaf_idxs))))}
+        return colours
+
+    def plt_distances(self, step, ax=None):
+        mask_2d = self.get_historic_2d_mask(step)
+        ax = self.setup_matrix_plt(ax)
+        distances = np.sqrt(self._distances2[mask_2d])
+        image = ax.imshow(distances)
+        cbar = plt.colorbar(image, ax=ax)
+        cbar.set_label("Distance")
+
+    def plt_phys_space(self, step, ax=None):
+        mask = self.debug_data["avaliable_mask"][step]
+        colours = self.make_leaf_colours()
+        if ax is None:
+            ax = plt.gca()
+        for idx in np.where(mask)[0]:
+            descendant_idxs = self.get_decendants(last_only=True,
+                                                  start_idx=idx)
+            colour = colours[descendant_idxs[0]]
+            rapidity = self.Rapidity[descendant_idxs]
+            phi = self.Phi[descendant_idxs]
+            size = 3 + np.sqrt(self.PT[descendant_idxs])
+            ax.scatter(rapidity, phi, size, color=colour)
+        ax.set_xlabel("Rapidity")
+        ax.set_ylabel("$\\phi$")
+        ax.set_title("Physical space")
+
     def _update_avalible(self, idxs_out, idxs_in=set()):
         for idx in idxs_out:
             self._avaliable_mask[idx] = False
@@ -330,7 +395,8 @@ class Agglomerative:
         idx_parent = self._next_free_row
         self._next_free_row += 1
         self._update_avalible([idx1, idx2], [idx_parent])
-        self.update_after_join(idx1, idx2, idx_parent)
+        if np.sum(self._avaliable_mask) > 1:
+            self.update_after_join(idx1, idx2, idx_parent)
 
     def chose_pair(self):
         masked_distances2 = self._distances2[self._2d_avaliable_indices]
@@ -439,7 +505,7 @@ class Agglomerative:
         mask = self.Label != -1
         roots = np.where(mask)[0][self.Parent[mask] == -1]
         jet_list = []
-        jet_params = {getattr(self, name, self.default_params[name])
+        jet_params = {name: getattr(self, name, self.default_params[name])
                       for name in self.default_params}
         for root in roots:
             group = self.get_decendants(last_only=False, start_idx=root)
@@ -488,6 +554,196 @@ class GeneralisedKT(Agglomerative):
         new_distance2 = new_angular_distance2*new_kt_factor2
         self._distances2[idx_parent, self._avaliable_mask] = new_distance2
         self._distances2.T[idx_parent, self._avaliable_mask] = new_distance2
+
+
+class Spectral(Agglomerative):
+    default_params = {'MaxMeanDist': 500.,
+                      'ExpofPTInput': 0.,
+                      'ExpofPTAffinity': 2.,
+                      'ExpofPhysDistance': 2.,
+                      'Sigma': 1.,
+                      'EigenvalueLimit': 1.,
+                      }
+    permited_values = {'MaxMeanDist': Constants.numeric_classes['pdn'],
+                       'ExpofPTInput': Constants.numeric_classes['rn'],
+                       'ExpofPTAffinity': Constants.numeric_classes['rn'],
+                       'ExpofPhysDistance': Constants.numeric_classes['pdn'],
+                       'Sigma': Constants.numeric_classes['pdn'],
+                       'EigenvalueLimit': Constants.numeric_classes['pdn'],
+                       }
+    debug_attributes = ["avaliable_mask", "laplacian", "eigenvalues",
+                        "embedding", "balenced_embedding"]
+
+    def setup_internal(self):
+        """Create all debug attributes"""
+        # in here we will create various permanant matrices
+        self.setup_internal_local()
+        # only create this space once
+        self._distances2 = np.empty((self._ints.shape[0], self._ints.shape[0]),
+                                    dtype=float)
+        # this will be called many times,
+        # it will mostly only create small local matrices
+        # but will also fill in _distances2
+        self.setup_internal_global()
+
+    def setup_internal_local(self):
+        # distance in physical space
+        angular_distances2 = ca_distances2(self.Available_Rapidity,
+                                           self.Available_Phi)
+        np.fill_diagonal(angular_distances2, np.inf)
+        input_kt_factor2 = ratiokt_factor(
+            self.ExpofPTInput, self.Available_PT)**2
+        physical_distance2 = angular_distances2*input_kt_factor2
+        self._physical_distance2 = np.empty((self._ints.shape[0],
+                                             self._ints.shape[0]),
+                                            dtype=float)
+        self._physical_distance2[self._2d_avaliable_indices] = \
+            physical_distance2
+
+        # affinity
+        self._affinity = np.empty((self._ints.shape[0], self._ints.shape[0]),
+                                  dtype=float)
+        affinity = exp_affinity(physical_distance2, sigma=self.Sigma,
+                                exponent=self.ExpofPhysDistance)
+        self._affinity[self._2d_avaliable_indices] = affinity
+
+    def setup_internal_global(self):
+        # laplacian
+        affinity = self._affinity[self._2d_avaliable_indices]
+        laplacian = pt_laplacian(affinity, self.Available_PT)
+        self._laplacian = laplacian
+
+        # embedding space
+        eigenvalues, embedding = embedding_space(
+            laplacian, max_eigval=self.EigenvalueLimit)
+        self._eigenvalues, self._embedding = eigenvalues, embedding
+
+        hardness = dimension_hardness(embedding, self.Available_PT)
+        balenced = embedding_balance(embedding, hardness)
+        self._balenced_embedding = balenced
+
+        # distance in embedding space
+        self._distances2[self._2d_avaliable_indices] = \
+            embedding_distance2(balenced)
+
+    def plt_phys_distances(self, step, ax=None):
+        mask_2d = self.get_historic_2d_mask(step)
+        ax = self.setup_matrix_plt(ax)
+        if ax is None:
+            ax = plt.gca()
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+        distances = np.sqrt(self._physical_distance2[mask_2d])
+        image = ax.imshow(distances)
+        cbar = plt.colorbar(image, ax=ax)
+        cbar.set_label("Physical Distance")
+
+    def plt_affinity(self, step, ax=None):
+        mask_2d = self.get_historic_2d_mask(step)
+        ax = self.setup_matrix_plt(ax)
+        affinity = np.sqrt(self._affinity[mask_2d])
+        image = ax.imshow(affinity)
+        cbar = plt.colorbar(image, ax=ax)
+        cbar.set_label("Affinity")
+
+    def plt_laplacian(self, step, ax=None):
+        ax = self.setup_matrix_plt(ax)
+        laplacian = self.debug_data["laplacian"][step]
+        image = ax.imshow(laplacian)
+        cbar = plt.colorbar(image, ax=ax)
+        cbar.set_label("Laplacian")
+
+    def plt_eigenvalues(self, step, ax=None):
+        eigenvalues = self.debug_data["eigenvalues"][step]
+        if ax is None:
+            ax = plt.gca()
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.scatter(range(len(eigenvalues)), eigenvalues,
+                   color='k')
+        ax.set_xlabel("Eigen equation")
+        ax.set_ylabel("Eigenvalue")
+
+    def plt_embedding(self, step, ax=None):
+        embedding = self.debug_data["embedding"][step]
+        ax = self.setup_matrix_plt(ax)
+        image = ax.imshow(embedding, origin='upper')
+        plt.colorbar(image, ax=ax)
+        ax.set_xlabel("Eigen equation")
+        ax.set_ylabel("Eigenvector element")
+
+    def plt_balenced(self, step, ax=None):
+        balenced = self.debug_data["balenced_embedding"][step]
+        ax = self.setup_matrix_plt(ax)
+        image = ax.imshow(balenced, origin='upper')
+        plt.colorbar(image, ax=ax)
+        ax.set_xlabel("Eigen equation")
+        ax.set_ylabel("Balenced eigenvector element")
+
+    def plt_embedding_space(self, step, dim1=0, dim2=1, ax=None):
+        embedding = self.debug_data["embedding"][step]
+        mask = self.debug_data["avaliable_mask"][step]
+        colours = self.make_leaf_colours()
+        if ax is None:
+            ax = plt.gca()
+        ax.scatter([0], [0], c='k', marker='x')
+        for emb, idx in zip(embedding, np.where(mask)[0]):
+            descendant_idxs = self.get_decendants(last_only=True,
+                                                  start_idx=idx)
+            colour = colours[descendant_idxs[0]]
+            ax.scatter([emb[dim1]], [emb[dim2]], color=colour)
+        ax.set_xlabel(f"Eigenvector {dim1}")
+        ax.set_ylabel(f"Eigenvector {dim2}")
+
+    def plt_balenced_space(self, step, dim1=0, dim2=1, ax=None):
+        embedding = self.debug_data["balenced_embedding"][step]
+        mask = self.debug_data["avaliable_mask"][step]
+        colours = self.make_leaf_colours()
+        if ax is None:
+            ax = plt.gca()
+        ax.scatter([0], [0], c='k', marker='x')
+        for emb, idx in zip(embedding, np.where(mask)[0]):
+            descendant_idxs = self.get_decendants(last_only=True,
+                                                  start_idx=idx)
+            colour = colours[descendant_idxs[0]]
+            ax.scatter([emb[dim1]], [emb[dim2]], color=colour)
+        ax.set_xlabel(f"Embedding {dim1}")
+        ax.set_ylabel(f"Embedding {dim2}")
+
+    def stopping_condition(self, idx1, idx2):
+        if np.sum(self._avaliable_mask) < 2:
+            return True
+        distances2 = self._distances2[self._2d_avaliable_indices]
+        distances2 = distances2[np.tril_indices_from(distances2, -1)]
+        return np.mean(np.sqrt(distances2)) > self.MaxMeanDist
+
+    def update_after_join(self, idx1, idx2, idx_parent):
+        # physical distances
+        new_rapidity = self.Rapidity[[idx_parent]]
+        new_phi = self.Phi[[idx_parent]]
+        new_angular_distance2 = ca_distances2(
+            self.Available_Rapidity, self.Available_Phi,
+            new_rapidity, new_phi)
+        masked_idx_parent = self._avaliable_idxs.index(idx_parent)
+        new_angular_distance2[masked_idx_parent] = np.inf
+        new_pt = self.PT[[idx_parent]]
+        new_input_kt_factor2 = genkt_factor(
+            self.ExpofPTInput, self.Available_PT, new_pt)**2
+        new_physical_distance2 = new_angular_distance2*new_input_kt_factor2
+        self._physical_distance2[idx_parent, self._avaliable_mask] = \
+            new_physical_distance2
+        self._physical_distance2.T[idx_parent, self._avaliable_mask] = \
+            new_physical_distance2
+
+        # new affinity
+        new_affinity = exp_affinity(new_physical_distance2, sigma=self.Sigma,
+                                    exponent=self.ExpofPhysDistance,
+                                    fill_diagonal=False)
+        new_affinity[masked_idx_parent] = 0.
+        self._affinity[idx_parent, self._avaliable_mask] = new_affinity
+        self._affinity.T[idx_parent, self._avaliable_mask] = new_affinity
+
+        # everything else needs global calculation
+        self.setup_internal_global()
 
 
 def create_jet_contents(jet_list, existing_contents=None):
@@ -762,7 +1018,6 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
                                      **additional_parameters)
             end_time = time.time()
         except np.linalg.LinAlgError:  # we can just ignore this event
-            eigenvalues.append([])
             duration.append(np.nan)
             if not silent:
                 print(f"LinAlgError in event {event_n}")
