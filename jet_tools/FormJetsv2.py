@@ -570,7 +570,7 @@ class GeneralisedKT(Agglomerative):
 class Spectral(Agglomerative):
     default_params = {'MaxMeanDist': 500000.,
                       'ExpofPTInput': 0.,
-                      'ExpofPTAffinity': 2.,
+                      'ExpofPTAffinity': 0.,
                       'ExpofPTEmbedding': 2.,
                       'ExpofPhysDistance': 2.,
                       'Sigma': 1.,
