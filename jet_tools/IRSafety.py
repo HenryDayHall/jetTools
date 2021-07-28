@@ -1,7 +1,8 @@
 """ Testing IR safety using ghost particles, may add collinear splitting later"""
 import awkward as ak
 from matplotlib import pyplot as plt
-from jet_tools import GhostParticles, FormJets
+from jet_tools import GhostParticles
+from jet_tools import FormJetsv2 as FormJets
 import numpy as np
 
 
@@ -33,20 +34,18 @@ def check_same_groupings(groupings1, groupings2):
     return True
 
 
-
 def check_leaf_changes(eventWise, jet_name1, jet_name2=None):
     """ Check if the jets are the same """
     eventWise.selected_index = None
     if jet_name2 is None:
         jet_name2 = "NoGhost" + jet_name1
     input_mask1 = getattr(eventWise, jet_name1 + "_Child1") == -1
-    jets1 = getattr(eventWise, jet_name1 + "_InputIdx")[input_mask1]
+    jets1 = getattr(eventWise, jet_name1 + "_Label")[input_mask1]
     input_mask2 = getattr(eventWise, jet_name2 + "_Child1") == -1
-    jets2 = getattr(eventWise, jet_name2 + "_InputIdx")[input_mask2]
+    jets2 = getattr(eventWise, jet_name2 + "_Label")[input_mask2]
     changed = np.fromiter((not check_same_groupings(j1, j2) for j1, j2 in
                            zip(jets1, jets2)), dtype=bool)
     return changed
-
 
 
 def check_tree_changes(eventWise, jet_name1, jet_name2=None):
@@ -54,9 +53,9 @@ def check_tree_changes(eventWise, jet_name1, jet_name2=None):
     eventWise.selected_index = None
     if jet_name2 is None:
         jet_name2 = "NoGhost" + jet_name1
-    label1 = getattr(eventWise, jet_name1 + "_InputIdx")
+    label1 = getattr(eventWise, jet_name1 + "_Label")
     parent1 = getattr(eventWise, jet_name1 + "_Parent")
-    label2 = getattr(eventWise, jet_name2 + "_InputIdx")
+    label2 = getattr(eventWise, jet_name2 + "_Label")
     parent2 = getattr(eventWise, jet_name2 + "_Parent")
     changed = np.empty(len(label1), dtype=bool)
     for i, (l1, p1, l2, p2) in enumerate(zip(label1, parent1,
