@@ -1,7 +1,7 @@
 """ Compare physical properties of jets and showers """
 import awkward as ak
 import numpy as np
-np.random.seed(2)  # 1 
+np.random.seed(1)  # 1 
 from jet_tools import Components
 from jet_tools import FormJetsv2 as FormJets
 import jet_tools
