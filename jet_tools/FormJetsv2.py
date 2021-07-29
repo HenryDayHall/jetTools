@@ -14,6 +14,7 @@ def return_one(*args, **kwargs):
     """Used to make a no-op"""
     return 1
 
+
 def ca_distances2(rapidity, phi, rapidity_column=None, phi_column=None):
     """ Distances in physical space according to the Cambridge Aachen metric.
 
@@ -124,7 +125,7 @@ def exp_affinity(distances2, sigma=1, exponent=2, fill_diagonal=True):
     aff : 2d array of float
         Affinities between the points provided.
     """
-    aff = np.exp((-distances2**(0.5*exponent))/sigma)
+    aff = np.exp(-(distances2**(0.5*exponent))/sigma)
     if fill_diagonal:
         np.fill_diagonal(aff, 0.)
     return aff
@@ -367,7 +368,7 @@ class Agglomerative:
             start_ints, start_floats = self.read_ints_floats(input_data)
         self._ints, self._floats = \
             self.create_int_float_tables(start_ints, start_floats)
-        self._avaliable_mask = self.Label != -1  # this only works at setup
+        self._avaliable_mask = (self.Label != -1)*(self.Parent == -1)
         self._avaliable_idxs = np.where(self._avaliable_mask)[0].tolist()
 
     def read_ints_floats(self, eventWise):
@@ -455,7 +456,7 @@ class Agglomerative:
         """
         num_avail = len(self._avaliable_idxs)
         avail = np.tile(self._avaliable_idxs, (num_avail, 1))
-        return avail, avail.T
+        return avail.T, avail
         
     def setup_hyperparams(self, dict_jet_params):
         """
@@ -617,7 +618,7 @@ class Agglomerative:
         idxs = np.where(mask)[0]
         num_avail = idxs.shape[0]
         avail = np.tile(idxs, (num_avail, 1))
-        return (avail, avail.T)
+        return (avail.T, avail)
 
     def setup_matrix_plt(self, ax):
         """ Setup an axis to plot a matrix
@@ -956,9 +957,13 @@ class Agglomerative:
             group = self.get_decendants(last_only=False, start_idx=root)
             ints = self._ints[group]
             floats = self._floats[group]
+            # setting the momory cap to the length of the ints
+            # prevents any additional space, beyond what is
+            # strictly needed being allocated to this jet
             jet = type(self)(input_data=(ints, floats),
                              jet_name=self.jet_name,
-                             dict_jet_params=jet_params)
+                             dict_jet_params=jet_params,
+                             memory_cap=len(ints)+1)
             jet_list.append(jet)
         return jet_list
 
@@ -1199,6 +1204,7 @@ class Spectral(Agglomerative):
         kt_factor2 = self._calc_embedding_pt(
             self.ExpofPTEmbedding, pt)**2
         distances2 = self._calc_emb_distance2(balenced) * kt_factor2
+        np.fill_diagonal(distances2, np.inf)
         return distances2
 
     def setup_internal_global(self):
@@ -1407,6 +1413,21 @@ class Spectral(Agglomerative):
 
 
 def create_jet_contents(jet_list, existing_contents=None):
+    """Process the unsplit jets in jet_list to from a content dict for an
+    eventWise.
+
+    Parameters
+    ----------
+    jet_list : list of Agglomerative
+        the unsplit agglomerative jets, one for each event.
+    existing_contents : dict
+        The contents dict for all previous events
+
+    Return
+    ------
+    contents : dict
+        A dict with the contents of previous and new events.
+    """
     if len(jet_list) == 0:
         return existing_contents
     jet_name = jet_list[0].jet_name
@@ -1460,12 +1481,15 @@ def get_jet_params(eventWise, jet_name, add_defaults=False):
                name.split('_', 1)[1] in possible_params}
 
     if add_defaults:
+        defaults = None
         for name in cluster_classes:
             if jet_name.startswith(name):
                 defaults = cluster_classes[name].default_params
-        not_found = {name: defaults[name] for name in defaults
-                     if name not in columns}
-        columns = {**columns, **not_found}
+                break
+        if defaults is not None:
+            not_found = {name: defaults[name] for name in defaults
+                         if name not in columns}
+            columns = {**columns, **not_found}
     return columns
 
 
