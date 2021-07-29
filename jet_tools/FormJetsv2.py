@@ -10,6 +10,10 @@ import scipy.linalg
 import awkward as ak
 
 
+def return_one(*args, **kwargs):
+    """Used to make a no-op"""
+    return 1
+
 def ca_distances2(rapidity, phi, rapidity_column=None, phi_column=None):
     """ Distances in physical space according to the Cambridge Aachen metric.
 
@@ -126,7 +130,7 @@ def exp_affinity(distances2, sigma=1, exponent=2, fill_diagonal=True):
     return aff
 
 
-def unnormed_laplacian(affinities):
+def unnormed_laplacian(affinities, _=None):
     """Construct an unnormed laplacian, L = D-A
 
     Parameters
@@ -170,7 +174,7 @@ def normalised_laplacian(affinities, norm_by):
     return laplacian
 
 
-def symmetric_laplacian(affinities):
+def symmetric_laplacian(affinities, _=None):
     """Construct a symmetric laplacian, L = D^-1/2(D-A)D^-1/2
 
     Parameters
@@ -476,6 +480,15 @@ class Agglomerative:
         for name in self.default_params:
             value = dict_jet_params.get(name, self.default_params[name])
             setattr(self, name, value)
+        # doing it now garantees the hyperparameters are present and correct
+        self._setup_clustering_functions()
+
+    def _setup_clustering_functions(self):
+        """
+        Assigns internal functions needed in the clustering.
+        Assumes the hyperparams have been set.
+        """
+        raise NotImplementedError
 
     def setup_column_numbers(self):
         """
@@ -952,18 +965,43 @@ class Agglomerative:
 
 class GeneralisedKT(Agglomerative):
     default_params = {'DeltaR': .8,
-                      'ExpofPTInput': 0}
+                      'ExpofPTInput': 0,
+                      'PhyDistance': 'angular',
+                      'ExpofPTFormatInput': None,
+                      }
     permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
                        'ExpofPTInput': Constants.numeric_classes['rn'],
+                       'PhyDistance': ['angular'],
+                       'ExpofPTFormatInput': [None, 'genkt', 'ratiokt'],
                        }
+
+    def _setup_clustering_functions(self):
+        """
+        Assigns internal functions needed in the clustering.
+        Assumes the hyperparams have been set.
+        """
+        if self.PhyDistance == 'angular':
+            self._calc_distances2 = ca_distances2
+        else:
+            raise NotImplementedError
+        if self.ExpofPTFormatInput is None:
+            self._calc_input_pt = return_one
+        else:
+            if self.ExpofPTFormatInput == 'genkt':
+                self._calc_input_pt = genkt_factor
+            elif self.ExpofPTFormatInput == 'ratiokt':
+                self._calc_input_pt = ratiokt_factor
+            else:
+                raise NotImplementedError
 
     def setup_internal(self):
         """Setup needed for a particular clustering calculation.
 
         Should generate things like matrices of distances.
         Also create all debug attributes."""
-        kt_factor2 = genkt_factor(self.ExpofPTInput, self.Available_PT)**2
-        angular_distances2 = ca_distances2(self.Available_Rapidity, self.Available_Phi)
+        kt_factor2 = self._calc_input_pt(self.ExpofPTInput, self.Available_PT)**2
+        angular_distances2 = self._calc_distances2(self.Available_Rapidity,
+                                                   self.Available_Phi)
         self._DeltaR2 = self.DeltaR**2
         np.fill_diagonal(angular_distances2, self._DeltaR2)
         # the distances2 array should be large enough to
@@ -1003,13 +1041,13 @@ class GeneralisedKT(Agglomerative):
         """
         new_rapidity = self.Rapidity[[idx_parent]]
         new_phi = self.Phi[[idx_parent]]
-        new_angular_distance2 = ca_distances2(
+        new_angular_distance2 = self._calc_distances2(
             self.Available_Rapidity, self.Available_Phi,
             new_rapidity, new_phi)
         masked_idx_parent = self._avaliable_idxs.index(idx_parent)
         new_angular_distance2[masked_idx_parent] = self._DeltaR2
         new_pt = self.PT[[idx_parent]]
-        new_kt_factor2 = genkt_factor(
+        new_kt_factor2 = self._calc_input_pt(
             self.ExpofPTInput, self.Available_PT, new_pt)**2
         new_distance2 = new_angular_distance2*new_kt_factor2
         self._distances2[idx_parent, self._avaliable_mask] = new_distance2
@@ -1021,6 +1059,13 @@ class Spectral(Agglomerative):
                       'ExpofPTInput': 0.,
                       'ExpofPTAffinity': 0.,
                       'ExpofPTEmbedding': 2.,
+                      'ExpofPTFormatInput': None,
+                      'ExpofPTFormatAffinity': None,
+                      'ExpofPTFormatEmbedding': 'genkt',
+                      'PhyDistance': 'angular',
+                      'EmbedDistance': 'euclidiean',
+                      'EmbedHardness': None,
+                      'Laplacian': 'pt',
                       'ExpofPhysDistance': 2.,
                       'Sigma': 1.,
                       'EigenvalueLimit': 1.,
@@ -1029,12 +1074,77 @@ class Spectral(Agglomerative):
                        'ExpofPTInput': Constants.numeric_classes['rn'],
                        'ExpofPTAffinity': Constants.numeric_classes['rn'],
                        'ExpofPTEmbedding': Constants.numeric_classes['rn'],
+                       'ExpofPTFormatInput': [None, 'genkt', 'ratiokt'],
+                       'ExpofPTFormatAffinity': [None, 'genkt', 'ratiokt'],
+                       'ExpofPTFormatEmbedding': [None, 'genkt', 'ratiokt'],
+                       'PhyDistance': ['angular'],
                        'ExpofPhysDistance': Constants.numeric_classes['pdn'],
+                       'EmbedHardness': ['pt', None],
+                       'EmbedDistance': ['euclidiean'],
+                       'Laplacian': ['unnormed', 'symmetric', 'pt'],
                        'Sigma': Constants.numeric_classes['pdn'],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        }
     debug_attributes = ["avaliable_mask", "laplacian", "eigenvalues",
                         "embedding", "balenced_embedding"]
+
+    def _setup_clustering_functions(self):
+        """
+        Assigns internal functions needed in the clustering.
+        Assumes the hyperparams have been set.
+        """
+        if self.PhyDistance == 'angular':
+            self._calc_phys_distances2 = ca_distances2
+        else:
+            raise NotImplementedError
+
+        if self.ExpofPTFormatInput is None:
+            self._calc_input_pt = return_one
+        elif self.ExpofPTFormatInput == 'genkt':
+            self._calc_input_pt = genkt_factor
+        elif self.ExpofPTFormatInput == 'ratiokt':
+            self._calc_input_pt = ratiokt_factor
+        else:
+            raise NotImplementedError
+        
+        if self.ExpofPTFormatAffinity is None:
+            self._calc_affinity_pt = return_one
+        elif self.ExpofPTFormatAffinity == 'genkt':
+            self._calc_affinity_pt = genkt_factor
+        elif self.ExpofPTFormatAffinity == 'ratiokt':
+            self._calc_affinity_pt = ratiokt_factor
+        else:
+            raise NotImplementedError
+
+        if self.ExpofPTFormatEmbedding is None:
+            self._calc_embedding_pt = return_one
+        elif self.ExpofPTFormatEmbedding == 'genkt':
+            self._calc_embedding_pt = genkt_factor
+        elif self.ExpofPTFormatEmbedding == 'ratiokt':
+            self._calc_embedding_pt = ratiokt_factor
+        else:
+            raise NotImplementedError
+
+        if self.Laplacian == 'pt':
+            self._calc_laplacian = pt_laplacian
+        elif self.Laplacian == 'unnormed':
+            self._calc_laplacian = unnormed_laplacian
+        elif self.Laplacian == 'symmetric':
+            self._calc_laplacian = symmetric_laplacian
+        else:
+            raise NotImplementedError
+        
+        if self.EmbedHardness is None:
+            self._calc_hardness = return_one
+        elif self.EmbedHardness == 'pt':
+            self._calc_hardness = dimension_hardness
+        else:
+            raise NotImplementedError
+
+        if self.EmbedDistance == 'euclidiean':
+            self._calc_emb_distance2 = embedding_distance2
+        else:
+            raise NotImplementedError
 
     def setup_internal(self):
         """Setup needed for a particular clustering calculation.
@@ -1060,12 +1170,12 @@ class Spectral(Agglomerative):
         only updates a small subset of entries, rather than the whole table.
         """
         # distance in physical space
-        angular_distances2 = ca_distances2(self.Available_Rapidity,
-                                           self.Available_Phi)
+        angular_distances2 = self._calc_phys_distances2(
+            self.Available_Rapidity, self.Available_Phi)
         np.fill_diagonal(angular_distances2, 0.)
         #input_kt_factor2 = ratiokt_factor(
         #    self.ExpofPTInput, self.Available_PT)**2
-        input_kt_factor2 = genkt_factor(
+        input_kt_factor2 = self._calc_input_pt(
             self.ExpofPTInput, self.Available_PT)**2
         physical_distance2 = angular_distances2*input_kt_factor2
         self._physical_distance2 = np.empty((self._ints.shape[0],
@@ -1079,14 +1189,17 @@ class Spectral(Agglomerative):
                                   dtype=float)
         affinity = exp_affinity(physical_distance2, sigma=self.Sigma,
                                 exponent=self.ExpofPhysDistance)
-        affinity *= ratiokt_factor(self.ExpofPTAffinity, self.Available_PT)**2
+        affinity *= self._calc_affinity_pt(
+            self.ExpofPTAffinity, self.Available_PT)**2
         self._affinity[self._2d_avaliable_indices] = affinity
 
     def _embedding_distance2(self, balenced, pt=None):
         if pt is None:
             pt = self.Available_PT
-        kt_factor2 = genkt_factor(self.ExpofPTEmbedding, pt)**2
-        return embedding_distance2(balenced) * kt_factor2
+        kt_factor2 = self._calc_embedding_pt(
+            self.ExpofPTEmbedding, pt)**2
+        distances2 = self._calc_emb_distance2(balenced) * kt_factor2
+        return distances2
 
     def setup_internal_global(self):
         """Setup needed for a particular clustering calculation.
@@ -1099,8 +1212,7 @@ class Spectral(Agglomerative):
         """
         # laplacian
         affinity = self._affinity[self._2d_avaliable_indices]
-        laplacian = pt_laplacian(affinity, self.Available_PT)
-        #laplacian = symmetric_laplacian(affinity)
+        laplacian = self._calc_laplacian(affinity, self.Available_PT)
         self._laplacian = laplacian
 
         # embedding space
@@ -1108,9 +1220,8 @@ class Spectral(Agglomerative):
             laplacian, max_eigval=self.EigenvalueLimit)
         self._eigenvalues, self._embedding = eigenvalues, embedding
 
-        hardness = dimension_hardness(embedding, self.Available_PT)
-        balenced = embedding_balance(embedding, hardness)
-        #balenced = embedding_balance(embedding)
+        hardness = self._calc_hardness(embedding, self.Available_PT)
+        balenced = hardness * embedding_norm(embedding)
         self._balenced_embedding = balenced
 
         # distance in embedding space
@@ -1153,13 +1264,13 @@ class Spectral(Agglomerative):
         # physical distances
         new_rapidity = self.Rapidity[[idx_parent]]
         new_phi = self.Phi[[idx_parent]]
-        new_angular_distance2 = ca_distances2(
+        new_angular_distance2 = self._calc_phys_distances2(
             self.Available_Rapidity, self.Available_Phi,
             new_rapidity, new_phi)
         masked_idx_parent = self._avaliable_idxs.index(idx_parent)
         new_angular_distance2[masked_idx_parent] = 0.
         new_pt = self.PT[[idx_parent]]
-        new_input_kt_factor2 = genkt_factor(
+        new_input_kt_factor2 = self._calc_input_pt(
             self.ExpofPTInput, self.Available_PT, new_pt)**2
         new_physical_distance2 = new_angular_distance2*new_input_kt_factor2
         self._physical_distance2[idx_parent, self._avaliable_mask] = \
@@ -1172,287 +1283,7 @@ class Spectral(Agglomerative):
                                     exponent=self.ExpofPhysDistance,
                                     fill_diagonal=False)
         new_affinity[masked_idx_parent] = 0.
-        new_affinity_kt_factor = ratiokt_factor(
-            self.ExpofPTAffinity, self.Available_PT, new_pt)**2
-        new_affinity *= new_affinity_kt_factor
-        self._affinity[idx_parent, self._avaliable_mask] = new_affinity
-        self._affinity.T[idx_parent, self._avaliable_mask] = new_affinity
-
-        # everything else needs global calculation
-        self.setup_internal_global()
-
-    def plt_phys_distances(self, step, ax=None):
-        mask_2d = self.get_historic_2d_mask(step)
-        ax = self.setup_matrix_plt(ax)
-        if ax is None:
-            ax = plt.gca()
-        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
-        ax.yaxis.set_major_locator(MaxNLocator(integer=True))
-        distances = np.sqrt(self._physical_distance2[mask_2d])
-        image = ax.imshow(distances)
-        cbar = plt.colorbar(image, ax=ax)
-        cbar.set_label("Physical Distance")
-
-    def plt_distances(self, step, ax=None):
-        """As the distances will be modified each step this needs
-        recalculating"""
-        balenced = self.debug_data["balenced_embedding"][step]
-        mask = self.debug_data["avaliable_mask"][step]
-        distances2 = self._embedding_distance2(balenced, self.PT[mask])
-        ax = self.setup_matrix_plt(ax)
-        distances = np.sqrt(distances2)
-        image = ax.imshow(distances)
-        cbar = plt.colorbar(image, ax=ax)
-        cbar.set_label("Distance")
-
-    def plt_affinity(self, step, ax=None):
-        mask_2d = self.get_historic_2d_mask(step)
-        ax = self.setup_matrix_plt(ax)
-        affinity = np.sqrt(self._affinity[mask_2d])
-        image = ax.imshow(affinity)
-        cbar = plt.colorbar(image, ax=ax)
-        cbar.set_label("Affinity")
-
-    def plt_laplacian(self, step, ax=None):
-        ax = self.setup_matrix_plt(ax)
-        laplacian = self.debug_data["laplacian"][step]
-        image = ax.imshow(laplacian)
-        cbar = plt.colorbar(image, ax=ax)
-        cbar.set_label("Laplacian")
-
-    def plt_eigenvalues(self, step, ax=None):
-        eigenvalues = self.debug_data["eigenvalues"][step]
-        if ax is None:
-            ax = plt.gca()
-        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
-        ax.scatter(range(len(eigenvalues)), eigenvalues,
-                   color='k')
-        ax.set_xlabel("Eigen equation")
-        ax.set_ylabel("Eigenvalue")
-
-    def plt_embedding(self, step, ax=None):
-        embedding = self.debug_data["embedding"][step]
-        ax = self.setup_matrix_plt(ax)
-        image = ax.imshow(embedding, origin='upper')
-        plt.colorbar(image, ax=ax)
-        ax.set_xlabel("Eigen equation")
-        ax.set_ylabel("Eigenvector element")
-
-    def plt_balenced(self, step, ax=None):
-        balenced = self.debug_data["balenced_embedding"][step]
-        ax = self.setup_matrix_plt(ax)
-        image = ax.imshow(balenced, origin='upper')
-        plt.colorbar(image, ax=ax)
-        ax.set_xlabel("Eigen equation")
-        ax.set_ylabel("Balenced eigenvector element")
-
-    def plt_embedding_space(self, step, dim1=0, dim2=1, ax=None):
-        embedding = self.debug_data["embedding"][step]
-        ax.axis('equal')
-        embedding_size = np.max(np.abs(embedding[:, [dim1, dim2]]))*1.5
-        mask = self.debug_data["avaliable_mask"][step]
-        colours = self.make_leaf_colours()
-        if ax is None:
-            ax = plt.gca()
-        ax.scatter([0], [0], c='k', marker='x')
-        for emb, idx in zip(embedding, np.where(mask)[0]):
-            descendant_idxs = self.get_decendants(last_only=True,
-                                                  start_idx=idx)
-            colour = colours[descendant_idxs[0]]
-            ax.scatter([emb[dim1]], [emb[dim2]], color=colour)
-        ax.set_xlabel(f"Eigenvector {dim1}")
-        ax.set_ylabel(f"Eigenvector {dim2}")
-        ax.set_xlim(-embedding_size, embedding_size)
-        ax.set_ylim(-embedding_size, embedding_size)
-
-    def plt_balenced_space(self, step, dim1=0, dim2=1, ax=None):
-        embedding = self.debug_data["balenced_embedding"][step]
-        mask = self.debug_data["avaliable_mask"][step]
-        colours = self.make_leaf_colours()
-        if ax is None:
-            ax = plt.gca()
-        ax.scatter([0], [0], c='k', marker='x')
-        for emb, idx in zip(embedding, np.where(mask)[0]):
-            descendant_idxs = self.get_decendants(last_only=True,
-                                                  start_idx=idx)
-            colour = colours[descendant_idxs[0]]
-            ax.scatter([emb[dim1]], [emb[dim2]], color=colour)
-        ax.set_xlabel(f"Embedding {dim1}")
-        ax.set_ylabel(f"Embedding {dim2}")
-
-    def plt_dashboard(self, step):
-        fig, ax_arr = plt.subplots(2, 4, figsize=[12, 6])
-        mask = self.debug_data["avaliable_mask"][step]
-        fig.suptitle(f"Step {step}, {np.sum(mask)} jets remain")
-        self.plt_phys_space(step, ax=ax_arr[0, 0])
-        self.plt_phys_distances(step, ax=ax_arr[1, 0])
-        self.plt_affinity(step, ax=ax_arr[0, 1])
-        self.plt_laplacian(step, ax=ax_arr[1, 1])
-        self.plt_eigenvalues(step, ax=ax_arr[0, 2])
-        self.plt_embedding(step, ax=ax_arr[1, 2])
-        self.plt_embedding_space(step, ax=ax_arr[0, 3])
-        self.plt_distances(step, ax=ax_arr[1, 3])
-        fig.set_tight_layout(True)
-
-
-class Spectralv2(Agglomerative):
-    default_params = {'MaxMeanDist': 500000.,
-                      'ExpofPTInput': 0.,
-                      'ExpofPTAffinity': 0.,
-                      'ExpofPTEmbedding': 2.,
-                      'ExpofPhysDistance': 2.,
-                      'Sigma': 1.,
-                      'EigenvalueLimit': 1.,
-                      }
-    permited_values = {'MaxMeanDist': Constants.numeric_classes['pdn'],
-                       'ExpofPTInput': Constants.numeric_classes['rn'],
-                       'ExpofPTAffinity': Constants.numeric_classes['rn'],
-                       'ExpofPTEmbedding': Constants.numeric_classes['rn'],
-                       'ExpofPhysDistance': Constants.numeric_classes['pdn'],
-                       'Sigma': Constants.numeric_classes['pdn'],
-                       'EigenvalueLimit': Constants.numeric_classes['pdn'],
-                       }
-    debug_attributes = ["avaliable_mask", "laplacian", "eigenvalues",
-                        "embedding", "balenced_embedding"]
-
-    def setup_internal(self):
-        """Setup needed for a particular clustering calculation.
-
-        Should generate things like matrices of distances.
-        Also create all debug attributes."""
-        # in here we will create various permanant matrices
-        self.setup_internal_local()
-        # only create this space once
-        self._distances2 = np.empty((self._ints.shape[0], self._ints.shape[0]),
-                                    dtype=float)
-        # this will be called many times,
-        # it will mostly only create small local matrices
-        # but will also fill in _distances2
-        self.setup_internal_global()
-
-    def setup_internal_local(self):
-        """Setup needed for a particular clustering calculation.
-
-        Should generate things like matrices of distances.
-        Also create all debug attributes.
-        Only includes local object, where a particle combining
-        only updates a small subset of entries, rather than the whole table.
-        """
-        # distance in physical space
-        angular_distances2 = ca_distances2(self.Available_Rapidity,
-                                           self.Available_Phi)
-        np.fill_diagonal(angular_distances2, 0.)
-        #input_kt_factor2 = ratiokt_factor(
-        #    self.ExpofPTInput, self.Available_PT)**2
-        input_kt_factor2 = genkt_factor(
-            self.ExpofPTInput, self.Available_PT)**2
-        physical_distance2 = angular_distances2*input_kt_factor2
-        self._physical_distance2 = np.empty((self._ints.shape[0],
-                                             self._ints.shape[0]),
-                                            dtype=float)
-        self._physical_distance2[self._2d_avaliable_indices] = \
-            physical_distance2
-
-        # affinity
-        self._affinity = np.empty((self._ints.shape[0], self._ints.shape[0]),
-                                  dtype=float)
-        affinity = exp_affinity(physical_distance2, sigma=self.Sigma,
-                                exponent=self.ExpofPhysDistance)
-        affinity *= ratiokt_factor(self.ExpofPTAffinity, self.Available_PT)**2
-        self._affinity[self._2d_avaliable_indices] = affinity
-
-    def _embedding_distance2(self, balenced, pt=None):
-        """ Calculate the distances squared in the embedding space."""
-        if pt is None:
-            pt = self.Available_PT
-        kt_factor2 = genkt_factor(self.ExpofPTEmbedding, pt)**2
-        return embedding_distance2(balenced) * kt_factor2
-
-    def setup_internal_global(self):
-        """Setup needed for a particular clustering calculation.
-
-        Should generate things like matrices of distances.
-        Also create all debug attributes.
-        Only includes global calculation where particles combining
-        updates all entries, rather than a subset
-        As such, this is called after each combination.
-        """
-        # laplacian
-        affinity = self._affinity[self._2d_avaliable_indices]
-        laplacian = pt_laplacian(affinity, self.Available_PT)
-        #laplacian = symmetric_laplacian(affinity)
-        self._laplacian = laplacian
-
-        # embedding space
-        eigenvalues, embedding = embedding_space(
-            laplacian, max_eigval=self.EigenvalueLimit)
-        self._eigenvalues, self._embedding = eigenvalues, embedding
-
-        #hardness = dimension_hardness(embedding, self.Available_PT)
-        #balenced = embedding_balance(embedding, hardness)
-        balenced = embedding_balance(embedding)
-        self._balenced_embedding = balenced
-
-        # distance in embedding space
-        self._distances2[self._2d_avaliable_indices] = \
-            self._embedding_distance2(balenced)
-
-    def stopping_condition(self, idx1, idx2):
-        """ Will be called before taking another step.
-
-        Parameters
-        ----------
-        idx1 : int
-            index of first of the pair of particles to next join.
-        idx2 : int
-            index of second of the pair of particles to next join.
-
-        Returns
-        -------
-        : bool
-            True if the clustering should stop now, else False.
-        """
-        if np.sum(self._avaliable_mask) < 2:
-            return True
-        distances2 = self._distances2[self._2d_avaliable_indices]
-        distances2 = distances2[np.tril_indices_from(distances2, -1)]
-        return np.mean(np.sqrt(distances2)) > self.MaxMeanDist
-
-    def update_after_join(self, idx1, idx2, idx_parent):
-        """Peform updates to internal data, after combining two particles.
-
-        Parameters
-        ----------
-        idx1 : int
-            index of first input particle
-        idx2 : int
-            index of second input particle
-        idx_parent : int
-            index of the new particle created
-        """
-        # physical distances
-        new_rapidity = self.Rapidity[[idx_parent]]
-        new_phi = self.Phi[[idx_parent]]
-        new_angular_distance2 = ca_distances2(
-            self.Available_Rapidity, self.Available_Phi,
-            new_rapidity, new_phi)
-        masked_idx_parent = self._avaliable_idxs.index(idx_parent)
-        new_angular_distance2[masked_idx_parent] = 0.
-        new_pt = self.PT[[idx_parent]]
-        new_input_kt_factor2 = genkt_factor(
-            self.ExpofPTInput, self.Available_PT, new_pt)**2
-        new_physical_distance2 = new_angular_distance2*new_input_kt_factor2
-        self._physical_distance2[idx_parent, self._avaliable_mask] = \
-            new_physical_distance2
-        self._physical_distance2.T[idx_parent, self._avaliable_mask] = \
-            new_physical_distance2
-
-        # new affinity
-        new_affinity = exp_affinity(new_physical_distance2, sigma=self.Sigma,
-                                    exponent=self.ExpofPhysDistance,
-                                    fill_diagonal=False)
-        new_affinity[masked_idx_parent] = 0.
-        new_affinity_kt_factor = ratiokt_factor(
+        new_affinity_kt_factor = self._calc_affinity_pt(
             self.ExpofPTAffinity, self.Available_PT, new_pt)**2
         new_affinity *= new_affinity_kt_factor
         self._affinity[idx_parent, self._avaliable_mask] = new_affinity
