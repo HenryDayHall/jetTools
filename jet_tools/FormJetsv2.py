@@ -11,7 +11,26 @@ import awkward as ak
 
 
 def ca_distances2(rapidity, phi, rapidity_column=None, phi_column=None):
-    """ Distances in physical space"""
+    """ Distances in physical space according to the Cambridge Aachen metric.
+
+    Parameters
+    ----------
+    rapidity : array of float
+        Row of rapidity values.
+    phi : array of float
+        Row of phi values.
+    rapidity_column : 2d array of float (optional)
+        Column of rapidity values.
+        If not given, taken as the transpose of the row.
+    phi_column : 2d array of float (optional)
+        Column of phi values.
+        If not given, taken as the transpose of the row.
+        
+    Returns
+    -------
+    distances2 : 2d array of float
+        Distances squared between points in the row and the column.
+    """
     if rapidity_column is None:
         rapidity_column = np.expand_dims(rapidity, 1)
     rapidity_distances = np.abs(rapidity - rapidity_column)
@@ -24,7 +43,23 @@ def ca_distances2(rapidity, phi, rapidity_column=None, phi_column=None):
 
 def genkt_factor(exponent, pt, pt_column=None):
     """A gen-kt factor, which will be used to reduce
-    affinity to particles with low pt"""
+    affinity to particles with low pt.
+
+    Parameters
+    ----------
+    exponant : float
+        power to raise each pt to.
+    pt : array of float
+        Row of pt values.
+    pt_column : 2d array of float (optional)
+        Column of pt values.
+        If not given, taken as the transpose of the row.
+        
+    Returns
+    -------
+    factor : 2d array of float
+        PT factors between points in the row and the column.
+    """
     pt_power = pt**exponent
     if pt_column is None:
         pt_power_column = np.expand_dims(pt_power, 1)
@@ -35,8 +70,24 @@ def genkt_factor(exponent, pt, pt_column=None):
 
 
 def ratiokt_factor(exponent, pt, pt_column=None):
-    """A gen-kt factor, which will be used to reduce affinity
-    to particles with low pt"""
+    """A ratio factor, which will be used to reduce affinity
+    to particles with differing pt.
+
+    Parameters
+    ----------
+    exponant : float
+        power to raise each pt to.
+    pt : array of float
+        Row of pt values.
+    pt_column : 2d array of float (optional)
+        Column of pt values.
+        If not given, taken as the transpose of the row.
+        
+    Returns
+    -------
+    factor : 2d array of float
+        PT factors between points in the row and the column.
+    """
     pt_power = pt**exponent
     if pt_column is None:
         pt_power_column = np.expand_dims(pt_power, 1)
@@ -45,11 +96,30 @@ def ratiokt_factor(exponent, pt, pt_column=None):
     mins = np.minimum(pt_power, pt_power_column)
     maxes = np.maximum(pt_power, pt_power_column)
     ratio = mins/maxes
-    return np.tanh(ratio)
+    return ratio
 
 
 def exp_affinity(distances2, sigma=1, exponent=2, fill_diagonal=True):
-    """Calculating the affinity from a_ij = exp(-d_ij^exponent/sigma)"""
+    """Calculating the affinity from a_ij = exp(-d_ij^exponent/sigma)
+
+    Parameters
+    -------
+    distances2 : 2d array of float
+        Distances squared between points.
+    sigma : float (optional)
+        Controls the bandwidth of the kernal.
+        (Default; 1)
+    exponant : float (optional)
+        power to raise the distance to.
+        (Default; 2)
+    fill_diagonal : bool
+        If true, fill the diagonal with 0.
+        
+    Returns
+    -------
+    aff : 2d array of float
+        Affinities between the points provided.
+    """
     aff = np.exp((-distances2**(0.5*exponent))/sigma)
     if fill_diagonal:
         np.fill_diagonal(aff, 0.)
@@ -57,7 +127,18 @@ def exp_affinity(distances2, sigma=1, exponent=2, fill_diagonal=True):
 
 
 def unnormed_laplacian(affinities):
-    """Construct an unnormed laplacian, L = D-A"""
+    """Construct an unnormed laplacian, L = D-A
+
+    Parameters
+    -------
+    affinities : 2d array of float
+        Square grid of affinities between points.
+        
+    Returns
+    -------
+    laplacian : 2d array of float
+        Laplacian of the graph.
+    """
     diagonal = np.diag(np.sum(affinities, axis=-2))
     laplacian = diagonal - affinities
     return laplacian
@@ -65,7 +146,19 @@ def unnormed_laplacian(affinities):
 
 def normalised_laplacian(affinities, norm_by):
     """Construct a laplacian with arbitary norm,
-    Z=norm_by, L = Z^-1/2(D-A)Z^-1/2"""
+    Z=norm_by, L = Z^-1/2(D-A)Z^-1/2
+
+    Parameters
+    -------
+    affinities : 2d array of float
+        Square grid of affinities between points.
+    norm_by : 2d or 1d array of floats
+        
+    Returns
+    -------
+    laplacian : 2d array of float
+        Laplacian of the graph.
+    """
     laplacian = unnormed_laplacian(affinities)
     if len(norm_by.shape) < len(affinities.shape):  # it's a 1d list of weights
         norm_by_invhalf = np.diag(1/np.sqrt(norm_by))
@@ -78,17 +171,64 @@ def normalised_laplacian(affinities, norm_by):
 
 
 def symmetric_laplacian(affinities):
-    """Construct a symmetric laplacian, L = D^-1/2(D-A)D^-1/2"""
+    """Construct a symmetric laplacian, L = D^-1/2(D-A)D^-1/2
+
+    Parameters
+    -------
+    affinities : 2d array of float
+        Square grid of affinities between points.
+        
+    Returns
+    -------
+    laplacian : 2d array of float
+        Laplacian of the graph.
+    """
     norm_by = np.sum(affinities, axis=-2)
     return normalised_laplacian(affinities, norm_by)
 
 
 def pt_laplacian(affinities, pt):
+    """Construct a laplacian with pt norm,
+    Z_ii=pt_i, L = Z^-1/2(D-A)Z^-1/2
+
+    Parameters
+    -------
+    affinities : 2d array of float
+        Square grid of affinities between points.
+    pt : 1d array of floats
+        pt of the points.
+        
+    Returns
+    -------
+    laplacian : 2d array of float
+        Laplacian of the graph.
+    """
     return normalised_laplacian(affinities, pt)
 
 
 def embedding_space(laplacian, num_dims=None, max_eigval=None):
-    """Calculate eigenvectors of the laplacian to make the embedding space"""
+    """Calculate eigenvectors of the laplacian to make the embedding space
+
+    Parameters
+    -------
+    laplacian : 2d array of float
+        Laplacian of the graph.
+    num_dims : int (optional)
+        Max number of dimensions in the embedding space.
+        If None, no max dimensions.
+        (Default; None)
+    max_eigval: float (optional)
+        Max value of eigenvalue assocated with dimensions' eigenvector
+        in the embedding space.  If None, no max eigenvalue.
+        (Default; None)
+        
+    Returns
+    -------
+    values : array of float
+        Eigenvalue of the dimensions
+    vectors : 2d array of float
+        Eigenvectors of the dimensions
+    """
     if num_dims is None and max_eigval is None:
         raise ValueError
     if max_eigval is not None:
@@ -102,26 +242,60 @@ def embedding_space(laplacian, num_dims=None, max_eigval=None):
 
     
 def dimension_hardness(embedding, pt):
-    """Calculate the hardness factors of eahc dimensions of the embedding space.
-       Used to ensure dimensions with soft particles are small"""
+    """Calculate the hardness factors of each dimensions of the embedding space.
+    Used to ensure dimensions with soft particles are small.
+
+    Parameters
+    ----------
+    embedding : (n, m) array of floats
+        positions of the particles in the embediding space
+    pt : (n, ) array of floats
+        pt of the particles
+
+    Returns
+    -------
+    hardness : (m, ) array of floats
+        the hardness of each dimension
+    """
     pt_column = np.expand_dims(pt, 1)
-    return np.mean(np.abs(embedding)*pt_column, axis=0)
+    hardness = np.mean(np.abs(embedding)*pt_column, axis=0)
+    return np.expand_dims(hardness, -2)
 
 
-def embedding_balance(embedding, dimension_weights=None):
-    # apply weights if required
-    if dimension_weights is None:
-        dimension_weights = 1
-    else:  # needs the right shape
-        dimension_weights = np.expand_dims(dimension_weights, -2)
+def embedding_norm(embedding):
+    """Normalise all points in the embedding to length 1.
+    Paper that also does this version of distance in embedding space
+    https://projecteuclid.org/journals/statistical-science/volume-23/issue-3/Multiway-Spectral-Clustering-A-Margin-Based-Perspective/10.1214/08-STS266.full
+
+    Parameters
+    ----------
+    embedding : (n, m) array of floats
+        positions of the particles in the embediding space
+
+    Returns
+    -------
+    embedding : (n, m) array of floats
+        positions of the particles in the embediding space
+    """
     assert len(embedding.shape) == 2
-    # normalise
     norm = np.expand_dims(np.sqrt(np.sum(embedding**2, axis=-1)), -1)
-    embedding = (dimension_weights/norm)*embedding
+    embedding = embedding/norm
     return embedding
 
 
 def embedding_distance2(embedding):
+    """Distances squared in the embedding space.
+
+    Parameters
+    ----------
+    embedding : (n, m) array of floats
+        positions of the particles in the embediding space
+
+    Returns
+    -------
+    distances2 : (n, n) array of floats
+        distances between particles squared
+    """
     distances2 = scipy.spatial.distance.pdist(embedding, metric='sqeuclidean')
     distances2 = scipy.spatial.distance.squareform(distances2)
     np.fill_diagonal(distances2, np.inf)
@@ -140,7 +314,7 @@ class Agglomerative:
     debug_attributes = ["avaliable_mask"]
 
     def __init__(self, input_data, jet_name="AgglomerativeJet",
-                 dict_jet_params=None, run=False):
+                 dict_jet_params=None, run=False, memory_cap=20000):
         """
         Class constructor
 
@@ -156,13 +330,18 @@ class Agglomerative:
         run : bool (optional)
             Should the jets eb clustered immediatly?
             (Default; False)
+        memory_cap: int (optional)
+            Size of largest array to be created during processing.
+            In debug modes this will limit how many steps can be retained.
+            (Default; 20000)
         """
+        self.memory_cap = memory_cap
         self.setup_hyperparams(dict_jet_params)
         self.setup_column_numbers()
         if not jet_name.endswith("Jet"):
             jet_name += "Jet"
         self.jet_name = jet_name
-        self._ints, self._floats, self._next_free_row = None, None, None
+        self._ints, self._floats = None, None
         self.setup_ints_floats(input_data)
         #  This is called before run;
         #  self.setup_internal()
@@ -170,17 +349,38 @@ class Agglomerative:
             self.run()
 
     def setup_ints_floats(self, input_data):
+        """ Create the _ints and _floats, along with 
+        the _avaliable_mask and _avaliable_idxs
+
+        Parameters
+        ----------
+        input_data : EventWise or (2d array of ints, 2d array of floats)
+            data file for inputs
+        """
         if isinstance(input_data, tuple):
             start_ints, start_floats = input_data
         else:
             start_ints, start_floats = self.read_ints_floats(input_data)
-        self._next_free_row = len(start_ints)
         self._ints, self._floats = \
             self.create_int_float_tables(start_ints, start_floats)
-        self._avaliable_mask = self.Label != -1
+        self._avaliable_mask = self.Label != -1  # this only works at setup
         self._avaliable_idxs = np.where(self._avaliable_mask)[0].tolist()
 
     def read_ints_floats(self, eventWise):
+        """ Read the data for clustering from a file.
+
+        Parameters
+        ----------
+        eventWise : EventWise
+            data file for inputs
+
+        Returns
+        -------
+        ints : list of list of int
+            initial integer input data for clustering
+        floats : list of list of floats
+            initial float input data for clustering
+        """
         assert eventWise.selected_index is not None
         n_inputs = len(eventWise.JetInputs_PT)
         ints = [[i, -1, -1, -1, -1] for i in range(n_inputs)]
@@ -198,16 +398,38 @@ class Agglomerative:
         return ints, floats
 
     def create_int_float_tables(self, start_ints, start_floats):
+        """ Format the data for clustering, allocating memory.
+        The tables created have space for pesudojets that will be created.
+
+        Parameters
+        ----------
+        start_ints : list of list of int
+            initial integer input data for clustering
+        start_floats : list of list of floats
+            initial float input data for clustering
+
+        Returns
+        -------
+        ints : list of list of int
+            integer input data for clustering
+        floats : list of list of floats
+            float input data for clustering
+        """
         start_labels = [row[self._col_num["Label"]] for row in start_ints]
         assert -1 not in start_labels, "-1 is a reserved label"
         # this will form a binary tree,
         # so at most there can be
         # n_inputs + (n_unclustered*(n_unclustered-1))/2
         n_inputs = len(start_ints)
+        assert n_inputs < self.memory_cap, \
+            f"More particles ({n_inputs}) than possible " +\
+            f"with this memory_cap ({self.memory_cap})"
         # don't assume the form of start_ints
         n_unclustered = np.sum([row[self._col_num["Parent"]] == -1
                                 for row in start_ints])
         max_elements = n_inputs + int(0.5*(n_unclustered*(n_unclustered-1)))
+        # we limit the maximum elements in memory
+        max_elements = min(max_elements, self.memory_cap)
         ints = -np.ones((max_elements, len(self.int_columns)),
                         dtype=int)
         ints[:n_inputs] = start_ints
@@ -218,6 +440,15 @@ class Agglomerative:
 
     @property
     def _2d_avaliable_indices(self):
+        """
+        Using the _avaliable_idxs make indices for indexing
+        the corrisponding minor or a 2d matrix.
+
+        Returns
+        -------
+        : tuple of arrays
+            tuple that will index the matrix minor
+        """
         num_avail = len(self._avaliable_idxs)
         avail = np.tile(self._avaliable_idxs, (num_avail, 1))
         return avail, avail.T
@@ -259,6 +490,33 @@ class Agglomerative:
         for i, name in enumerate(self.float_columns):
             self._col_num[name] = i
 
+    def _reoptimise_preallocated(self):
+        """Rearange the objects in memory to accomidate more.
+
+        Memory limit has been reached, the preallocated arrays
+        need to be rearanged to allow for removing objects which
+        are no longer needed.
+        anything still in _avaliable_idxs will not be moved.
+        Also, remove anything in debug_data, becuase it will be
+        invalidated.
+        """
+        not_avaliable = np.where(~self._avaliable_mask)[0]
+        not_a_ints = self._ints[not_avaliable]
+        not_a_floats = self._floats[not_avaliable]
+        # before they are erased, add them to the back of the arrays
+        self._ints = np.concatenate((self._ints, not_a_ints))
+        self._floats = np.concatenate((self._floats, not_a_floats))
+        # now wipe those rows
+        self._ints[not_avaliable] = -1
+        self._floats[not_avaliable] = 0.
+        # avaliability remains as before
+        # so any other
+        # matrix can be ignored, assuming you only use
+        # avaliable row/cols
+        if hasattr(self, "debug_data"):
+            # this is outdated, so scrap it
+            self.debug_data = {name: [] for name in self.debug_data}
+
     def __dir__(self):
         """ Ensure the attributes are displayed in consistant order """
         new_attrs = set(super().__dir__())
@@ -277,7 +535,7 @@ class Agglomerative:
             mask = self._ints[:, self._col_num["Child1"]] == -1
             return getattr(self, attr_name[5:])[mask]
         if attr_name.startswith("Available_"):
-            return getattr(self, attr_name[10:])[self._avaliable_mask]
+            return getattr(self, attr_name[10:])[self._avaliable_idxs]
         if attr_name in self.float_columns:
             col_num = self._col_num[attr_name]
             values = self._floats[:, col_num]
@@ -299,23 +557,22 @@ class Agglomerative:
                 f"{self.__class__.__name__} does not have {attr_name}")
 
     def setup_internal(self):
-        """Create all debug attributes"""
+        """Setup needed for a particular clustering calculation.
+
+        Should generate things like matrices of distances.
+        Also create all debug attributes."""
         raise NotImplementedError
 
     def run(self):
+        """Perform the clustering, without storing debug_data."""
         self.setup_internal()
         idx1, idx2 = self.chose_pair()
         while not self.stopping_condition(idx1, idx2):
             idx1, idx2 = self.chose_pair()
-            #dec1 = np.array(self.get_decendants(start_idx=idx1))
-            #dec2 = np.array(self.get_decendants(start_idx=idx2))
-            #ghost1 = np.all(self.Label[dec1] < 0)
-            #ghost2 = np.all(self.Label[dec2] < 0)
-            #if ghost1 ^ ghost2:
-            #    jet_tools.st()
             self.step(idx1, idx2)
 
     def debug_run(self):
+        """Perform the clustering, storing debug_data."""
         self.setup_internal()
         self.debug_data = {name: [np.copy(getattr(self, '_' + name))]
                            for name in self.debug_attributes}
@@ -328,6 +585,21 @@ class Agglomerative:
                     np.copy(getattr(self, '_' + name)))
 
     def get_historic_2d_mask(self, step):
+        """get a _2d_avaliable_indices mask for a previous step
+
+        only works if debug_data is stored
+
+        Parameters
+        ----------
+        step : int
+            index of step starting from oldest retained step
+            which may not be first step
+
+        Returns
+        -------
+        : tuple of arrays
+            tuple that will index the matrix minor
+        """
         mask = self.debug_data["avaliable_mask"][step]
         idxs = np.where(mask)[0]
         num_avail = idxs.shape[0]
@@ -335,6 +607,18 @@ class Agglomerative:
         return (avail, avail.T)
 
     def setup_matrix_plt(self, ax):
+        """ Setup an axis to plot a matrix
+
+        Parameters
+        ----------
+        ax: matplotlib.pyplt.Axes
+            the axes to plot on
+            
+        Returns
+        ----------
+        ax: matplotlib.pyplt.Axes
+            the axes to plot on
+        """
         if ax is None:
             ax = plt.gca()
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
@@ -342,6 +626,13 @@ class Agglomerative:
         return ax
 
     def make_leaf_colours(self):
+        """Create a list of np colour objects for each leaf
+
+        Returns
+        -------
+        colours : dict
+            dict of the form {particle index : colour}
+        """
         leaf_idxs = np.where((self.Label != -1)*(self.Child1 == -1))[0]
         colour_map = plt.get_cmap('nipy_spectral')
         colours = {idx: colour for idx, colour in 
@@ -350,6 +641,16 @@ class Agglomerative:
         return colours
 
     def plt_distances(self, step, ax=None):
+        """ Plot the distances in the final space.
+
+        Parameters
+        ----------
+        step : int
+            index of step starting from oldest retained step
+            which may not be first step
+        ax: matplotlib.pyplt.Axes (optional)
+            the axes to plot on
+        """
         mask_2d = self.get_historic_2d_mask(step)
         ax = self.setup_matrix_plt(ax)
         distances = np.sqrt(self._distances2[mask_2d])
@@ -358,6 +659,16 @@ class Agglomerative:
         cbar.set_label("Distance")
 
     def plt_phys_space(self, step, ax=None):
+        """ Plot the particles on the barrel.
+
+        Parameters
+        ----------
+        step : int
+            index of step starting from oldest retained step
+            which may not be first step
+        ax: matplotlib.pyplt.Axes (optional)
+            the axes to plot on
+        """
         mask = self.debug_data["avaliable_mask"][step]
         colours = self.make_leaf_colours()
         if ax is None:
@@ -375,6 +686,15 @@ class Agglomerative:
         ax.set_title("Physical space")
 
     def _update_avalible(self, idxs_out, idxs_in=set()):
+        """Update which indices are avalible
+
+        Parameters
+        ----------
+        idxs_out : iterable of ints
+            the indices of points that are no longer avaliable.
+        idxs_in : iterable of ints (optional)
+            the indices of points that are now avaliable.
+        """
         for idx in idxs_out:
             #assert self._avaliable_mask[idx]
             self._avaliable_mask[idx] = False
@@ -384,31 +704,100 @@ class Agglomerative:
             self._avaliable_mask[idx] = True
             bisect.insort(self._avaliable_idxs, idx)
 
+    def _next_free_row(self):
+        """Find the next free index to place a new point.
+
+        Returns
+        -------
+        i : int
+            index of free point
+        """
+        label = self.Label
+        i = next((i for i in range(self.memory_cap)
+                  if label[i] == -1), self.memory_cap)
+        return i
+
     def stopping_condition(self, idx1, idx2):
+        """ Will be called before taking another step.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first of the pair of particles to next join.
+        idx2 : int
+            index of second of the pair of particles to next join.
+
+        Returns
+        -------
+        : bool
+            True if the clustering should stop now, else False.
+        """
         raise NotImplementedError
 
     def step(self, idx1, idx2):
+        """ Perform a step of clustering
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first of the pair of particles to next join.
+        idx2 : int
+            index of second of the pair of particles to next join.
+        """
         if idx1 == idx2:
             self._step_same(idx1)
         else:
             self._step_differ(idx1, idx2)
 
     def _step_same(self, idx):
+        """ Perform a step of clustering, if next closest particle
+        is close to the beam.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of the particle near the beam.
+        """
         self._update_avalible([idx])
 
     def _step_differ(self, idx1, idx2):
+        """ Perform a step of clustering, if next closest particle
+        is close to another particle.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first of the pair of particles to next join.
+        idx2 : int
+            index of second of the pair of particles to next join.
+        """
         distance2 = self._distances2[idx1, idx2]
         new_int_row, new_float_row = self.combine_ints_floats(idx1, idx2,
                                                               distance2)
-        self._ints[self._next_free_row] = new_int_row
-        self._floats[self._next_free_row] = new_float_row
-        idx_parent = self._next_free_row
-        self._next_free_row += 1
+        idx_parent = self._next_free_row()
+        if idx_parent >= self.memory_cap:
+            # we ran out of space
+            # at this time, idx1 and idx2 are still marked as avalible
+            # so they will not be moved
+            self._reoptimise_preallocated()
+            # the next free row is now somewhere else
+            idx_parent = self._next_free_row()
+        self._ints[idx_parent] = new_int_row
+        self._floats[idx_parent] = new_float_row
         self._update_avalible([idx1, idx2], [idx_parent])
         if np.sum(self._avaliable_mask) > 1:
             self.update_after_join(idx1, idx2, idx_parent)
 
     def chose_pair(self):
+        """ Find the next two particles to join.
+
+        Return
+        ----------
+        row : int
+            index of first of the pair of particles to next join.
+        column : int
+            index of second of the pair of particles to next join.
+        """
         masked_distances2 = self._distances2[self._2d_avaliable_indices]
         # this is the row and col in the masked array
         row, column = np.unravel_index(np.argmin(masked_distances2),
@@ -419,6 +808,27 @@ class Agglomerative:
         return row, column
 
     def combine_ints_floats(self, idx1, idx2, distance2):
+        """
+        Caluclate the floats and ints created by combining two pseudojets.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of the first pseudojet to input
+        idx2 : int
+            index of the second pseudojet to input
+        distance2 : float
+            distanc esquared between the pseudojets
+
+        Returns
+        -------
+        ints : list of ints
+            int columns of the combined pseudojet,
+            order as per the column attributes
+        floats : list of floats
+            float columns of the combined pseudojet,
+            order as per the column attributes
+        """
         new_id = np.max(self.Label) + 1
         self.Parent[idx1] = new_id
         self.Parent[idx2] = new_id
@@ -451,6 +861,17 @@ class Agglomerative:
         return ints, floats
 
     def update_after_join(self, idx1, idx2, idx_parent):
+        """Peform updates to internal data, after combining two particles.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first input particle
+        idx2 : int
+            index of second input particle
+        idx_parent : int
+            index of the new particle created
+        """
         raise NotImplementedError
 
     def get_decendants(self, last_only=True, start_label=None, start_idx=None):
@@ -504,11 +925,11 @@ class Agglomerative:
 
     def split(self):
         """
-        Split this PseudoJet into as many unconnected jets as it contains
+        Split this jet into as many unconnected jets as it contains
 
         Returns
         -------
-        JetList : list of PseudoJet
+        jet_list : list of PseudoJet
             the indervidual jets found in here
         """
         if self._ints.shape[0] == 0:  # nothing else to do if the jet is empty
@@ -537,7 +958,10 @@ class GeneralisedKT(Agglomerative):
                        }
 
     def setup_internal(self):
-        """Create all debug attributes"""
+        """Setup needed for a particular clustering calculation.
+
+        Should generate things like matrices of distances.
+        Also create all debug attributes."""
         kt_factor2 = genkt_factor(self.ExpofPTInput, self.Available_PT)**2
         angular_distances2 = ca_distances2(self.Available_Rapidity, self.Available_Phi)
         self._DeltaR2 = self.DeltaR**2
@@ -549,9 +973,34 @@ class GeneralisedKT(Agglomerative):
         self._distances2[self._2d_avaliable_indices] = angular_distances2*kt_factor2
         
     def stopping_condition(self, idx1, idx2):
+        """ Will be called before taking another step.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first of the pair of particles to next join.
+        idx2 : int
+            index of second of the pair of particles to next join.
+
+        Returns
+        -------
+        : bool
+            True if the clustering should stop now, else False.
+        """
         return not self._avaliable_idxs
 
     def update_after_join(self, idx1, idx2, idx_parent):
+        """Peform updates to internal data, after combining two particles.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first input particle
+        idx2 : int
+            index of second input particle
+        idx_parent : int
+            index of the new particle created
+        """
         new_rapidity = self.Rapidity[[idx_parent]]
         new_phi = self.Phi[[idx_parent]]
         new_angular_distance2 = ca_distances2(
@@ -588,7 +1037,10 @@ class Spectral(Agglomerative):
                         "embedding", "balenced_embedding"]
 
     def setup_internal(self):
-        """Create all debug attributes"""
+        """Setup needed for a particular clustering calculation.
+
+        Should generate things like matrices of distances.
+        Also create all debug attributes."""
         # in here we will create various permanant matrices
         self.setup_internal_local()
         # only create this space once
@@ -600,6 +1052,13 @@ class Spectral(Agglomerative):
         self.setup_internal_global()
 
     def setup_internal_local(self):
+        """Setup needed for a particular clustering calculation.
+
+        Should generate things like matrices of distances.
+        Also create all debug attributes.
+        Only includes local object, where a particle combining
+        only updates a small subset of entries, rather than the whole table.
+        """
         # distance in physical space
         angular_distances2 = ca_distances2(self.Available_Rapidity,
                                            self.Available_Phi)
@@ -630,6 +1089,14 @@ class Spectral(Agglomerative):
         return embedding_distance2(balenced) * kt_factor2
 
     def setup_internal_global(self):
+        """Setup needed for a particular clustering calculation.
+
+        Should generate things like matrices of distances.
+        Also create all debug attributes.
+        Only includes global calculation where particles combining
+        updates all entries, rather than a subset
+        As such, this is called after each combination.
+        """
         # laplacian
         affinity = self._affinity[self._2d_avaliable_indices]
         laplacian = pt_laplacian(affinity, self.Available_PT)
@@ -651,6 +1118,20 @@ class Spectral(Agglomerative):
             self._embedding_distance2(balenced)
 
     def stopping_condition(self, idx1, idx2):
+        """ Will be called before taking another step.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first of the pair of particles to next join.
+        idx2 : int
+            index of second of the pair of particles to next join.
+
+        Returns
+        -------
+        : bool
+            True if the clustering should stop now, else False.
+        """
         if np.sum(self._avaliable_mask) < 2:
             return True
         distances2 = self._distances2[self._2d_avaliable_indices]
@@ -658,6 +1139,297 @@ class Spectral(Agglomerative):
         return np.mean(np.sqrt(distances2)) > self.MaxMeanDist
 
     def update_after_join(self, idx1, idx2, idx_parent):
+        """Peform updates to internal data, after combining two particles.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first input particle
+        idx2 : int
+            index of second input particle
+        idx_parent : int
+            index of the new particle created
+        """
+        # physical distances
+        new_rapidity = self.Rapidity[[idx_parent]]
+        new_phi = self.Phi[[idx_parent]]
+        new_angular_distance2 = ca_distances2(
+            self.Available_Rapidity, self.Available_Phi,
+            new_rapidity, new_phi)
+        masked_idx_parent = self._avaliable_idxs.index(idx_parent)
+        new_angular_distance2[masked_idx_parent] = 0.
+        new_pt = self.PT[[idx_parent]]
+        new_input_kt_factor2 = genkt_factor(
+            self.ExpofPTInput, self.Available_PT, new_pt)**2
+        new_physical_distance2 = new_angular_distance2*new_input_kt_factor2
+        self._physical_distance2[idx_parent, self._avaliable_mask] = \
+            new_physical_distance2
+        self._physical_distance2.T[idx_parent, self._avaliable_mask] = \
+            new_physical_distance2
+
+        # new affinity
+        new_affinity = exp_affinity(new_physical_distance2, sigma=self.Sigma,
+                                    exponent=self.ExpofPhysDistance,
+                                    fill_diagonal=False)
+        new_affinity[masked_idx_parent] = 0.
+        new_affinity_kt_factor = ratiokt_factor(
+            self.ExpofPTAffinity, self.Available_PT, new_pt)**2
+        new_affinity *= new_affinity_kt_factor
+        self._affinity[idx_parent, self._avaliable_mask] = new_affinity
+        self._affinity.T[idx_parent, self._avaliable_mask] = new_affinity
+
+        # everything else needs global calculation
+        self.setup_internal_global()
+
+    def plt_phys_distances(self, step, ax=None):
+        mask_2d = self.get_historic_2d_mask(step)
+        ax = self.setup_matrix_plt(ax)
+        if ax is None:
+            ax = plt.gca()
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+        distances = np.sqrt(self._physical_distance2[mask_2d])
+        image = ax.imshow(distances)
+        cbar = plt.colorbar(image, ax=ax)
+        cbar.set_label("Physical Distance")
+
+    def plt_distances(self, step, ax=None):
+        """As the distances will be modified each step this needs
+        recalculating"""
+        balenced = self.debug_data["balenced_embedding"][step]
+        mask = self.debug_data["avaliable_mask"][step]
+        distances2 = self._embedding_distance2(balenced, self.PT[mask])
+        ax = self.setup_matrix_plt(ax)
+        distances = np.sqrt(distances2)
+        image = ax.imshow(distances)
+        cbar = plt.colorbar(image, ax=ax)
+        cbar.set_label("Distance")
+
+    def plt_affinity(self, step, ax=None):
+        mask_2d = self.get_historic_2d_mask(step)
+        ax = self.setup_matrix_plt(ax)
+        affinity = np.sqrt(self._affinity[mask_2d])
+        image = ax.imshow(affinity)
+        cbar = plt.colorbar(image, ax=ax)
+        cbar.set_label("Affinity")
+
+    def plt_laplacian(self, step, ax=None):
+        ax = self.setup_matrix_plt(ax)
+        laplacian = self.debug_data["laplacian"][step]
+        image = ax.imshow(laplacian)
+        cbar = plt.colorbar(image, ax=ax)
+        cbar.set_label("Laplacian")
+
+    def plt_eigenvalues(self, step, ax=None):
+        eigenvalues = self.debug_data["eigenvalues"][step]
+        if ax is None:
+            ax = plt.gca()
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.scatter(range(len(eigenvalues)), eigenvalues,
+                   color='k')
+        ax.set_xlabel("Eigen equation")
+        ax.set_ylabel("Eigenvalue")
+
+    def plt_embedding(self, step, ax=None):
+        embedding = self.debug_data["embedding"][step]
+        ax = self.setup_matrix_plt(ax)
+        image = ax.imshow(embedding, origin='upper')
+        plt.colorbar(image, ax=ax)
+        ax.set_xlabel("Eigen equation")
+        ax.set_ylabel("Eigenvector element")
+
+    def plt_balenced(self, step, ax=None):
+        balenced = self.debug_data["balenced_embedding"][step]
+        ax = self.setup_matrix_plt(ax)
+        image = ax.imshow(balenced, origin='upper')
+        plt.colorbar(image, ax=ax)
+        ax.set_xlabel("Eigen equation")
+        ax.set_ylabel("Balenced eigenvector element")
+
+    def plt_embedding_space(self, step, dim1=0, dim2=1, ax=None):
+        embedding = self.debug_data["embedding"][step]
+        ax.axis('equal')
+        embedding_size = np.max(np.abs(embedding[:, [dim1, dim2]]))*1.5
+        mask = self.debug_data["avaliable_mask"][step]
+        colours = self.make_leaf_colours()
+        if ax is None:
+            ax = plt.gca()
+        ax.scatter([0], [0], c='k', marker='x')
+        for emb, idx in zip(embedding, np.where(mask)[0]):
+            descendant_idxs = self.get_decendants(last_only=True,
+                                                  start_idx=idx)
+            colour = colours[descendant_idxs[0]]
+            ax.scatter([emb[dim1]], [emb[dim2]], color=colour)
+        ax.set_xlabel(f"Eigenvector {dim1}")
+        ax.set_ylabel(f"Eigenvector {dim2}")
+        ax.set_xlim(-embedding_size, embedding_size)
+        ax.set_ylim(-embedding_size, embedding_size)
+
+    def plt_balenced_space(self, step, dim1=0, dim2=1, ax=None):
+        embedding = self.debug_data["balenced_embedding"][step]
+        mask = self.debug_data["avaliable_mask"][step]
+        colours = self.make_leaf_colours()
+        if ax is None:
+            ax = plt.gca()
+        ax.scatter([0], [0], c='k', marker='x')
+        for emb, idx in zip(embedding, np.where(mask)[0]):
+            descendant_idxs = self.get_decendants(last_only=True,
+                                                  start_idx=idx)
+            colour = colours[descendant_idxs[0]]
+            ax.scatter([emb[dim1]], [emb[dim2]], color=colour)
+        ax.set_xlabel(f"Embedding {dim1}")
+        ax.set_ylabel(f"Embedding {dim2}")
+
+    def plt_dashboard(self, step):
+        fig, ax_arr = plt.subplots(2, 4, figsize=[12, 6])
+        mask = self.debug_data["avaliable_mask"][step]
+        fig.suptitle(f"Step {step}, {np.sum(mask)} jets remain")
+        self.plt_phys_space(step, ax=ax_arr[0, 0])
+        self.plt_phys_distances(step, ax=ax_arr[1, 0])
+        self.plt_affinity(step, ax=ax_arr[0, 1])
+        self.plt_laplacian(step, ax=ax_arr[1, 1])
+        self.plt_eigenvalues(step, ax=ax_arr[0, 2])
+        self.plt_embedding(step, ax=ax_arr[1, 2])
+        self.plt_embedding_space(step, ax=ax_arr[0, 3])
+        self.plt_distances(step, ax=ax_arr[1, 3])
+        fig.set_tight_layout(True)
+
+
+class Spectralv2(Agglomerative):
+    default_params = {'MaxMeanDist': 500000.,
+                      'ExpofPTInput': 0.,
+                      'ExpofPTAffinity': 0.,
+                      'ExpofPTEmbedding': 2.,
+                      'ExpofPhysDistance': 2.,
+                      'Sigma': 1.,
+                      'EigenvalueLimit': 1.,
+                      }
+    permited_values = {'MaxMeanDist': Constants.numeric_classes['pdn'],
+                       'ExpofPTInput': Constants.numeric_classes['rn'],
+                       'ExpofPTAffinity': Constants.numeric_classes['rn'],
+                       'ExpofPTEmbedding': Constants.numeric_classes['rn'],
+                       'ExpofPhysDistance': Constants.numeric_classes['pdn'],
+                       'Sigma': Constants.numeric_classes['pdn'],
+                       'EigenvalueLimit': Constants.numeric_classes['pdn'],
+                       }
+    debug_attributes = ["avaliable_mask", "laplacian", "eigenvalues",
+                        "embedding", "balenced_embedding"]
+
+    def setup_internal(self):
+        """Setup needed for a particular clustering calculation.
+
+        Should generate things like matrices of distances.
+        Also create all debug attributes."""
+        # in here we will create various permanant matrices
+        self.setup_internal_local()
+        # only create this space once
+        self._distances2 = np.empty((self._ints.shape[0], self._ints.shape[0]),
+                                    dtype=float)
+        # this will be called many times,
+        # it will mostly only create small local matrices
+        # but will also fill in _distances2
+        self.setup_internal_global()
+
+    def setup_internal_local(self):
+        """Setup needed for a particular clustering calculation.
+
+        Should generate things like matrices of distances.
+        Also create all debug attributes.
+        Only includes local object, where a particle combining
+        only updates a small subset of entries, rather than the whole table.
+        """
+        # distance in physical space
+        angular_distances2 = ca_distances2(self.Available_Rapidity,
+                                           self.Available_Phi)
+        np.fill_diagonal(angular_distances2, 0.)
+        #input_kt_factor2 = ratiokt_factor(
+        #    self.ExpofPTInput, self.Available_PT)**2
+        input_kt_factor2 = genkt_factor(
+            self.ExpofPTInput, self.Available_PT)**2
+        physical_distance2 = angular_distances2*input_kt_factor2
+        self._physical_distance2 = np.empty((self._ints.shape[0],
+                                             self._ints.shape[0]),
+                                            dtype=float)
+        self._physical_distance2[self._2d_avaliable_indices] = \
+            physical_distance2
+
+        # affinity
+        self._affinity = np.empty((self._ints.shape[0], self._ints.shape[0]),
+                                  dtype=float)
+        affinity = exp_affinity(physical_distance2, sigma=self.Sigma,
+                                exponent=self.ExpofPhysDistance)
+        affinity *= ratiokt_factor(self.ExpofPTAffinity, self.Available_PT)**2
+        self._affinity[self._2d_avaliable_indices] = affinity
+
+    def _embedding_distance2(self, balenced, pt=None):
+        """ Calculate the distances squared in the embedding space."""
+        if pt is None:
+            pt = self.Available_PT
+        kt_factor2 = genkt_factor(self.ExpofPTEmbedding, pt)**2
+        return embedding_distance2(balenced) * kt_factor2
+
+    def setup_internal_global(self):
+        """Setup needed for a particular clustering calculation.
+
+        Should generate things like matrices of distances.
+        Also create all debug attributes.
+        Only includes global calculation where particles combining
+        updates all entries, rather than a subset
+        As such, this is called after each combination.
+        """
+        # laplacian
+        affinity = self._affinity[self._2d_avaliable_indices]
+        laplacian = pt_laplacian(affinity, self.Available_PT)
+        #laplacian = symmetric_laplacian(affinity)
+        self._laplacian = laplacian
+
+        # embedding space
+        eigenvalues, embedding = embedding_space(
+            laplacian, max_eigval=self.EigenvalueLimit)
+        self._eigenvalues, self._embedding = eigenvalues, embedding
+
+        #hardness = dimension_hardness(embedding, self.Available_PT)
+        #balenced = embedding_balance(embedding, hardness)
+        balenced = embedding_balance(embedding)
+        self._balenced_embedding = balenced
+
+        # distance in embedding space
+        self._distances2[self._2d_avaliable_indices] = \
+            self._embedding_distance2(balenced)
+
+    def stopping_condition(self, idx1, idx2):
+        """ Will be called before taking another step.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first of the pair of particles to next join.
+        idx2 : int
+            index of second of the pair of particles to next join.
+
+        Returns
+        -------
+        : bool
+            True if the clustering should stop now, else False.
+        """
+        if np.sum(self._avaliable_mask) < 2:
+            return True
+        distances2 = self._distances2[self._2d_avaliable_indices]
+        distances2 = distances2[np.tril_indices_from(distances2, -1)]
+        return np.mean(np.sqrt(distances2)) > self.MaxMeanDist
+
+    def update_after_join(self, idx1, idx2, idx_parent):
+        """Peform updates to internal data, after combining two particles.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first input particle
+        idx2 : int
+            index of second input particle
+        idx_parent : int
+            index of the new particle created
+        """
         # physical distances
         new_rapidity = self.Rapidity[[idx_parent]]
         new_phi = self.Phi[[idx_parent]]

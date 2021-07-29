@@ -6,7 +6,8 @@ from jet_tools import Components
 from jet_tools import FormJetsv2 as FormJets
 import jet_tools
 
-def create_jet_internals(energy, px, py, pz, rapidity, phi):
+def create_jet_internals(energy, px, py, pz,
+                         rapidity=None, phi=None, labels=None):
     """ For a requested set of particle 4 momentum, rapidity, and phi
     create the list structure that would be needed to place those particles
     into FormJets.PseudoJet object
@@ -21,15 +22,18 @@ def create_jet_internals(energy, px, py, pz, rapidity, phi):
         List of py values of the the desired particles
     pz : array of floats
         List of pz values of the the desired particles
-    rapidity : array of floats
+    rapidity : array of floats (optional)
         List of rapidity values of the the desired particles
-    phi : array of floats
+    phi : array of floats (optional)
         List of phi values of the the desired particles
+    labels : array of ints (optional)
+        List of labels to give the new particles,
+        if not given negative numbers below -2 will be assigned
 
     Returns
     -------
-    particle_labels : numpy array of ints
-        the Label given to the new particles, will always be < -1
+    labels : numpy array of ints
+        the Label given to the new particles
     new_ints : list of list of ints
         the list of list of ints for the new particles,
         in the same format as in the input to FormJets.Agglomerative
@@ -56,17 +60,21 @@ def create_jet_internals(energy, px, py, pz, rapidity, phi):
     num_ints = 5
     # give the particles a set of labels that are negative
     num_additions = px.shape[0]
-    particle_labels = np.arange(-2, -num_additions - 2, -1)
-    #particle_labels = np.arange(num_additions) + 10000
-    new_ints = [[i] + [-1]*(num_ints-1) for i in particle_labels]
+    if labels is None:
+        labels = np.arange(-2, -num_additions - 2, -1)
+    new_ints = [[i] + [-1]*(num_ints-1) for i in labels]
+    if phi is None:
+        phi, pt = Components.pxpy_to_phipt(px, py)
+    else:
+        _, pt = Components.pxpy_to_phipt(px, py)
+    if rapidity is None:
+        rapidity = Components.ptpze_to_rapidity(pt, pz, energy)
     # work out the float values
-    _, pt = Components.pxpy_to_phipt(px, py)
     new_floats = [pt, rapidity, phi, energy, px, py, pz,
                   np.zeros(num_additions),  # Join distance
                   np.ones(num_additions)]  # Size
     new_floats = list(map(list, zip(*new_floats)))
-    # recreating jets from scratch might be safer....
-    return particle_labels, new_ints, new_floats
+    return labels, new_ints, new_floats
 
 
 def generate_ghost_grid(spacing):
@@ -191,7 +199,6 @@ def clustering_with_ghosts(clustering_algorithm, variable, on_grid=True):
     else:  # we still need input idxs, which wil not change
         particles = generate_ghost_random(variable)
         particle_labels, _, _ = create_jet_internals(*particles)
-    num_particles = len(particle_labels)
     
     class GhostCluster(clustering_algorithm):
         def create_int_float_tables(self, start_ints, start_floats):
@@ -216,7 +223,6 @@ def clustering_with_ghosts(clustering_algorithm, variable, on_grid=True):
                     start_ints = start_ints + [row[:] for row in grid_ints]
                     start_floats = start_floats + [row[:]
                                                    for row in grid_floats]
-                self._next_free_row += num_particles
             return super().create_int_float_tables(start_ints, start_floats)
     return particle_labels, GhostCluster
 
