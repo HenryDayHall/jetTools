@@ -96,8 +96,7 @@ def energy_poly(eventWise, jet_name, n_degrees=2, overwrite=False, append=True):
         if append_name in eventWise.hyperparameter_columns:
             return
     # parts of the jet
-    root_name = jet_name + "_RootInputIdx"
-    inputidx_name = jet_name + "_InputIdx"
+    parent_name = jet_name + "_Parent"
     pt_name = jet_name + "_PT"
     rapidity_name = jet_name + "_Rapidity"
     energy_name = jet_name + "_Energy"
@@ -114,17 +113,19 @@ def energy_poly(eventWise, jet_name, n_degrees=2, overwrite=False, append=True):
     for event_n in range(n_events):
         eventWise.selected_index = event_n
         tag_pts.append(np.mean(eventWise.PT[eventWise.TagIndex]))
-        try:
-            jet_pts.append(np.mean(ak.flatten(eventWise.match_indices(pt_name, root_name, inputidx_name))))
-        except Exception as e:
-            #st()
-            eventWise
-        tag_rapidities.append(np.mean(eventWise.Rapidity[eventWise.TagIndex]))
-        jet_rapidities.append(np.mean(ak.flatten(eventWise.match_indices(rapidity_name, root_name, inputidx_name))))
+        jet_roots = getattr(eventWise, parent_name) == -1
+        jet_energies.append(
+            ak.flatten(getattr(eventWise, energy_name)[jet_roots]))
+        jet_pts.append(ak.flatten(getattr(eventWise, pt_name)[jet_roots]))
+        jet_rapidities.append(
+            ak.flatten(getattr(eventWise, rapidity_name)[jet_roots]))
+        tag_rapidities.append(
+            np.mean(eventWise.Rapidity[eventWise.TagIndex]))
         tag_energies.append(np.mean(eventWise.Energy[eventWise.TagIndex]))
-        jet_energies.append(np.mean(ak.flatten(eventWise.match_indices(energy_name, root_name, inputidx_name))))
-    tag_poly = polyfit2d(np.array(tag_pts), np.array(tag_rapidities), np.array(tag_energies), n_degrees)
-    jet_poly = polyfit2d(np.array(jet_pts), np.array(jet_rapidities), np.array(jet_energies), n_degrees)
+    tag_poly = polyfit2d(np.array(tag_pts), np.array(tag_rapidities),
+                         np.array(tag_energies), n_degrees)
+    jet_poly = polyfit2d(np.array(jet_pts), np.array(jet_rapidities),
+                         np.array(jet_energies), n_degrees)
     energy_poly = tag_poly/jet_poly
     h_dict = {append_name: energy_poly}
     if append:
@@ -152,14 +153,15 @@ def rescale(eventWise, jet_name, jet_indices):
     
     """
     assert eventWise.selected_index is not None
-    root_name = jet_name + "_RootInputIdx"
-    input_name = jet_name + "_InputIdx"
-    pts = ak.flatten(eventWise.match_indices(jet_name + "_PT", input_name, root_name))[jet_indices]
-    rapidities = ak.flatten(eventWise.match_indices(jet_name + "_Rapidity", input_name, root_name))[jet_indices]
-    energies = ak.flatten(eventWise.match_indices(jet_name + "_Energy", input_name, root_name))[jet_indices]
-    pxs = ak.flatten(eventWise.match_indices(jet_name + "_Px", input_name, root_name))[jet_indices]
-    pys = ak.flatten(eventWise.match_indices(jet_name + "_Py", input_name, root_name))[jet_indices]
-    pzs = ak.flatten(eventWise.match_indices(jet_name + "_Pz", input_name, root_name))[jet_indices]
+    parent_name = jet_name + "_Parent"
+    input_name = jet_name + "_Label"
+    jet_roots = getattr(eventWise, parent_name) == -1
+    pts = ak.flatten(getattr(eventWise, jet_name + "_PT")[jet_roots]))[jet_indices]
+    rapidities = ak.flatten(getattr(eventWise, jet_name + "_Rapidity")[jet_roots]))[jet_indices]
+    energies = ak.flatten(getattr(eventWise, jet_name + "_Energy")[jet_roots]))[jet_indices]
+    pxs = ak.flatten(getattr(eventWise, jet_name + "_Px")[jet_roots]))[jet_indices]
+    pys = ak.flatten(getattr(eventWise, jet_name + "_Py")[jet_roots]))[jet_indices]
+    pzs = ak.flatten(getattr(eventWise, jet_name + "_Pz")[jet_roots]))[jet_indices]
     factor = polyval2d(pts, rapidities, getattr(eventWise, jet_name + "_RescaleEnergy"))
     new_pz = pzs * factor
     new_px = pxs * factor

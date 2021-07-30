@@ -591,7 +591,7 @@ def main():
                         = plot_tracks_towers(eventWise, barrel_radius=barrel_radius,
                                              half_barrel_length=half_barrel_length)
             else:
-                jets_here = getattr(eventWise, jet_name + "_InputIdx")
+                jets_here = getattr(eventWise, jet_name + "_Label")
                 print(f"Number of jets = {len(jets_here)}")
                 source_idx = eventWise.JetInputs_SourceIdx
                 n_source = len(source_idx)

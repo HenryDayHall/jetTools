@@ -14,12 +14,12 @@ from jet_tools import MassPeaks, Components, Constants
 # just need to match th elinear and angular measures in the tests
 
 def test_order_tagged_jets():
-    # need Tags, InputIdx and RootInputIdx, and a ranking_variable, by default PT
+    # need Tags, Label and a ranking_variable, by default PT
     # try an empty event
     params = {}
     jet_name = "Jet"
-    params['Jet_InputIdx'] = []
-    params['Jet_RootInputIdx'] = []
+    params['Jet_Label'] = []
+    params['Jet_Parent'] = []
     params['Jet_Tags'] = []
     params['Jet_PT'] = []
     params['Jet_Child1'] = []
@@ -33,12 +33,12 @@ def test_order_tagged_jets():
         assert len(found) == 0
     # try a regular event
     params = {}
-    params['Jet_InputIdx'] = [[0, 1, 2], [3, 4, 5], [7, 8, 9]]
-    params['Jet_RootInputIdx'] = [[0], [4], [7]]
+    params['Jet_Label'] = [[0, 1, 2], [3, 4, 5], [7, 8, 9]]
     params['Jet_Tags'] = [[0], [1], []]
     params['Jet_PT'] = [[60, 10, 40], [100, 40, 50], [40, 40, 40]]
     params['Jet_Bobble'] = [[-5, 1, 1], [0, 0, -10], [12, 20, 40]]
     params['Jet_Child1'] = [[1, -1, -1], [-1, 5, -1], [-1, -1, 7]]
+    params['Jet_Parent'] = [[-1, 0, 0], [1, -1, 1], [2, 2, -1]]
     params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
@@ -51,12 +51,12 @@ def test_order_tagged_jets():
         tst.assert_allclose(found, [0, 1])
 
 def test_combined_jet_mass():
-    # need jet Px, Py, Pz, Energy, InputIdx, RootInputIdx
+    # need jet Px, Py, Pz, Energy, Label, 
     # try an empty event
     params = {}
     jet_name = "Jet"
-    params['Jet_RootInputIdx'] = []
-    params['Jet_InputIdx'] = []
+    params['Jet_Label'] = []
+    params['Jet_Parent'] = []
     params['Jet_Px'] = []
     params['Jet_Py'] = []
     params['Jet_Pz'] = []
@@ -70,8 +70,8 @@ def test_combined_jet_mass():
         assert found == 0
     # try a regular event
     params = {}
-    params['Jet_InputIdx'] = [[0, 1, 2], [3, 4, 5], [7, 8, 9], [10]]
-    params['Jet_RootInputIdx'] = [[0], [4], [7], [10]]
+    params['Jet_Label'] = [[0, 1, 2], [3, 4, 5], [7, 8, 9], [10]]
+    params['Jet_Parent'] = [[1, -1, 1], [1, -1, 1], [-1, 0, 0], [-1]]
     params['Jet_Px'] = [[0, 0, 0], [40, 0, 50], [40, 0, 0], [1]]
     params['Jet_Py'] = [[0, 0, 0], [100, 0, 50], [70, 0, 0], [0]]
     params['Jet_Pz'] = [[0, 0, 0], [100, 0, 50], [1, 0, 0], [0]]
@@ -133,14 +133,14 @@ def test_inverse_condensed_indices():
 def test_smallest_angle_parings():
     params = {}
     jet_name = "Jet"
-    params['Jet_RootInputIdx'] = []
-    params['Jet_InputIdx'] = []
+    params['Jet_Label'] = []
     params['Jet_Phi'] = []
     params['Jet_PT'] = []
     params['Jet_Rapidity'] = []
     params['Jet_Tags'] = []
     params['Jet_Energy'] = []
     params['Jet_Child1'] = []
+    params['Jet_Parent'] = []
     params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
@@ -150,12 +150,12 @@ def test_smallest_angle_parings():
         assert len(found) == 0
     # try a regular event
     params = {}
-    params['Jet_InputIdx'] = [[0, 1, 2], [3, 4, 5], [7, 8, 9], [10, 11]]
-    params['Jet_RootInputIdx'] = [[0], [4], [7], [10]]
+    params['Jet_Label'] = [[0, 1, 2], [3, 4, 5], [7, 8, 9], [10, 11]]
     params['Jet_Phi'] = [[0, 0, 0], [40, 0, 50], [40, 0, 0], [1, 3]]
     params['Jet_PT'] = [[10, 10, 10], [40, 50, 50], [40, 0, 0], [1, 7]]
     params['Jet_Rapidity'] = [[0, 0, 0], [100, 0, 50], [70, 0, 0], [0, 5]]
     params['Jet_Child1'] = [[1, -1, -1], [-1, 5, -1], [-1, -1, 7], [-1, -1]]
+    params['Jet_Parent'] = [[-1, 0, 0], [1, -1, 1], [2, 2, -1], [-1, -1]]
     params['Jet_Tags'] = [[0], [], [1], []]
     params = {key: [ak.from_iter(v)] for key, v in params.items()}
     with TempTestDir("tst") as dir_name:
@@ -183,8 +183,7 @@ def test_all_smallest_angles():
     params = {}
     jet_name = "Jet"
     # event 0 is empty - no contribution
-    params['Jet_RootInputIdx'] = [[]]
-    params['Jet_InputIdx'] = [[]]
+    params['Jet_Label'] = [[]]
     params['Jet_Px'] = [[]]
     params['Jet_Py'] = [[]]
     params['Jet_Pz'] = [[]]
@@ -196,8 +195,7 @@ def test_all_smallest_angles():
     params['Jet_Child1'] = [[]]
     params['Jet_Parent'] = [[]]
     # event 1 has just 1 jet - no contribution
-    params['Jet_RootInputIdx'] += [[[0]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2]]]
+    params['Jet_Label'] += [[[0, 1, 2]]]
     params['Jet_Px'] += [[[1, 1, 1]]]
     params['Jet_Py'] += [[[1, 1, 1]]]
     params['Jet_Pz'] += [[[1, 1, 1]]]
@@ -209,8 +207,7 @@ def test_all_smallest_angles():
     params['Jet_Child1'] += [[[1, -1, -1]]]
     params['Jet_Parent'] += [[[-1, 0, 0]]]
     # event 2 has one untagged and one tagged jet - no contribution
-    params['Jet_RootInputIdx'] += [[[0], [3]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5]]]
     params['Jet_Px'] += [[[1, 1, 1], [1, 1, 1]]]
     params['Jet_Py'] += [[[1, 1, 1], [1, 1, 1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [1, 1, 1]]]
@@ -230,8 +227,7 @@ def test_all_smallest_angles():
         assert len(found) == 0
     # now start adding things that will contribute
     # event 3 has one untagged and two tagged jets - two tagged jets should combine
-    params['Jet_RootInputIdx'] += [[[0], [3], [7]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8]]]
     params['Jet_Px'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1]]]
     params['Jet_Py'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1]]]
@@ -244,8 +240,7 @@ def test_all_smallest_angles():
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3], [7, -1, 7]]]
     expected_masses = [15.]
     # event 4 has two untagged and three tagged jets - two closest tagged jets should combine
-    params['Jet_RootInputIdx'] += [[[0], [3], [7], [9], [12]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]]]
     params['Jet_Px'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Py'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]]
@@ -258,8 +253,7 @@ def test_all_smallest_angles():
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3], [7, -1, 7], [-1, 9, 9], [12, -1, 12]]]
     expected_masses += [np.sqrt(11**2 - 3*4)]
     # event 5 has one untagged and four tagged jets - all tagged jets will combine
-    params['Jet_RootInputIdx'] += [[[0], [3], [7], [9], [12]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]]]
     params['Jet_Px'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Py'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]]
@@ -284,8 +278,7 @@ def test_all_jet_masses():
     params = {}
     jet_name = "Jet"
     # event 0 is empty - should be 0
-    params['Jet_RootInputIdx'] = [[]]
-    params['Jet_InputIdx'] = [[]]
+    params['Jet_Label'] = [[]]
     params['Jet_Px'] = [[]]
     params['Jet_Py'] = [[]]
     params['Jet_Pz'] = [[]]
@@ -298,8 +291,7 @@ def test_all_jet_masses():
     params['Jet_Parent'] = [[]]
     expected_masses = [0.]
     # event 1 has just 1 jet
-    params['Jet_RootInputIdx'] += [[[0]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2]]]
+    params['Jet_Label'] += [[[0, 1, 2]]]
     params['Jet_Px'] += [[[1, 1, 1]]]
     params['Jet_Py'] += [[[1, 1, 1]]]
     params['Jet_Pz'] += [[[1, 1, 1]]]
@@ -312,8 +304,7 @@ def test_all_jet_masses():
     params['Jet_Parent'] += [[[-1, 0, 0]]]
     expected_masses += [np.sqrt(97)]
     # event 2 has just 1 jet but it is untagged - should be 0
-    params['Jet_RootInputIdx'] += [[[0]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2]]]
+    params['Jet_Label'] += [[[0, 1, 2]]]
     params['Jet_Px'] += [[[1, 1, 1]]]
     params['Jet_Py'] += [[[1, 1, 1]]]
     params['Jet_Pz'] += [[[1, 1, 1]]]
@@ -326,8 +317,7 @@ def test_all_jet_masses():
     params['Jet_Parent'] += [[[-1, 0, 0]]]
     expected_masses += [0.]
     # event 3 has one untagged and one tagged jet
-    params['Jet_RootInputIdx'] += [[[0], [3]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5]]]
     params['Jet_Px'] += [[[1, 1, 1], [1, 1, 1]]]
     params['Jet_Py'] += [[[1, 1, 1], [1, 1, 1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [1, 1, 1]]]
@@ -340,8 +330,7 @@ def test_all_jet_masses():
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3]]]
     expected_masses += [np.sqrt(10**2 - 3)]
     # event 4 has one untagged and two tagged jets
-    params['Jet_RootInputIdx'] += [[[0], [3], [7]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8]]]
     params['Jet_Px'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1]]]
     params['Jet_Py'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1]]]
@@ -366,8 +355,7 @@ def test_all_PT_pairs():
     params = {}
     jet_name = "Jet"
     # event 0 is empty - no pairs
-    params['Jet_RootInputIdx'] = [[]]
-    params['Jet_InputIdx'] = [[]]
+    params['Jet_Label'] = [[]]
     params['Jet_Px'] = [[]]
     params['Jet_Py'] = [[]]
     params['Jet_Pz'] = [[]]
@@ -382,8 +370,7 @@ def test_all_PT_pairs():
     expected_order = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
     expected = [[] for _ in expected_order]
     # event 1 has one untagged and one tagged jet - no pairs
-    params['Jet_RootInputIdx'] += [[[0], [3]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5]]]
     params['Jet_Px'] += [[[1, 1, 1], [2, 1, 1]]]
     params['Jet_Py'] += [[[1, 1, 1], [2, 1, 1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [2, 1, 1]]]
@@ -395,8 +382,7 @@ def test_all_PT_pairs():
     params['Jet_Child1'] += [[[1, -1, -1], [4, -1, -1]]]
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3]]]
     # event 2 has one untagged and two tagged jets - only the 0 1 pair
-    params['Jet_RootInputIdx'] += [[[0], [3], [7], [9]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]]]
     params['Jet_Px'] += [[[1, 1, 1], [3, 1, 1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Py'] += [[[1, 1, 1], [3, 1, 1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [3, 1, 1], [-1, -1, -1], [-1, -1, -1]]]
@@ -409,8 +395,7 @@ def test_all_PT_pairs():
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3], [7, -1, 7], [-1, 9, 9]]]
     expected[expected_order.index((0, 1))].append(15)
     # event 3 has five tagged jet - the 4 with highest PT will contribute to every combination
-    params['Jet_RootInputIdx'] += [[[0], [3], [7], [10], [13]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]]]
     params['Jet_Px'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [1, 1, 1], [-1, -1, -1]]]
     params['Jet_Py'] += [[[1, 1, 1], [2, 2, 2], [-1, -1, -1], [1, 1, 1], [-1, -1, -1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [1, 1, 1], [3, 3, 3]]]
@@ -452,8 +437,7 @@ def test_all_doubleTagged_jets():
     params = {}
     jet_name = "Jet"
     # event 0 is empty - no entries
-    params['Jet_RootInputIdx'] = [[]]
-    params['Jet_InputIdx'] = [[]]
+    params['Jet_Label'] = [[]]
     params['Jet_Px'] = [[]]
     params['Jet_Py'] = [[]]
     params['Jet_Pz'] = [[]]
@@ -465,8 +449,7 @@ def test_all_doubleTagged_jets():
     params['Jet_Child1'] = [[]]
     params['Jet_Parent'] = [[]]
     # event 1 has one double tagged jet blow the pt cut and one tagged jet - no entries
-    params['Jet_RootInputIdx'] += [[[0], [3]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5]]]
     params['Jet_Px'] += [[[1, 1, 1], [2, 1, 1]]]
     params['Jet_Py'] += [[[1, 1, 1], [2, 1, 1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [2, 1, 1]]]
@@ -478,8 +461,7 @@ def test_all_doubleTagged_jets():
     params['Jet_Child1'] += [[[1, -1, -1], [4, -1, -1]]]
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3]]]
     # event 2 has one single tagged and two double tagged jets - two entiries
-    params['Jet_RootInputIdx'] += [[[0], [3], [7], [9]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]]]
     params['Jet_Px'] += [[[1, 1, 1], [3, 1, 1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Py'] += [[[1, 1, 1], [3, 1, 1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [3, 1, 1], [-1, -1, -1], [-1, -1, -1]]]

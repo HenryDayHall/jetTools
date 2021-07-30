@@ -40,16 +40,16 @@ def test_check_leaf_changes():
     contents = {}
     # check it does the right thing with a non-empty event
     contents["DogJet_Child1"] = [[[], [-1], [-1, 2, -1]]]
-    contents["DogJet_InputIdx"] = [[[], [1], [2, 3, 4]]]
+    contents["DogJet_Label"] = [[[], [1], [2, 3, 4]]]
     # check it manages an empty event
     contents["DogJet_Child1"] += [[]]
-    contents["DogJet_InputIdx"] += [[]]
+    contents["DogJet_Label"] += [[]]
     # check it does the right thing with a non-empty event
     contents["NoGhostDogJet_Child1"] = [[[], [-1], [-1, 2, -1]]]
-    contents["NoGhostDogJet_InputIdx"] = [[[], [1], [2, 3, 4]]]
+    contents["NoGhostDogJet_Label"] = [[[], [1], [2, 3, 4]]]
     # check it manages an empty event
     contents["NoGhostDogJet_Child1"] += [[]]
-    contents["NoGhostDogJet_InputIdx"] += [[]]
+    contents["NoGhostDogJet_Label"] += [[]]
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
@@ -156,17 +156,17 @@ def test_check_same_trees():
 def test_check_tree_changes():
     contents = {}
     # check it does the right thing with a non-empty event
-    contents["DogJet_InputIdx"] = [[[], [1], [2, 3, 4]]]
+    contents["DogJet_Label"] = [[[], [1], [2, 3, 4]]]
     contents["DogJet_Parent"] = [[[], [-1], [3, -1, 3]]]
     # check it manages an empty event
     contents["DogJet_Parent"] += [[]]
-    contents["DogJet_InputIdx"] += [[]]
+    contents["DogJet_Label"] += [[]]
     # check it does the right thing with a non-empty event
-    contents["NoGhostDogJet_InputIdx"] = [[[], [1], [2, 3, 4]]]
+    contents["NoGhostDogJet_Label"] = [[[], [1], [2, 3, 4]]]
     contents["NoGhostDogJet_Parent"] = [[[], [-1], [3, -1, 3]]]
     # check it manages an empty event
     contents["NoGhostDogJet_Parent"] += [[]]
-    contents["NoGhostDogJet_InputIdx"] += [[]]
+    contents["NoGhostDogJet_Label"] += [[]]
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)

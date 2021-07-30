@@ -2,7 +2,7 @@
 import awkward as ak
 from matplotlib import pyplot as plt
 from jet_tools import GhostParticles
-from jet_tools import FormJetsv2 as FormJets
+from jet_tools import FormJets
 import numpy as np
 
 

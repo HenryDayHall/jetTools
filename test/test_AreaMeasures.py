@@ -95,7 +95,7 @@ def test_append_tag_jet_widths():
     phi      = [[0,  -1,    -1,  -1,     -1,  1,  0,         0, -1, -1,  -1]]
     tags = [[0]]
     content = {"JetInputs_SourceIdx": jetinputs_sourceidx,
-               "DogJet_InputIdx": [jetinputs_sourceidx],  # if there is only one jet...
+               "DogJet_Label": [jetinputs_sourceidx],  # if there is only one jet...
                "DetectableTag_Leaves": detectabletag_leaves,
                "DogJet_Child1": child1,
                "DogJet_Rapidity": rapidity,

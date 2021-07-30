@@ -120,7 +120,7 @@ class DotGraph:
                 # MC Particles
                 # if the pseudojet lacks a child1 (or 2) it is observable
                 jet_ends_internalIdx = np.where(getattr(eventWise, jet_name+"_Child1")[jet_num] < 0)[0]
-                jet_ends_inputIdx = getattr(eventWise, jet_name+"_InputIdx")[jet_num][jet_ends_internalIdx]
+                jet_ends_inputIdx = getattr(eventWise, jet_name+"_Label")[jet_num][jet_ends_internalIdx]
                 jet_particles = eventWise.JetInputs_SourceIdx[jet_ends_inputIdx]
                 if use_TracksTowers:
                     jet_tracks = [eventWise.Particle_Track[i] for i in jet_particles
@@ -167,7 +167,7 @@ class DotGraph:
                                   initial=first_obs_id)) + 1
              
         if jet_name is not None:
-            inputIdx = getattr(eventWise, jet_name+"_InputIdx")[jet_num]
+            inputIdx = getattr(eventWise, jet_name+"_Label")[jet_num]
             distance = getattr(eventWise, jet_name+"_JoinDistance")[jet_num]
             for inpIdx, dis in zip(inputIdx, distance):
                 label = "input"
@@ -315,7 +315,7 @@ def main():
             picked_jet = 0
             for i in range(len(eventWise.HomeJet_Parent)):
                 is_external = getattr(eventWise, jet_name + "_Child1")[i] < 0
-                input_idx = getattr(eventWise, jet_name + "_InputIdx")[i][is_external]
+                input_idx = getattr(eventWise, jet_name + "_Label")[i][is_external]
                 jet_particles = eventWise.JetInputs_SourceIdx[input_idx]
                 matches_here = sum([p in end_ids for p in jet_particles])
                 if matches_here > largest_overlap:

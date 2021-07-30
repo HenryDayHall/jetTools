@@ -332,8 +332,8 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
     
     """
     # name the vaiables to be cut on
-    inputidx_name = jet_name + "_InputIdx"
-    rootinputidx_name = jet_name+"_RootInputIdx"
+    inputidx_name = jet_name + "_Label"
+    parent_name = jet_name + "_Parent"
     # check this jet is tagged in this event
     if jet_pt_cut is None or tag_before_pt_cut:
         name_tags = jet_name + "_Tags"
@@ -386,10 +386,11 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
         # Fortranwe cna ony work with events with at least two but less that 5 jets
         #if len(jet_idx) > 1 and len(jet_idx) < 5:
         if len(jet_idx) > 1:
-            jet_px = ak.flatten(eventWise.match_indices(jet_name + "_Px", rootinputidx_name, inputidx_name))[jet_idx]
-            jet_py = ak.flatten(eventWise.match_indices(jet_name + "_Py", rootinputidx_name, inputidx_name))[jet_idx]
-            jet_pz = ak.flatten(eventWise.match_indices(jet_name + "_Pz", rootinputidx_name, inputidx_name))[jet_idx]
-            jet_e = ak.flatten(eventWise.match_indices(jet_name + "_Energy", rootinputidx_name, inputidx_name))[jet_idx]
+            jet_roots = getattr(eventWise, parent_name) == -1
+            jet_e = ak.flatten(getattr(eventWise, jet_name + "_Energy")[jet_roots])[jet_idx]
+            jet_px = ak.flatten(getattr(eventWise, jet_name + "_Px")[jet_roots])[jet_idx]
+            jet_py = ak.flatten(getattr(eventWise, jet_name + "_Py")[jet_roots])[jet_idx]
+            jet_pz = ak.flatten(getattr(eventWise, jet_name + "_Pz")[jet_roots])[jet_idx]
             #call, shape_dict = shape(jet_e, jet_px, jet_py, jet_pz)
             #report = f"INPUT {call} OUTPUT {shape_dict}\n"
             #if shape_dict["thrust"] > 1.:

@@ -3,14 +3,14 @@ import awkward as ak
 import numpy as np
 np.random.seed(1)  # 1 
 from jet_tools import Components
-from jet_tools import FormJetsv2 as FormJets
+from jet_tools import FormJets
 import jet_tools
 
 def create_jet_internals(energy, px, py, pz,
                          rapidity=None, phi=None, labels=None):
     """ For a requested set of particle 4 momentum, rapidity, and phi
     create the list structure that would be needed to place those particles
-    into FormJets.PseudoJet object
+    into FormJets.Clustering object
 
     Parameters
     ----------

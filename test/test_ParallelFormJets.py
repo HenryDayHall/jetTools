@@ -60,19 +60,19 @@ def test_worker():
             except FileNotFoundError:
                 pass
             # running with the continue condition should resutl in instant shutdown
-            ParallelFormJets._worker(eventWise_path, 'continue', 'SpectralMean', jet_name, {}, 13)
+            ParallelFormJets._worker(eventWise_path, 'continue', 'Spectral', jet_name, {}, 13)
             assert len(fake_clusters) == 0
             # running with progfiling should strill resilt in a profile being made
-            ParallelFormJets.worker(eventWise_path, 'continue', 'SpectralMean', jet_name, {}, 13)
+            ParallelFormJets.worker(eventWise_path, 'continue', 'Spectral', jet_name, {}, 13)
             assert len(fake_clusters) == 0
             assert os.path.exists(eventWise_path.replace('.parquet', '.prof'))
             # now if we run for 10 seconds we expect less that 11 but more than 7
-            ParallelFormJets._worker(eventWise_path, time.time()+10, 'SpectralMean', jet_name, {}, 13)
+            ParallelFormJets._worker(eventWise_path, time.time()+10, 'Spectral', jet_name, {}, 13)
             assert len(fake_clusters) > 7
             assert len(fake_clusters) < 11
             for fake in fake_clusters:
                 assert fake['eventWise'] == ew
-                assert fake['cluster_algorithm'] == FormJets.SpectralMean
+                assert fake['cluster_algorithm'] == FormJets.Spectral
                 assert fake['batch_length'] == 13
                 assert len(fake['dict_jet_params']) == 0
             with pytest.raises(ValueError):
@@ -262,12 +262,12 @@ def test_remove_partial():
         n_events = 12
         params = {}
         params['Event_n'] = ak.from_iter(np.arange(n_events))
-        params['JetInputs_InputIdx'] = ak.from_iter(np.arange(n_events))
+        params['JetInputs_Label'] = ak.from_iter(np.arange(n_events))
         unfinished_jet = 'CatJet'
         n_unfinished = 6
-        params[unfinished_jet + '_InputIdx'] = ak.from_iter(np.random.rand(n_events-n_unfinished))
+        params[unfinished_jet + '_Label'] = ak.from_iter(np.random.rand(n_events-n_unfinished))
         finished_jet = 'CatJetJet'
-        params[finished_jet + '_InputIdx'] = ak.from_iter(np.random.rand(n_events))
+        params[finished_jet + '_Label'] = ak.from_iter(np.random.rand(n_events))
         ew.append(**params)
         # calling it with the wrong total length should yeild an error
         with pytest.raises(AssertionError):
@@ -275,15 +275,15 @@ def test_remove_partial():
         # calling it with the right length should remove the right jet
         ParallelFormJets.remove_partial(paths, n_events)
         ew = Components.EventWise.from_file(paths[0])
-        for name in ["Event_n", finished_jet+"_InputIdx", "JetInputs_InputIdx"]:
+        for name in ["Event_n", finished_jet+"_Label", "JetInputs_Label"]:
             tst.assert_allclose(params[name], getattr(ew, name))
-        assert unfinished_jet+"_InputIdx" not in ew.columns
+        assert unfinished_jet+"_Label" not in ew.columns
         # doing it again should have no effect
         ParallelFormJets.remove_partial(paths, n_events)
         ew = Components.EventWise.from_file(paths[0])
-        for name in ["Event_n", finished_jet+"_InputIdx", "JetInputs_InputIdx"]:
+        for name in ["Event_n", finished_jet+"_Label", "JetInputs_Label"]:
             tst.assert_allclose(params[name], getattr(ew, name))
-        assert unfinished_jet+"_InputIdx" not in ew.columns
+        assert unfinished_jet+"_Label" not in ew.columns
 
 
 

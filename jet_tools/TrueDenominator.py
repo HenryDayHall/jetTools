@@ -96,19 +96,19 @@ def solution_to_jet(eventWise, idealised_jet_clusters=None, jet_name=None):
     # updated_dict will be replaced in the first batch
     updated_dict = None
     n_events = len(idealised_jet_clusters)
+    jet_list = []
     for event_n, jets_gids in enumerate(idealised_jet_clusters):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_index = event_n
-        jet = FormJets.Traditional(eventWise)
+        jet = FormJets.Partitional(eventWise)
         source_idx = eventWise.JetInputs_SourceIdx.tolist()
         for gids in jets_gids:
             if len(gids):
-                idxs = [source_idx.index(i) for i in gids]
-                jet._merge_complete_jet(idxs)
-        jet = jet.split()
-        updated_dict = FormJets.Traditional.create_updated_dict(jet, jet_name, event_n, eventWise, updated_dict)
-    updated_dict = {name: ak.from_iter(updated_dict[name]) for name in updated_dict}
+                labels = [source_idx.index(i) for i in gids]
+                jet.create_jet(labels)
+        jet_list.append(jet)
+    updated_dict = FormJets.create_jet_contents(jet_list)
     eventWise.append(**updated_dict)
 
 

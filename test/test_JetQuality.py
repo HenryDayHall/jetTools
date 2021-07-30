@@ -13,8 +13,7 @@ def test_sorted_masses():
     params = {}
     jet_name = "Jet"
     # event 0 is empty - no pairs
-    params['Jet_RootInputIdx'] = [[]]
-    params['Jet_InputIdx'] = [[]]
+    params['Jet_Label'] = [[]]
     params['Jet_Px'] = [[]]
     params['Jet_Py'] = [[]]
     params['Jet_Pz'] = [[]]
@@ -29,8 +28,7 @@ def test_sorted_masses():
     # only intrested in 0 1
     expected = []
     # event 1 has one untagged and one tagged jet - no pairs
-    params['Jet_RootInputIdx'] += [[[0], [3]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5]]]
     params['Jet_Px'] += [[[1, 1, 1], [2, 1, 1]]]
     params['Jet_Py'] += [[[1, 1, 1], [2, 1, 1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [2, 1, 1]]]
@@ -42,8 +40,7 @@ def test_sorted_masses():
     params['Jet_Child1'] += [[[1, -1, -1], [4, -1, -1]]]
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3]]]
     # event 2 has one untagged and two tagged jets - only the 0 1 pair
-    params['Jet_RootInputIdx'] += [[[0], [3], [7], [9]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]]]
     params['Jet_Px'] += [[[1, 1, 1], [3, 1, 1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Py'] += [[[1, 1, 1], [3, 1, 1], [-1, -1, -1], [-1, -1, -1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [3, 1, 1], [-1, -1, -1], [-1, -1, -1]]]
@@ -56,8 +53,7 @@ def test_sorted_masses():
     params['Jet_Parent'] += [[[-1, 0, 0], [-1, 3, 3], [7, -1, 7], [-1, 9, 9]]]
     expected.append(13)
     # event 3 has five tagged jet - the 4 with highest PT will contribute to every combination
-    params['Jet_RootInputIdx'] += [[[0], [3], [7], [10], [13]]]
-    params['Jet_InputIdx'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]]]
+    params['Jet_Label'] += [[[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]]]
     params['Jet_Px'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [1, 1, 1], [-1, -1, -1]]]
     params['Jet_Py'] += [[[1, 1, 1], [2, 2, 2], [-1, -1, -1], [1, 1, 1], [-1, -1, -1]]]
     params['Jet_Pz'] += [[[1, 1, 1], [1, 1, 1], [-1, -1, -1], [1, 1, 1], [3, 3, 3]]]
@@ -93,7 +89,7 @@ def test_quality_width_fraction():
         eventWise = lambda: None  # hack to get an object that can have attributes assigned
         # an empty dataset should raise a runtime error
         eventWise.selected_index = None
-        eventWise.Jet_InputIdx = []
+        eventWise.Jet_Label = []
         eventWise.Sorted_masses = []
         with pytest.raises(RuntimeError):
             found = JetQuality.quality_width(eventWise, jet_name)
@@ -102,7 +98,7 @@ def test_quality_width_fraction():
         with pytest.raises(RuntimeError):
             found = JetQuality.quality_width_fracton(eventWise, jet_name, 1.)
         # with 2 masses we should have a width
-        eventWise.Jet_InputIdx = list(range(2))
+        eventWise.Jet_Label = list(range(2))
         eventWise.Sorted_masses = np.array([1., 2.])
         found = JetQuality.quality_width(eventWise, jet_name, fraction=0.51)
         tst.assert_allclose(found, 1/2)
@@ -122,7 +118,7 @@ def test_quality_width_fraction():
         f_fraction_width = JetQuality.quality_width_fracton(eventWise, jet_name, 1., 0.4)
         tst.assert_allclose(f_fraction_width, [1/2, 1.])
         # with 3 masses the width should eb the smaller of the two distances
-        eventWise.Jet_InputIdx = list(range(3))
+        eventWise.Jet_Label = list(range(3))
         eventWise.Sorted_masses = np.array([1., 2., 5.])
         found = JetQuality.quality_width(eventWise, jet_name, fraction=0.4)
         tst.assert_allclose(found, 1./3.)
@@ -132,7 +128,7 @@ def test_quality_width_fraction():
         found = JetQuality.quality_fraction(eventWise, jet_name, 1., multiplier=.5)
         tst.assert_allclose(found, 3.)
         # if the width demands more masses than are avalible it should raise an error
-        eventWise.Jet_InputIdx = list(range(10))
+        eventWise.Jet_Label = list(range(10))
         eventWise.Sorted_masses = np.array([1., 2., 5.])
         with pytest.raises(RuntimeError):
             found = JetQuality.quality_width(eventWise, jet_name, fraction=0.4)

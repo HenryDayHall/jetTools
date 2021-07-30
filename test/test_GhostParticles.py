@@ -34,9 +34,9 @@ def test_create_jet_internals():
 
 def jet_ghost_tests(pseudojets, initial_indices, ghost_indices):
     # check that what has been returned makes sense
-    labels = list(pseudojets.InputIdx)
-    set_labels = set(labels)
-    assert len(set_labels) == len(labels)
+    labels = list(pseudojets.Label)
+    set_labels = set(labels) - {-1}
+    assert len(set_labels) == np.sum(pseudojets.Label != -1)
     assert len(initial_indices - set_labels) == 0
     assert len(set(ghost_indices) - set_labels) == 0
     parent = pseudojets.Parent
@@ -47,9 +47,10 @@ def jet_ghost_tests(pseudojets, initial_indices, ghost_indices):
     assert set(child2) - set_labels == {-1}
     # check the parent child relationships are correct
     remaining_labels = list(labels)
-    for root in pseudojets.root_jetInputIdxs:
-        root_index = labels.index(root)
-        assert parent[root_index] == -1
+    roots = np.where((pseudojets.Parent == -1) *
+                     (pseudojets.Label != -1))[0]
+    for root_index in roots:
+        root = labels[root_index]
         remaining_labels.remove(root)
         stack = [root_index]
         while stack:
@@ -75,7 +76,7 @@ def test_clustering_with_ghosts():
         ew = Components.EventWise(os.path.join(dir_name, name))
         ew.selected_index = 0
         ghost_indices, cluster_class = GhostParticles.clustering_with_ghosts(
-            FormJets.Traditional, 2)
+            FormJets.GeneralisedKT, 2)
         # start by finding some data to cluster
         floats = SimpleClusterSamples.two_degenerate['floats']
         # must put this into the eventwise as calling with
@@ -86,12 +87,12 @@ def test_clustering_with_ghosts():
         # now call the clustering algorithm
         pseudojets = cluster_class(ew)
         jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
-        pseudojets.assign_parents()
+        pseudojets.run()
         jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
         # try with non gridded
         ghost_indices, cluster_class = GhostParticles.clustering_with_ghosts(
-            FormJets.Traditional, 10, False)
-        pseudojets = cluster_class(ew, assign=True)
+            FormJets.GeneralisedKT, 10, False)
+        pseudojets = cluster_class(ew, run=True)
         jet_ghost_tests(pseudojets, initial_indices, ghost_indices)
 
 
@@ -267,7 +268,7 @@ def test_remove_particles_from_jets():
     contents["DogJet_Child1"] = [[[], [-1], [-1, 2, -1]]]
     contents["DogJet_Child2"] = [[[], [-1], [-1, 4, -1]]]
     contents["DogJet_Rapidity"] = [[[], [0.5], [0.1, 0.3, 0.4]]]
-    contents["DogJet_InputIdx"] = [[[], [1], [2, 3, 4]]]
+    contents["DogJet_Label"] = [[[], [1], [2, 3, 4]]]
     contents["DogJet_Tag"] = [[[], [10, 20], [34, 50]]]
     # check it manages an empty event
     contents["Event_n"] += [1]
@@ -275,7 +276,7 @@ def test_remove_particles_from_jets():
     contents["DogJet_Child1"] += [[]]
     contents["DogJet_Child2"] += [[]]
     contents["DogJet_Rapidity"] += [[]]
-    contents["DogJet_InputIdx"] += [[]]
+    contents["DogJet_Label"] += [[]]
     contents["DogJet_Tag"] += [[]]
     # what we want to remove
     remove = [1, 2]
@@ -303,12 +304,12 @@ def test_remove_particles_from_jets():
             assert len(values[0]) == 0
             assert len(values[1]) == 0
             tst.assert_allclose(values[2], [-1])
-        # only one value of rapidity/InputIdx should be left
+        # only one value of rapidity/Label should be left
         rapidity = eventWise.DogJet_Rapidity
         assert len(rapidity[0]) == 0
         assert len(rapidity[1]) == 0
         tst.assert_allclose(rapidity[2], [0.4])
-        inputidx = eventWise.DogJet_InputIdx
+        inputidx = eventWise.DogJet_Label
         assert len(inputidx[0]) == 0
         assert len(inputidx[1]) == 0
         tst.assert_allclose(inputidx[2], [4])
@@ -318,7 +319,7 @@ def test_remove_particles_from_jets():
         tst.assert_allclose(tags[1], [10, 20])
         tst.assert_allclose(tags[2], [34, 50])
         # test the right ghosts have been added
-        ghost_inputs = eventWise.GhostDogJet_InputIdx
+        ghost_inputs = eventWise.GhostDogJet_Label
         assert len(ghost_inputs[0]) == 0
         tst.assert_allclose(ghost_inputs[1], [1])
         tst.assert_allclose(ghost_inputs[2], [2])

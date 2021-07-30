@@ -84,7 +84,7 @@ def quality_width(eventWise, jet_name, fraction=0.15, mass_function='correct all
 
     """
     eventWise.selected_index = None
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     target_counts = int(np.ceil(fraction*n_events))
     masses = sorted_masses(eventWise, jet_name, mass_function, jet_pt_cut, max_tag_angle=None)
     if len(masses) < 2:
@@ -140,7 +140,7 @@ def quality_fraction(eventWise, jet_name, mass_of_obj, multiplier=125.,
 
     """
     eventWise.selected_index = None
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     masses = sorted_masses(eventWise, jet_name, mass_function, jet_pt_cut, max_tag_angle=max_tag_angle)
     if len(masses) < 2:
         msg = f"Not enough masses from {n_events} events"
@@ -194,7 +194,7 @@ def quality_width_fracton(eventWise, jet_name, mass_of_obj, fraction=0.15, multi
     if max_tag_angle is None:
         max_tag_angle = Constants.max_tagangle
     eventWise.selected_index = None
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     masses = sorted_masses(eventWise, jet_name, mass_function, jet_pt_cut,
                            max_tag_angle=max_tag_angle)
     if len(masses) < 2:

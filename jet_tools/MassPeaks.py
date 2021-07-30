@@ -37,9 +37,8 @@ def order_tagged_jets(eventWise, jet_name, filtered_event_idxs, ranking_variable
                             if len(t) > 0 and i in filtered_event_idxs])
     if len(tagged_idxs) == 0:
         return tagged_idxs
-    input_name = jet_name + '_InputIdx'
-    root_name = jet_name + '_RootInputIdx'
-    ranking_values = ak.flatten(eventWise.match_indices(jet_name+'_'+ranking_variable, root_name, input_name))
+    roots = getattr(eventWise, jet_name + "_Parent") == -1
+    ranking_values = ak.flatten(getattr(eventWise, jet_name+'_'+ranking_variable)[roots])
     order = np.argsort(ranking_values[tagged_idxs])
     return tagged_idxs[order]
 
@@ -70,16 +69,15 @@ def combined_jet_mass(eventWise, jet_name, jet_idxs, signal_background='both',
     except TypeError:
         pass
     if signal_background == 'both':  # jsut use the jet roots
-        input_name = jet_name + '_InputIdx'
-        root_name = jet_name + '_RootInputIdx'
-        px = eventWise.match_indices(jet_name+'_Px', root_name, input_name)[jet_idxs]
-        py = eventWise.match_indices(jet_name+'_Py', root_name, input_name)[jet_idxs]
-        pz = eventWise.match_indices(jet_name+'_Pz', root_name, input_name)[jet_idxs]
-        e = eventWise.match_indices(jet_name+'_Energy', root_name, input_name)[jet_idxs]
+        jet_roots = getattr(eventWise, jet_name + "_Parent") == -1
+        e = ak.flatten(getattr(eventWise, jet_name + "_Energy")[jet_roots])[jet_idxs]
+        px = ak.flatten(getattr(eventWise, jet_name + "_Px")[jet_roots])[jet_idxs]
+        py = ak.flatten(getattr(eventWise, jet_name + "_Py")[jet_roots])[jet_idxs]
+        pz = ak.flatten(getattr(eventWise, jet_name + "_Pz")[jet_roots])[jet_idxs]
     else:  # either signal or background
         # need to start by getting jet inputs
         source_idx = eventWise.JetInputs_SourceIdx
-        jet_inputs = ak.flatten(getattr(eventWise, jet_name + "_InputIdx")[jet_idxs])
+        jet_inputs = ak.flatten(getattr(eventWise, jet_name + "_Label")[jet_idxs])
         # convert to source_idxs
         jet_inputs = jet_inputs[jet_inputs < len(source_idx)]
         jet_inputs = set(source_idx[jet_inputs])
@@ -188,19 +186,27 @@ def smallest_angle_parings(eventWise, jet_name, filtered_event_idxs):
         return []
     elif num_tags == 2:
         return [tagged_idxs]
-    else:
-        input_name = jet_name + '_InputIdx'
-        root_name = jet_name + '_RootInputIdx'
-        phi = eventWise.match_indices(jet_name+'_Phi', root_name, input_name)[tagged_idxs]
-        rapidity = eventWise.match_indices(jet_name+'_Rapidity', root_name, input_name)[tagged_idxs]
-        points = np.concatenate((phi, rapidity), axis=1)
-        distances = scipy.spatial.distance.pdist(points)
-        closest = np.argmin(distances)
-        pairs = [inverse_condensed_indices(closest, num_tags)]
+    elif num_tags < 6:
+        jet_roots = getattr(eventWise, jet_name + "_Parent") == -1
+        phi = ak.flatten(getattr(eventWise, jet_name + "_Phi")[jet_roots])[tagged_idxs]
+        rapidity = ak.flatten(getattr(eventWise, jet_name + "_Rapidity")[jet_roots])[tagged_idxs]
+        rap_distances2 = scipy.spatial.distance.pdist(ak.unflatten(rapidity,
+                                                                   1, 0),
+                                                      metric='sqeuclidean')
+        rap_distances2 = scipy.spatial.distance.squareform(rap_distances2)
+        phi_distances2 = Components.angular_distance(phi,
+                                                     ak.unflatten(phi,
+                                                                  1, 0))**2
+        distances2 = rap_distances2 + phi_distances2
+        np.fill_diagonal(distances2, np.inf)
+        closest = np.unravel_index(np.argmin(distances2), distances2.shape)
+        pairs = [closest]
         if num_tags == 4:
             pairs.append(tuple(set(range(num_tags)) - set(pairs[0])))
         pairs = [[tagged_idxs[p[0]], tagged_idxs[p[1]]] for p in pairs]
         return pairs
+    else:
+        raise NotImplementedError
 
 
 def all_smallest_angles(eventWise, jet_name, jet_pt_cut):
@@ -227,7 +233,7 @@ def all_smallest_angles(eventWise, jet_name, jet_pt_cut):
 
     """
     eventWise.selected_index = None
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     pair_masses = []
     filtered_idxs = FormJets.filter_jets(eventWise, jet_name, jet_pt_cut)
     for event_n in range(n_events):
@@ -264,7 +270,7 @@ def all_jet_masses(eventWise, jet_name, jet_pt_cut=None, require_seperate=False)
 
     """
     eventWise.selected_index = None
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     all_masses = []
     filtered_idxs = FormJets.filter_jets(eventWise, jet_name, jet_pt_cut)
     for event_n in range(n_events):
@@ -348,7 +354,7 @@ def all_PT_pairs(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track_
     if jet_name + "_Tags" not in eventWise.columns:
         TrueTag.add_tags(eventWise, jet_name, max_tag_angle, np.inf)
         TrueTag.add_mass_share(eventWise, jet_name, np.inf)
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     # becuase we will use these to take indices from a numpy array they need to be lists 
     # not tuples
     pairs = [list(pair) for pair in itertools.combinations(range(4), 2)]
@@ -416,7 +422,7 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
     if tag_name not in eventWise.columns:
         TrueTag.add_tags(eventWise, jet_name, max_tag_angle, np.inf)
         TrueTag.add_mass_share(eventWise, jet_name, np.inf)
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     # becuase we will use these to take indices from a numpy array they need to be lists 
     # not tuples
     pairs = [list(pair) for pair in itertools.combinations(range(4), 2)]
@@ -493,7 +499,7 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
     if track_cut is None:
         track_cut = 2
     tag_name = jet_name + tag_type
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     combination_masses = []
     if additional_decay_pid is not None:
         additional = find_additional_decay_product(eventWise, additional_decay_pid)
@@ -546,7 +552,7 @@ def multiplicities(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
     if track_cut is None:
         track_cut = 2
     tag_name = jet_name + tag_type
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     num_jets = np.zeros(n_events, dtype=int)
     for event_n in range(n_events):
         if event_n % 100 == 0:
@@ -637,7 +643,7 @@ def all_b_mass(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
     if track_cut is None:
         track_cut = 2
     tag_name = jet_name + tag_type
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     all_tags = []
     for event_n in range(n_events):
         if event_n % 100 == 0:
@@ -664,7 +670,7 @@ def all_b_mass(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
 def plot_correct_scatter_axis(ax, jet_names, true_masses, recoed_masses, colours):
     scatter_params = dict(alpha=0.2, lw=0.)
     # decide on jet_shapes
-    jet_shapes = {'SpectralMean': '^', 'SpectralFull': 'v', 'Indicator': 'X', 'Traditional': 'o', 'Other': 'd'}
+    jet_shapes = {'Spectral': '^', 'IterativeCone': 'X', 'GeneralisedKT': 'o', 'Other': 'd'}
     shapes = [next(jet_shapes[key] for key in jet_shapes if key in name)
               for name in jet_names]
     for i, name in enumerate(jet_names):
@@ -829,7 +835,7 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
                     for pid in hard_event_pids}
     num_plots = sum(max_seperate.values())
 
-    n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_names[0]+'_Label'))
     if hard_event_peak_masses is None:
         hard_event_peak_masses = [None for _ in hard_event_pids]
     # prepare the hist parameters
@@ -916,7 +922,7 @@ def plot_correct_top(eventWise, jet_names, show=True,
     else:
         ax_function = plot_correct_means_axis
     num_plots = 3
-    n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_names[0]+'_Label'))
     # prepare the hist parameters
     if len(jet_names) == 3:
         colours = ['red', 'gray', 'blue']
@@ -1004,7 +1010,7 @@ def plot_all_jets(eventWise, jet_names, show=True, require_seperate=True):
     fig, ax = plt.subplots(1, 1)
     # get lobal inputs
     eventWise.selected_index = None
-    n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_names[0]+'_Label'))
     # prepare the hist parameters
     cmap = matplotlib.cm.get_cmap('tab10')
     colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
@@ -1058,7 +1064,7 @@ def plot_PT_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_tag_angl
     eventWise.selected_index = None
     heavy, light1, light2 = descendants_masses(eventWise)
     #PlottingTools.make_inputs_table(eventWise, jet_names, ax_array[2, 1], input_names)
-    n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_names[0]+'_Label'))
     labels = jet_names + ["heavy descendants", "light descendants 1", "light descendants 2"]
     cmap = matplotlib.cm.get_cmap('gist_rainbow')
     colours = [cmap(x) for x in np.linspace(0, 1, len(labels))]
@@ -1118,7 +1124,7 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
     fig, ax_array = plt.subplots(1, 3)
     # get lobal inputs
     eventWise.selected_index = None
-    n_events = len(getattr(eventWise, jet_names[0]+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_names[0]+'_Label'))
     cmap = matplotlib.cm.get_cmap('brg')
     colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
     all_masses = []
@@ -1181,7 +1187,7 @@ def all_doubleTagged_jets(eventWise, jet_name, jet_pt_cut=None):
 
     """
     eventWise.selected_index = None
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     masses = []
     filtered_idxs = FormJets.filter_jets(eventWise, jet_name, jet_pt_cut).tolist()
     for event_n in range(n_events):
@@ -1213,7 +1219,7 @@ def plot_doubleTagged_jets(eventWise, jet_name, show=True):
 
     """
     eventWise.selected_index = None
-    n_events = len(getattr(eventWise, jet_name+'_InputIdx'))
+    n_events = len(getattr(eventWise, jet_name+'_Label'))
     masses = all_doubleTagged_jets(eventWise, jet_name)
     plt.hist(masses, bins=50, label="Masses of fat jets")
     plt.title("Masses of fat jets")

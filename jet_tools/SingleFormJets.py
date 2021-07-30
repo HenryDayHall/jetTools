@@ -73,11 +73,11 @@ def define_inputs(eventWise):
     if InputTools.yesNo_question("Filter the tracks on pT or eta? "):
         pt_cut = InputTools.get_literal("What is the minimum pT of the tracks? ", float)
         eta_cut = InputTools.get_literal("What is the absolute maximum of the tracks? ", float)
-        pt_eta_cut = lambda *args: FormJets.filter_pt_eta(*args, min_pt=pt_cut, max_eta=eta_cut)
-        filter_functions = [FormJets.filter_ends, pt_eta_cut]
+        pt_eta_cut = lambda *args: FormJetInputs.filter_pt_eta(*args, min_pt=pt_cut, max_eta=eta_cut)
+        filter_functions = [FormJetInputs.filter_ends, pt_eta_cut]
     else:
-        filter_functions = [FormJets.filter_ends]
-    FormJets.create_jetInputs(eventWise, filter_functions=filter_functions, batch_length=BATCH_LENGTH)
+        filter_functions = [FormJetInputs.filter_ends]
+    FormJetInputs.create_jetInputs(eventWise, filter_functions=filter_functions, batch_length=BATCH_LENGTH)
     return eventWise
 
 
@@ -111,7 +111,7 @@ def pick_class_params():
     cluster_function = cluster_options[cluster_name]
     if cluster_name not in FormJets.cluster_classes:
         if cluster_name in ["Fast", "Home"]:
-            cluster_class = getattr(FormJets, "Traditional")
+            cluster_class = getattr(FormJets, "GeneralisedKT")
         else:
             raise NotImplementedError
     else:
@@ -264,7 +264,7 @@ def check_problem():
     params = {'DeltaR': 0.4, 'ExponentMultiplier': 0.1, 'NumEigenvectors': 2, 'Laplacien': 'symmetric', "AffinityType": 'linear', "WithLaplacienScaling": False, "CutoffDistance":  5.2, "Invarient": 'normed'}
     jet_name = "ProblemJet"
     params["jet_name"] = jet_name
-    FormJets.cluster_multiapply(eventWise, FormJets.SpectralFull, params, batch_length=BATCH_LENGTH)
+    FormJets.cluster_multiapply(eventWise, FormJets.Spectral, params, batch_length=BATCH_LENGTH)
 
 
 if __name__ == '__main__':
