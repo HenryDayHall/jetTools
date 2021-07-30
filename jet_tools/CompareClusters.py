@@ -148,7 +148,7 @@ def get_particle_jet_labels(eventWise, jet_name):
     n_events = len(labels)
     for event_n in range(n_events):
         eventWise.selected_index = event_n
-        for jet_n, jet in enumerate(getattr(eventWise, jet_name + "_InputIdx")):
+        for jet_n, jet in enumerate(getattr(eventWise, jet_name + "_Label")):
             for j in jet[jet < len(labels[event_n])]:
                 labels[event_n][j] = jet_n
     return labels
@@ -558,7 +558,7 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
         py = eventWise.Py
         pz = eventWise.Pz
         source_idx = eventWise.JetInputs_SourceIdx
-        input_idx = getattr(eventWise, jet_name + "_InputIdx")
+        input_idx = getattr(eventWise, jet_name + "_Label")
         tag_idx = eventWise.TagIndex
         event_jet_tags = getattr(eventWise, jet_name + "_Tags")
         seperate_here, matched_jets = match_jets(tag_idx, event_jet_tags, event_tags, 
@@ -925,7 +925,7 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
     if score_cols is None:
         score_cols = SCORE_COLS
     if variable_cols is None:
-        classes = ["Traditional", "SpectralMean", "SpectralFull", "Splitting", "Indicator"]
+        classes = ["GeneralisedKT", "Spectral", "IterativeCone"]
         variable_cols = set()
         for name in classes:
             variable_cols.update(getattr(FormJets, name).default_params.keys())
@@ -1152,7 +1152,7 @@ def filter_traditional(all_cols, variable_cols, score_cols, table):
         awkward array where each row represents a jet
         and each column is a hyperparameter
     """
-    exact = {"jet_class": "Traditional"}
+    exact = {"jet_class": "GeneralisedKT"}
     return filter_matching(all_cols, table, exact)
 
 
@@ -1352,9 +1352,8 @@ def plot_grid(all_cols, plot_column_names, plot_row_names, table):
     # give each of the clusters a random colour and marker shape
     # colours = np.random.rand(len(table)*4).reshape((len(table), 4))
     # colour each cluster by jet_class and AvePercentFound
-    class_colour_dict = {'SpectralFull': 'Blues', 'SpectralMean': 'Greens',
-                         'Splitting': 'Oranges', 'Indicator': 'Reds',
-                         'Traditional': 'Greys'}
+    class_colour_dict = {'Spectral': 'Blues', 'IterativeCone': 'Oranges',
+                         'GeneralisedKT': 'Reds'}
     colours = np.zeros((len(table), 4))
     for name in class_colour_dict:
         cmap = matplotlib.cm.get_cmap(class_colour_dict[name])

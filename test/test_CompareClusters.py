@@ -59,20 +59,20 @@ def test_get_best():
 
 
 def test_get_particle_jet_labels():
-    # will need JetInputs_Px jetName_InputIdx
+    # will need JetInputs_Px jetName_Label
     jet_name = "GoodDog"
     params = {}
     # an empty event will have no labels
     params["JetInputs_Px"] = [[]]
-    params[jet_name + "_InputIdx"] = [[]]
+    params[jet_name + "_Label"] = [[]]
     expected = [[]]
     # an event with one object and one jet
     params["JetInputs_Px"] += [[0.]]
-    params[jet_name + "_InputIdx"] += [[[0]]]
+    params[jet_name + "_Label"] += [[[0]]]
     expected += [[0]]
     # an event with two jets
     params["JetInputs_Px"] += [[0., 0.5, 0.1]]
-    params[jet_name + "_InputIdx"] += [[[2], [0, 1]]]
+    params[jet_name + "_Label"] += [[[2], [0, 1]]]
     expected += [[1, 1, 0]]
     params = {key: ak.from_iter(value) for key, value in params.items()}
     with TempTestDir("tst") as dir_name:
@@ -131,7 +131,7 @@ def test_get_detectable_comparisons():
     # will need TagIndex JetInputs_SourceIdx, DetectableTag_Leaves, DetectableTag_Roots
     # DetectableTag_Energy, DetectableTag_Px, DetectableTag_Py, DetectableTag_Pz
     # Energy Px Py Pz
-    # Jet_Parent, Jet_TagMass, Jet_InputIdx
+    # Jet_Parent, Jet_TagMass, Jet_Label
     # Jet_Energy, Jet_Px, Jet_Py, Jet_Pz
     # Jet_Tags
     # will create Jet_DistanceRapidity Jet_DistancePT Jet_DistancePhi
@@ -156,7 +156,7 @@ def test_get_detectable_comparisons():
     params["Jet_Pz"] = [ak.from_iter([])]
     params["Jet_Parent"] = [ak.from_iter([])]
     params["Jet_TagMass"] = [ak.from_iter([])]
-    params["Jet_InputIdx"] = [ak.from_iter([])]
+    params["Jet_Label"] = [ak.from_iter([])]
     params["Jet_Tags"] = [ak.from_iter([])]
     expected_distances = [[[], [], []]]
     expected_sig = [[]]
@@ -181,7 +181,7 @@ def test_get_detectable_comparisons():
     params["Jet_Pz"] += [ak.from_iter([])]
     params["Jet_Parent"] += [ak.from_iter([])]
     params["Jet_TagMass"] += [ak.from_iter([])]
-    params["Jet_InputIdx"] += [ak.from_iter([])]
+    params["Jet_Label"] += [ak.from_iter([])]
     params["Jet_Tags"] += [ak.from_iter([])]
     expected_distances += [[[np.nan, np.nan], [np.nan, np.nan], [np.nan, np.nan]]]
     expected_sig += [[np.nan, np.nan]]
@@ -197,7 +197,7 @@ def test_get_detectable_comparisons():
     params["DetectableTag_Px"] += [ak.from_iter([0., 0.])] * repeat
     params["DetectableTag_Py"] += [ak.from_iter([1., -1.])] * repeat
     params["DetectableTag_Pz"] += [ak.from_iter([3., 4.])] * repeat
-    # InputIdx                             0   1   2   3   4   5   6   7   8
+    # Label                             0   1   2   3   4   5   6   7   8
     params["Energy"] += [ak.from_iter([3., 4., 4., 2., 1.,10., 6., 9., 6.])] * repeat
     params["Px"] +=     [ak.from_iter([0., 1.,-1., 2., 1., 0.,-1., 0., 5.])] * repeat
     params["Py"] +=     [ak.from_iter([0., 0., 3., 0.,-2.,-1., 0., 0., 0.])] * repeat
@@ -208,7 +208,7 @@ def test_get_detectable_comparisons():
     params["Jet_Pz"] = [ak.from_iter([[2., 1., 3.], [4.], [1., 1., 0.]])] * repeat
     params["Jet_Parent"] += [ak.from_iter([[10, 10, -1], [-1], [-1, 40, 40]])] * repeat
     params["Jet_TagMass"] += [ak.from_iter([[1., 0.], [0., 1.]])] * repeat
-    params["Jet_InputIdx"] += [ak.from_iter([[1, 2, 10], [3], [40, 4, 5]])] * repeat
+    params["Jet_Label"] += [ak.from_iter([[1, 2, 10], [3], [40, 4, 5]])] * repeat
     # a perfect event should return a perfect score
     params["Jet_Tags"] += [ak.from_iter([[3], [4], []])]
     expected_distances += [[[0, 0], [0, 0], [0, 0]]]
@@ -295,7 +295,7 @@ def test_append_scores():
     # set up as for filter jets
     params = {}
     # event 0
-    params['Jet_InputIdx'] = [ak.from_iter([])]
+    params['Jet_Label'] = [ak.from_iter([])]
     params['Jet_Parent'] = [ak.from_iter([])]
     params['Jet_Child1'] = [ak.from_iter([])]
     params['Jet_PT'] =     [ak.from_iter([])]
@@ -309,7 +309,7 @@ def test_append_scores():
     params['JetInputs_SourceIdx'] = [ak.from_iter([])]
     params['TagIndex'] = [ak.from_iter([])]
     # event 1
-    params['Jet_InputIdx'] = [ak.from_iter([[0], [1, 2, 3, 4, 5]])]
+    params['Jet_Label'] = [ak.from_iter([[0], [1, 2, 3, 4, 5]])]
     params['Jet_Parent'] += [ak.from_iter([[-1], [-1, 1, 1, 2, 2]])]
     params['Jet_Child1'] += [ak.from_iter([[-1], [1, 2, -1, -1, -1]])]
     params['Jet_PT'] +=     [ak.from_iter([[50.,], [0.2, 0.1, 0., 0., .1]])]
@@ -323,7 +323,7 @@ def test_append_scores():
     params['MCPID'] +=    [ak.from_iter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
     params['TagIndex'] += [ak.from_iter([1, 6])]
     # event 2
-    params['Jet_InputIdx'] = [ak.from_iter([[0], [1, 2, 3]])]
+    params['Jet_Label'] = [ak.from_iter([[0], [1, 2, 3]])]
     params['Jet_Parent'] += [ak.from_iter([[-1], [-1, 1, 1]])]
     params['Jet_Child1'] += [ak.from_iter([[-1], [1, -1, -1]])]
     params['Jet_PT'] +=     [ak.from_iter([[50.,], [21., 0.1, 0.]])]
@@ -373,11 +373,11 @@ def test_tabulate_scores():
         save_name2 = "test2.parquet"
         ew1 = Components.EventWise(os.path.join(dir_name, save_name1))
         ew1.append_hyperparameters(**params1)
-        ew1.append(DogJet_InputIdx = ak.from_iter([[]]))
+        ew1.append(DogJet_Label = ak.from_iter([[]]))
         path1 = os.path.join(dir_name, save_name1)
         ew2 = Components.EventWise(os.path.join(dir_name, save_name2))
         ew2.append_hyperparameters(**params2)
-        ew2.append(CatJet_InputIdx = ak.from_iter([[]]))
+        ew2.append(CatJet_Label = ak.from_iter([[]]))
         path2 = os.path.join(dir_name, save_name2)
         all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores([path1, path2])
         assert len(all_cols) == len(table[0])

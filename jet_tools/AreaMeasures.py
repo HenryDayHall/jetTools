@@ -4,7 +4,7 @@ import scipy.spatial
 import awkward as ak
 from matplotlib import pyplot as plt
 import numpy as np
-from jet_tools import FormShower, TrueTag, FormJets, Components, PlottingTools
+from jet_tools import FormShower, TrueTag, Components, PlottingTools
 import jet_tools
 
 
@@ -182,7 +182,7 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
         if signal_only:
             source_idx = eventWise.JetInputs_SourceIdx
             detectable = eventWise.DetectableTag_Leaves
-            input_idxs = getattr(eventWise, jet_name+"_InputIdx")[tagged]
+            input_idxs = getattr(eventWise, jet_name+"_Label")[tagged]
             signal = ak.from_iter([[False if idx >= len(source_idx)  # not signal if not source
                                         else source_idx[idx] in detectable
                                         for idx in jet]
@@ -270,8 +270,7 @@ def plot_jet_v_shower(eventWise, jet_name, silent=False, colour='PT', ax=None, s
             if not set(quarks_in_jet).issubset(eventWise.TagIndex):
                 raise RuntimeError
             if colour == 'PT':
-                input_root = getattr(eventWise, jet_name + "_RootInputIdx")[jet_n, 0]
-                jet_root = getattr(eventWise, jet_name + "_InputIdx")[jet_n] == input_root
+                jet_root = getattr(eventWise, jet_name + "_Parent")[jet_n] == -1
                 colour_var.append(getattr(eventWise, jet_name + "_PT")[jet_n, jet_root][0])
             if colour == 'track multiplicity':
                 child1 = getattr(eventWise, jet_name + "_Child1")[jet_n]

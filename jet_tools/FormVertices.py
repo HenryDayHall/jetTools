@@ -201,7 +201,7 @@ def find_vertices(eventWise, jet_name, vertex_name, batch_length=np.inf, thresho
     """
     jet_vertex_name = f"{jet_name}_{vertex_name}Vertex"
     assignment_name = f"{jet_name}_{vertex_name}Assignment"
-    jet_inputidx_name = jet_name + "_InputIdx"
+    jet_inputidx_name = jet_name + "_Label"
     eventWise.selected_index = None
     n_events = len(getattr(eventWise, jet_inputidx_name))
     vertex_locations = getattr(eventWise, jet_vertex_name, ak.from_iter([]))

@@ -90,8 +90,8 @@ def test_add_tags_particles():
     params = {}
     jet_name = "Jet"
     # event 0
-    params['Jet_InputIdx'] = [ak.from_iter([])]
-    params['Jet_RootInputIdx'] = [ak.from_iter([])]
+    params['Jet_Label'] = [ak.from_iter([])]
+    params['Jet_Parent'] = [ak.from_iter([])]
     params['Jet_Phi'] = [ak.from_iter([])]
     params['Jet_Rapidity'] = [ak.from_iter([])]
     params['Jet_Energy'] = [ak.from_iter([])]
@@ -103,8 +103,8 @@ def test_add_tags_particles():
     params['MCPID'] = [ak.from_iter([])]
     params['DetectableTag_Roots'] = [ak.from_iter([])]
     # event 1
-    params['Jet_InputIdx'] += [ak.from_iter([[0, 1, 2], [3, 4, 5]])]
-    params['Jet_RootInputIdx'] += [ak.from_iter([[0], [4]])]
+    params['Jet_Label'] += [ak.from_iter([[0, 1, 2], [3, 4, 5]])]
+    params['Jet_Parent'] += [ak.from_iter([[1, -1, 1], [1, -1, 1]])]
     params['Jet_Phi'] += [ak.from_iter([[0., 1., 1.], [1., np.pi, 1.]])]
     params['Jet_Rapidity'] += [ak.from_iter([[0., 1., 1.], [1., 2., 1.]])]
     params['Jet_Energy'] += [ak.from_iter([[1., 1., 1.], [1., 1., 1.]])]
@@ -203,13 +203,12 @@ def test_add_inheritance():
     params = {}
     jet_name = "Jet"
     # event 0
-    params['Jet_InputIdx'] = [ak.from_iter([])]
+    params['Jet_Label'] = [ak.from_iter([])]
     params['Jet_Parent'] = [ak.from_iter([])]
     params['Jet_Energy'] = [ak.from_iter([])]
     params['Jet_Px'] = [ak.from_iter([])]
     params['Jet_Py'] = [ak.from_iter([])]
     params['Jet_Pz'] = [ak.from_iter([])]
-    params['Jet_RootInputIdx'] = [ak.from_iter([])]
     params['Children'] = [ak.from_iter([])]
     params['Parents'] = [ak.from_iter([])]
     params['MCPID'] = [ak.from_iter([])]
@@ -218,8 +217,7 @@ def test_add_inheritance():
     params['TagIndex'] = [ak.from_iter([])]
     # event 1
     params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(11))]
-    params['Jet_RootInputIdx'] += [ak.from_iter([[101], [102]])]
-    params['Jet_InputIdx'] += [ak.from_iter([[0, 101, 2], [102, 4, 5]])]
+    params['Jet_Label'] += [ak.from_iter([[0, 101, 2], [102, 4, 5]])]
     params['Jet_Parent'] += [ak.from_iter([[101, -1, 101], [-1, 102, 102]])]
     params['Jet_Energy'] += [ak.from_iter([[30., 10., 20.], [70., 20., 10.]])]
     params['Jet_Px'] += [ak.from_iter([[3., 0., 2.], [1., 2., -1.]])]
@@ -258,7 +256,7 @@ def test_add_mass_share():
     params = {}
     jet_name = "Jet"
     # event 0
-    params['Jet_InputIdx'] = [ak.from_iter([])]
+    params['Jet_Label'] = [ak.from_iter([])]
     params['Energy'] = [ak.from_iter([])]
     params['Px'] = [ak.from_iter([])]
     params['Py'] = [ak.from_iter([])]
@@ -270,7 +268,7 @@ def test_add_mass_share():
     params['TagIndex'] = [ak.from_iter([])]
     # event 1
     params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(6))]
-    params['Jet_InputIdx'] += [ak.from_iter([[0, 101, 2], [102, 4, 5]])]
+    params['Jet_Label'] += [ak.from_iter([[0, 101, 2], [102, 4, 5]])]
     params['Energy'] += [ak.from_iter([30., 10., 20., 70., 20., 10., 45., 56., 40., 25.])]
     params['Px'] += [ak.from_iter([3., 0., 2., 1., 2., -1., 0., 3., -1., 0.])]
     params['Py'] += [ak.from_iter([3., 0., 2., 2., 2., 1., -1., -3., 0., -1.])]

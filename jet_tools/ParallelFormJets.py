@@ -391,7 +391,7 @@ def remove_partial(all_paths, expected_length=None):
             assert length == expected_length
         jets = FormJets.get_jet_names(ew)
         too_short = [name + '_' for name in jets
-                     if len(getattr(ew, name + "_InputIdx")) < length]
+                     if len(getattr(ew, name + "_Label")) < length]
         for name in too_short:
             ew.remove_prefix(name)
         ew.write()
@@ -505,7 +505,7 @@ scan_checkpoint_final = dict(
                             AffinityType=['linear', 'inverse', 'exponent'],
                             AffinityExp=[1., 2.],
                             )
-fix_checkpoint_final = dict(ExpofPTPosition='eigenspace',
+fix_checkpoint_final = dict(ExpofPTPosition='embedding',
                             PhyDistance='taxicab')
 # Traditional -----------------------------
 
@@ -590,11 +590,6 @@ def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_paramet
         if not given the events are not scored
     irc_prep: bool
         should the file be preped for irc calculations?
-
-    Returns
-    -------
-    time_remaining : float
-        estimate for how long it would take to finish this scan.
     
     """
     if isinstance(scan_parameters, str):
@@ -709,12 +704,12 @@ def benchmark_inputs():
     params = {"DeltaR": .4, "ExpofPTMultiplier": -1, 
               "ExpofPTFormat": "min", "PhyDistance": "angular"}
     param_list.append(params)
-    class_list.append(FormJets.Traditional)
+    class_list.append(FormJets.GeneralisedKT)
     name_list.append("AntiKTp8Jet")
     params = {"DeltaR": .8, "ExpofPTMultiplier": -1, 
               "ExpofPTFormat": "min", "PhyDistance": "angular"}
     param_list.append(params)
-    class_list.append(FormJets.Traditional)
+    class_list.append(FormJets.GeneralisedKT)
     # show spectral
     params = {'CombineSize': 'sum',
               'DeltaR': 1.28,
@@ -733,7 +728,7 @@ def benchmark_inputs():
               'EigenvalueLimit': np.inf}
     name_list.append("ShowSpectralJet")
     param_list.append(param_list)
-    class_list.append(FormJets.SpectralFull)
+    class_list.append(FormJets.Spectral)
     return name_list, class_list, param_list
 
 

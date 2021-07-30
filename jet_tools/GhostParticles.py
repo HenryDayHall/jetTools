@@ -1,13 +1,16 @@
 """ Compare physical properties of jets and showers """
 import awkward as ak
 import numpy as np
-from jet_tools import FormJets, Components
+np.random.seed(1)  # 1 
+from jet_tools import Components
+from jet_tools import FormJets
 import jet_tools
 
-def create_jet_internals(energy, px, py, pz, rapidity, phi):
+def create_jet_internals(energy, px, py, pz,
+                         rapidity=None, phi=None, labels=None):
     """ For a requested set of particle 4 momentum, rapidity, and phi
     create the list structure that would be needed to place those particles
-    into FormJets.PseudoJet object
+    into FormJets.Clustering object
 
     Parameters
     ----------
@@ -19,25 +22,28 @@ def create_jet_internals(energy, px, py, pz, rapidity, phi):
         List of py values of the the desired particles
     pz : array of floats
         List of pz values of the the desired particles
-    rapidity : array of floats
+    rapidity : array of floats (optional)
         List of rapidity values of the the desired particles
-    phi : array of floats
+    phi : array of floats (optional)
         List of phi values of the the desired particles
+    labels : array of ints (optional)
+        List of labels to give the new particles,
+        if not given negative numbers below -2 will be assigned
 
     Returns
     -------
-    particle_inputidxs : numpy array of ints
-        the InputIdx given to the new particles, will always be < -1
+    labels : numpy array of ints
+        the Label given to the new particles
     new_ints : list of list of ints
         the list of list of ints for the new particles,
-        in the same format as in FormJets.PseudoJet._ints
+        in the same format as in the input to FormJets.Agglomerative
     new_floats : list of list of floats
         the list of list of floats for the new particles,
-        in the same format as in FormJets.PseudoJet._floats
+        in the same format as in the input to FormJets.Agglomerative
     
     """
     # jets.int_columns = 
-    #["Pseudojet_InputIdx",
+    #["Pseudojet_Label",
     # "Pseudojet_Parent", "Pseudojet_Child1", "Pseudojet_Child2",
     # "Pseudojet_Rank"]
     # jets.float_columns = 
@@ -52,19 +58,23 @@ def create_jet_internals(energy, px, py, pz, rapidity, phi):
     # "Pseudojet_Size"]
     # check the jet interals have the shape you expected
     num_ints = 5
-    # give the particles a set of inputidxs that are negative
+    # give the particles a set of labels that are negative
     num_additions = px.shape[0]
-    particle_inputidxs = np.arange(-2, -num_additions - 2, -1)
-    #particle_inputidxs = np.arange(num_additions) + 10000
-    new_ints = [[i] + [-1]*(num_ints-1) for i in particle_inputidxs]
+    if labels is None:
+        labels = np.arange(-2, -num_additions - 2, -1)
+    new_ints = [[i] + [-1]*(num_ints-1) for i in labels]
+    if phi is None:
+        phi, pt = Components.pxpy_to_phipt(px, py)
+    else:
+        _, pt = Components.pxpy_to_phipt(px, py)
+    if rapidity is None:
+        rapidity = Components.ptpze_to_rapidity(pt, pz, energy)
     # work out the float values
-    _, pt = Components.pxpy_to_phipt(px, py)
     new_floats = [pt, rapidity, phi, energy, px, py, pz,
                   np.zeros(num_additions),  # Join distance
                   np.ones(num_additions)]  # Size
     new_floats = list(map(list, zip(*new_floats)))
-    # recreating jets from scratch might be safer....
-    return particle_inputidxs, new_ints, new_floats
+    return labels, new_ints, new_floats
 
 
 def generate_ghost_grid(spacing):
@@ -148,54 +158,73 @@ def generate_ghost_random(number):
     energy = np.sqrt(3)  # make them massless
     energy = np.full_like(pz, energy)
     # now make them low momentum
-    delta = 1e-20
+    delta = 1e-10
     px *= delta
     py *= delta
     pz *= delta
     energy *= delta
     return energy, px, py, pz, rapidity, phi
 
-def clustering_with_ghosts(clustering_algorithm, spacing):
+
+def clustering_with_ghosts(clustering_algorithm, variable, on_grid=True):
     """ Alter the clustering algorithm so that the init
     method also adds ghost particles. It can then be used as before.
 
     Parameters
     ----------
-    clustering_algorithm : class inheriting from FormJets.PseudoJet
+    clustering_algorithm : class inheriting from FormJets.Agglomerative
         the clustering algorithm to be modified.
-    spacing : float
-        the spacing of the grid
+    variable : float
+        if on_grid is True; the spacing of the grid
+        else; the number of particles
+    on_grid : bool
+        should the ghosts be on a grid?
+        if this is False they will be randomly distributed
 
     Returns
     -------
-    particle_inputidxs : numpy array of ints
-        the InputIdx given to the new particles, will always be negative
-    clustering_algorithm : class inheriting from FormJets.PseudoJet
+    particle_labels : numpy array of ints
+        the Label given to the new particles, will always be negative
+    clustering_algorithm : class inheriting from FormJets.Agglomerative
         the modified clustering algorithm
     
     """
-    particles = generate_ghost_grid(spacing)
-    particle_inputidxs, new_ints, new_floats = create_jet_internals(*particles)
+    particle_labels = []
+    if on_grid:
+        # thent he floats and ints will be the same every time
+        # so we can pre-generate
+        particles = generate_ghost_grid(variable)
+        particle_labels, grid_ints, grid_floats = \
+            create_jet_internals(*particles)
+    else:  # we still need input idxs, which wil not change
+        particles = generate_ghost_random(variable)
+        particle_labels, _, _ = create_jet_internals(*particles)
     
     class GhostCluster(clustering_algorithm):
-        def __init__(self, *args, **kwargs):
-            # if the ints and floats are specified then
-            # this jet is calling itself from split
-            if 'ints_floats' not in kwargs:
-                # if assign has been called, need to block it and call later
-                assign = kwargs.get('assign', False)
-                kwargs['assign'] = False
-                # now do normal init
-                super().__init__(*args, **kwargs)
-                # using the ints and floats generated here, init again
-                # it's very important to make a copy of new_ints and new_floats, 
-                # or the behavior will be weird as fuck
-                ints = self._ints + [row[:] for row in new_ints]
-                floats = self._floats + [row[:] for row in new_floats]
-                kwargs['ints_floats'] = (ints, floats)
-                kwargs['assign'] = assign
-            super().__init__(*args, **kwargs)
-    return particle_inputidxs, GhostCluster
+        def create_int_float_tables(self, start_ints, start_floats):
+            no_start_parent = [row[self._col_num["Parent"]] == -1
+                               for row in start_ints]
+            # if some partents have been assigned the clustering
+            # is already complete
+            if np.all(no_start_parent) and len(no_start_parent) > 1:
+                # also, if there is only one particle it is either a 
+                # single particle jet or unclusterable anyway,
+                if not on_grid:
+                    # then the floats and ints will differ each time
+                    particles = generate_ghost_random(variable)
+                    _, random_ints, random_floats = \
+                        create_jet_internals(*particles)
+                    start_ints = list(start_ints) + random_ints
+                    start_floats = list(start_floats) + random_floats
+                else:
+                    # it's very important to make a copy of
+                    # new_ints and new_floats,
+                    # or the behavior will be weird as fuck
+                    start_ints = start_ints + [row[:] for row in grid_ints]
+                    start_floats = start_floats + [row[:]
+                                                   for row in grid_floats]
+            return super().create_int_float_tables(start_ints, start_floats)
+    return particle_labels, GhostCluster
 
 
 def extract_particles_from_tree(labels, old_parents, old_child1, old_child2,
@@ -275,7 +304,7 @@ def extract_particles_from_tree(labels, old_parents, old_child1, old_child2,
     return keep_mask, new_parents, new_child1, new_child2
 
 
-def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
+def remove_particles_from_jets(eventWise, particle_labels, prefix="Ghost",
                                silent=False):
     """ Assume that some of the jets in the eventWise contain ghost particles.
     Rewrite the eventwise to create seperate ghost lists.
@@ -284,19 +313,19 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
     jet_names = FormJets.get_jet_names(eventWise)
     new_content = {}
     remove_cols = []
-    particle_inputidxs = set(particle_inputidxs)
+    particle_labels = set(particle_labels)
     for jet_name in jet_names:
         if jet_name.startswith(prefix):
             continue
-        print(jet_name)
         eventWise.selected_index = None
         # some columns
-        input_col = jet_name + "_InputIdx"
+        input_col = jet_name + "_Label"
         input_idxs = getattr(eventWise, input_col)
         # check this jet actually contains ghosts
         set_event_0 = set(ak.flatten(input_idxs[0]))
-        if not set_event_0.intersection(particle_inputidxs):
+        if not set_event_0.intersection(particle_labels):
             continue
+        print(jet_name)
         # else it contins ghosts and we should rewrite this
         # non trivial columns that need fixing
         parent_col = jet_name + "_Parent"
@@ -325,7 +354,7 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
             print(f"{event_n/num_events:.0%}", end='\r')
             num_jets = len(input_idxs[event_n])
             for jet_n in range(num_jets):
-                ghost_mask = [i in particle_inputidxs 
+                ghost_mask = [i in particle_labels 
                               for i in input_idxs[event_n, jet_n]]
                 ghosts[event_n].append(ghost_mask)
                 try:
@@ -334,8 +363,8 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
                                                     old_parents[event_n, jet_n],
                                                     old_child1[event_n, jet_n],
                                                     old_child2[event_n, jet_n],
-                                                    particle_inputidxs)
-                except:
+                                                    particle_labels)
+                except Exception as e:
                     jet_tools.st()
                 ghost_free[event_n].append(keep_mask)
                 new_parents[event_n].append(parents)
@@ -368,8 +397,10 @@ def remove_particles_from_jets(eventWise, particle_inputidxs, prefix="Ghost",
     eventWise.append(**new_content)
 
 
-def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm, dict_jet_params={},
-                       jet_name=None, batch_length=100, silent=False, spacing=0.1):
+def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm,
+                                   dict_jet_params={}, jet_name=None,
+                                   batch_length=100, silent=False,
+                                   variable=0.1, on_grid=True):
     """
     Apply a clustering algorithm to many events, 
     also incluse ghost particles to get jet areas.
@@ -393,9 +424,14 @@ def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm, dict_jet_params
         should print statments indicating progrss be suppressed?
         useful for running in parallel
         (Default value = False)
-    spacing : float
-        spacing of the ghost particles
+    variable : float
+        if on_grid is True; the spacing of the grid
+        else; the number of particles
         (Default value = 0.1)
+    on_grid : bool
+        should the ghosts be on a grid?
+        if this is False they will be randomly distributed
+        (Default value = True)
 
     Returns
     -------
@@ -403,7 +439,7 @@ def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm, dict_jet_params
         All events in the eventWise have been clustered
 
     """
-    particle_inputidxs, cluster_algorithm = clustering_with_ghosts(cluster_algorithm, spacing)
+    particle_labels, cluster_algorithm = clustering_with_ghosts(cluster_algorithm, variable, on_grid)
     clustered = FormJets.cluster_multiapply(eventWise=eventWise,
                                             cluster_algorithm=cluster_algorithm,
                                             dict_jet_params=dict_jet_params,
@@ -412,6 +448,6 @@ def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm, dict_jet_params
                                             silent=silent)
     if not silent:
         print("Clustering finished, removing ghosts")
-    remove_particles_from_jets(eventWise, particle_inputidxs, silent=silent)
+    remove_particles_from_jets(eventWise, particle_labels, silent=silent)
     return clustered
 

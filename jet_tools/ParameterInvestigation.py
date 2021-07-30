@@ -528,10 +528,10 @@ def plot_phys_overall(eventWise, *jet_names):
 
 
 
-# Eigenspace distance ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# Embeddingspace distance ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def create_eigenvectors(eventWise, jet_params):
     """
-    Create and return the initial eigenspace and eigenvectors.
+    Create and return the initial embedding and eigenvectors.
     The jet params relevent to this are;
     PhyDistance, AffinityType, CutoffDistance, CutoffKNN, Laplacien, ExpOfPTMultiplier
     SpectralMean will be used.
@@ -547,19 +547,21 @@ def create_eigenvectors(eventWise, jet_params):
     Returns
     -------
     eigenvalues : list of numpy arrays of floats
-        Non trivial eigenvalues for inital eigenspace
+        Non trivial eigenvalues for inital embedding
 
     eigenvectors : list of numpy arrays of floats
-        Non trivial eigenvectors for inital eigenspace
+        Non trivial eigenvectors for inital embedding
 
     """
     eventWise.selected_index = None
-    eigenvectors = []; eigenvalues = []
+    eigenvectors = []
+    eigenvalues = []
     for event_n in range(len(eventWise.X)):
         eventWise.selected_index = event_n
-        jets = FormJets.SpectralMean(eventWise, assign=False, dict_jet_params=jet_params)
-        eigenvalues.append(np.array(jets.eigenvalues).flatten())
-        eigenvectors.append(np.copy(jets.embeddingspace))
+        jets = FormJets.Spectral(eventWise, run=False, dict_jet_params=jet_params)
+        jets.debug_run()
+        eigenvalues.append(np.array(jets.debug_data['eigenvalues'][0]).flatten())
+        eigenvectors.append(np.copy(jets.debug_data['embedding'][0]))
         del jets
     return eigenvalues, eigenvectors
 
@@ -610,7 +612,7 @@ def append_eig_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
         # add the hyper parameters
         for key in params:
             new_hyper[name+'_'+key] = params[key]
-        # get the eigenspace
+        # get the embedding
         eigenvalue_name = name + "_InitialEigenvalues"
         eigenvector_name = name + "_InitialEigenvectors"
         if eigenvalue_name not in eventWise.columns:
@@ -962,250 +964,252 @@ def eig_jets():
 
 
 # affinity cutoff ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-
-def get_isolated(is_linked, labels):
-    isolated = []
-    percent_isolated = []
-    for linked, lab in zip(is_linked, labels):
-        # particles in the b-jet have a positive diagonal
-        in_bjet = np.diag(lab)
-        # we are intrested in how many partices are in the same b-jet and have stayed linked
-        # particles not in the b-jet are never considered isolated
-        local = np.full_like(in_bjet, False)
-        # having only one b jet particle is a special case,
-        if np.sum(in_bjet) == 1:
-            # if the b jet is linked to itself then it is not isolated
-            local[in_bjet] = ~linked[in_bjet, in_bjet]
-            # there is nothing else it would eb meaningful for it to be conencted to
-        else:
-            connected_in_b = np.logical_and(linked[in_bjet], lab[in_bjet])
-            # each row of this will have at least one positive value,
-            # due to the particles connection to itself
-            # if it only has one positive value then it is isolated
-            local[in_bjet] += np.sum(connected_in_b, axis=1) < 2
-        isolated.append(local)
-        percent_isolated.append(np.sum(local)/np.sum(in_bjet))
-    return isolated, percent_isolated
-
-
-def get_linked(eventWise, jet_params):
-    n_events = len(eventWise.JetInputs_SourceIdx)
-    is_linked = []
-    percent_sparcity = []
-    CutoffDistance = jet_params["CutoffDistance"]
-    CutoffKNN = jet_params["CutoffKNN"]
-    for event_n in range(n_events):
-        eventWise.selected_index = event_n
-        jets = FormJets.Traditional(eventWise, jet_params, assign=False)
-        distances2 = jets._distances2
-        # although distances2 can have a non-zero diagonal this is never meaningful
-        np.fill_diagonal(distances2, 0.)
-        # distances2 only has the lower triangle filled in
-        upper_triangle = np.triu_indices_from(distances2)
-        distances2[upper_triangle] = distances2.T[upper_triangle]
-        local = np.ones_like(distances2, dtype=bool)
-        if CutoffKNN is not None:
-            local[~FormJets.knn(distances2, CutoffKNN)] = False
-        if CutoffDistance is not None:
-            max_distance2 = CutoffDistance**2
-            local[distances2 > max_distance2] = False
-        is_linked.append(local)
-        percent_sparcity.append(np.sum(~is_linked[-1])/(len(distances2)**2))
-    return is_linked, percent_sparcity
-
-
-def append_cutoff_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
-    """
-    
-
-    Parameters
-    ----------
-    eventWise :
-        
-    jet_names :
-        
-    jet_param_list :
-        
-    duration :
-         (Default value = np.inf)
-
-    Returns
-    -------
-
-    """
-    if isinstance(eventWise, str):
-        eventWise_path = eventWise
-        eventWise = Components.EventWise.from_file(eventWise_path)
-    else:
-        eventWise_path = os.path.join(eventWise.dir_name, eventWise.save_name)
-    end_time = time.time() + duration
-    print("Making global data")
-    eventWise.selected_index = None
-    if "JetInputs_PairLabels" not in eventWise.columns:
-        labels = label_parings(eventWise)
-        eventWise.append(JetInputs_PairLabels=ak.from_iter(labels))
-    else:
-        labels = eventWise.JetInputs_PairLabels
-        # these have to be made into lists, else they don't work as masks
-        labels = [np.array(lab, dtype=bool) for lab in labels.tolist()]
-    eventWise.selected_index = None
-    if "JetInputs_PairCrossings" not in eventWise.columns:
-        crossings = label_crossings(labels)
-        eventWise.append(JetInputs_PairCrossings=ak.from_iter(crossings))
-    else:
-        crossings = eventWise.JetInputs_PairCrossings
-        # these have to be made into lists, else they don't work as masks
-        crossings = [np.array(cross, dtype=bool) for cross in crossings.tolist()]
-    eventWise.selected_index = None
-    num_configureations = len(jet_names)
-    save_interval = 5
-    print("Done with global data")
-    new_content = {}
-    new_hyper = {}
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        for i, (name, params) in enumerate(zip(jet_names, jet_param_list)):
-            if time.time() > end_time:
-                break
-            print(f"{i/num_configureations:.1%} {name}" + " "*10, end='\r', flush=True)
-            # add the hyper parameters
-            for key in params:
-                new_hyper[name+'_'+key] = params[key]
-            # get the links
-            linked_name = name + "_Linked"
-            sparcity_name = name + "_Sparcity"
-            if linked_name not in eventWise.columns:
-                eventWise.selected_index = None
-                is_linked, percent_sparcity = get_linked(eventWise, params)
-                new_content[linked_name] = ak.from_iter(is_linked)
-                new_content[sparcity_name] = ak.from_iter(percent_sparcity)
-            else:
-                eventWise.selected_index = None
-                is_linked = [np.array(linked) for linked in
-                             getattr(eventWise, linked_name).tolist()]
-                percent_sparcity = getattr(eventWise, sparcity_name).tolist()
-            # get the isolated parts
-            isolated_name = name + "_Isolated"
-            pisolated_name = name + "_PercentIsolated"
-            if isolated_name not in eventWise.columns:
-                eventWise.selected_index = None
-                isolated, percent_isolated = get_isolated(is_linked, labels)
-                new_content[isolated_name] = ak.from_iter(isolated)
-                new_content[pisolated_name] = ak.from_iter(percent_isolated)
-            else:
-                eventWise.selected_index = None
-                isolated = [np.array(isolated) for isolated in
-                            getattr(eventWise, isolated_name).tolist()]
-                percent_isolated = getattr(eventWise, pisolated_name).tolist()
-            if (i+5)%save_interval == 0 and new_content:
-                eventWise.append_hyperparameters(**new_hyper)
-                new_hyper = {}
-                eventWise.append(**new_content)
-                new_content = {}
-                # delete and reload the eventWise
-                del eventWise
-                eventWise = Components.EventWise.from_file(eventWise_path)
-            # to keep memory requirments down, del everything
-            del percent_isolated
-            del percent_sparcity
-            del isolated
-            del is_linked
-    eventWise.append(**new_content)
-    eventWise.append_hyperparameters(**new_hyper)
-
-
-def plot_cutoff_event(eventWise, event_num, jet_names=None):
-    """
-    
-
-    Parameters
-    ----------
-    eventWise :
-        
-    event_num :
-        
-    *jet_names :
-        
-
-    Returns
-    -------
-
-    """
-    if jet_names is None:
-        jet_names = [name.split('_')[0] for name in eventWise.columns
-                     if name.endswith("_CutoffDistance")]
-        #jet_names = jet_names[::2]
-    # get global data
-    eventWise.selected_index = event_num
-    phis = eventWise.JetInputs_Phi
-    y_lims = np.min(phis), np.max(phis)
-    rapidities = eventWise.JetInputs_Rapidity
-    x_lims = np.min(rapidities), np.max(rapidities)
-    same_mask = np.array(eventWise.JetInputs_PairLabels.tolist())
-    cross_mask = np.array(eventWise.JetInputs_PairCrossings.tolist())
-    colours = np.zeros((len(same_mask), len(same_mask[0]), 4), dtype=float)
-    colours += 0.3
-    colours[same_mask] = [0.1, 1., 0.1, 0.]
-    colours[cross_mask] = [1., 0.1, 0., 0.]
-    colours[:, :, -1] = same_mask.astype(float)*0.5 + cross_mask.astype(float)*0.5 + 0.2
-    # make a grid of axis for the jets
-    num_jets = len(jet_names)
-    n_rows = int(np.floor(np.sqrt(num_jets)))
-    n_cols = int(np.ceil(num_jets/n_rows))
-    fig, ax_arr = plt.subplots(1+n_rows, n_cols, sharex=True, sharey=True)
-    # use the first row to discribe the jets
-    jet_inputs = ["PhyDistance", "ExpOfPTMultiplier", "CutoffKNN", "CutoffDistance"]
-    PlottingTools.make_inputs_table(eventWise, jet_names, ax_arr[0, 0], jet_inputs)
-    for blank_ax in ax_arr[0, 1:]:
-        PlottingTools.hide_axis(blank_ax)
-    jets_axis = ak.flatten(ax_arr[1:])
-    # now the other axis should contain the plots
-    for jet_n, jet_name in enumerate(jet_names):
-        ax = jets_axis[jet_n]
-        is_linked = getattr(eventWise, jet_name+"_Linked")
-        # draw the connections that have not been dropped.
-        for i1, (p1, r1) in enumerate(zip(phis, rapidities)):
-            for i2, (p2, r2) in enumerate(zip(phis, rapidities)):
-                if is_linked[i1, i2]:
-                    line = matplotlib.lines.Line2D([r1, r2], [p1, p2],
-                                                   c=colours[i1, i1])
-                    ax.add_line(line)
-        # put the isolated points on in red
-        isolated = getattr(eventWise, jet_name+"_Isolated")
-        ax.scatter(rapidities[isolated], phis[isolated], c='r')
-        ax.set_xlim(*x_lims)
-        ax.set_ylim(*y_lims)
-        ax.text(0, 0, jet_name, fontdict={"family": 'monospace'})
-    fig.set_size_inches(n_rows*3.5, n_cols*1.8)
-    #fig.tight_layout()
-    fig.subplots_adjust(hspace=0.0, wspace=0., right=1., top=1.)
-
-
-def cutoff_jets():
-    jet_names = []
-    jet_params = []
-    # put the things to be iterated over into a fixed order
-    fix_parameters = dict(ExpofPTPosition='input', ExpofPTFormat='Luclus')
-    scan_parameters = dict(PhyDistance=['angular', 'taxicab'],
-                           ExpOfPTMultiplier=np.linspace(-1, 1, 9),
-                           CutoffDistance=[None] + list(np.linspace(0.5, 7.5, 8)),
-                           CutoffKNN=[None] + list(range(1, 6)))
-    key_order = list(scan_parameters.keys())
-    ordered_values = [scan_parameters[key] for key in key_order]
-    num_combinations = np.product([len(vals) for vals in ordered_values])
-    for i, combination in enumerate(itertools.product(*ordered_values)):
-        #print(f"{i/num_combinations:.1%}", end='\r', flush=True)
-        # check if it's been done
-        parameters = {**dict(zip(key_order, combination)), **fix_parameters}
-        jet_name = "ExpofPT" + \
-                   str(parameters["ExpOfPTMultiplier"]).replace('.', 'p').replace('-', 'm') + \
-                   parameters["PhyDistance"] + str(i)
-        jet_names.append(jet_name)
-        jet_params.append(parameters)
-    return jet_names, jet_params
-
-
+#TODO reintroduce
+#
+#
+#def get_isolated(is_linked, labels):
+#    isolated = []
+#    percent_isolated = []
+#    for linked, lab in zip(is_linked, labels):
+#        # particles in the b-jet have a positive diagonal
+#        in_bjet = np.diag(lab)
+#        # we are intrested in how many partices are in the same b-jet and have stayed linked
+#        # particles not in the b-jet are never considered isolated
+#        local = np.full_like(in_bjet, False)
+#        # having only one b jet particle is a special case,
+#        if np.sum(in_bjet) == 1:
+#            # if the b jet is linked to itself then it is not isolated
+#            local[in_bjet] = ~linked[in_bjet, in_bjet]
+#            # there is nothing else it would eb meaningful for it to be conencted to
+#        else:
+#            connected_in_b = np.logical_and(linked[in_bjet], lab[in_bjet])
+#            # each row of this will have at least one positive value,
+#            # due to the particles connection to itself
+#            # if it only has one positive value then it is isolated
+#            local[in_bjet] += np.sum(connected_in_b, axis=1) < 2
+#        isolated.append(local)
+#        percent_isolated.append(np.sum(local)/np.sum(in_bjet))
+#    return isolated, percent_isolated
+#
+#
+#def get_linked(eventWise, jet_params):
+#    n_events = len(eventWise.JetInputs_SourceIdx)
+#    is_linked = []
+#    percent_sparcity = []
+#    CutoffDistance = jet_params["CutoffDistance"]
+#    CutoffKNN = jet_params["CutoffKNN"]
+#    for event_n in range(n_events):
+#        eventWise.selected_index = event_n
+#        jets = FormJets.Spectral(eventWise, jet_params, run=False)
+#        jets.setup_internal()
+#        distances2 = jets._physical_distance2
+#        # although distances2 can have a non-zero diagonal this is never meaningful
+#        np.fill_diagonal(distances2, 0.)
+#        # distances2 only has the lower triangle filled in
+#        upper_triangle = np.triu_indices_from(distances2)
+#        distances2[upper_triangle] = distances2.T[upper_triangle]
+#        local = np.ones_like(distances2, dtype=bool)
+#        if CutoffKNN is not None:
+#            local[~FormJets.knn(distances2, CutoffKNN)] = False
+#        if CutoffDistance is not None:
+#            max_distance2 = CutoffDistance**2
+#            local[distances2 > max_distance2] = False
+#        is_linked.append(local)
+#        percent_sparcity.append(np.sum(~is_linked[-1])/(len(distances2)**2))
+#    return is_linked, percent_sparcity
+#
+#
+#def append_cutoff_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
+#    """
+#    
+#
+#    Parameters
+#    ----------
+#    eventWise :
+#        
+#    jet_names :
+#        
+#    jet_param_list :
+#        
+#    duration :
+#         (Default value = np.inf)
+#
+#    Returns
+#    -------
+#
+#    """
+#    if isinstance(eventWise, str):
+#        eventWise_path = eventWise
+#        eventWise = Components.EventWise.from_file(eventWise_path)
+#    else:
+#        eventWise_path = os.path.join(eventWise.dir_name, eventWise.save_name)
+#    end_time = time.time() + duration
+#    print("Making global data")
+#    eventWise.selected_index = None
+#    if "JetInputs_PairLabels" not in eventWise.columns:
+#        labels = label_parings(eventWise)
+#        eventWise.append(JetInputs_PairLabels=ak.from_iter(labels))
+#    else:
+#        labels = eventWise.JetInputs_PairLabels
+#        # these have to be made into lists, else they don't work as masks
+#        labels = [np.array(lab, dtype=bool) for lab in labels.tolist()]
+#    eventWise.selected_index = None
+#    if "JetInputs_PairCrossings" not in eventWise.columns:
+#        crossings = label_crossings(labels)
+#        eventWise.append(JetInputs_PairCrossings=ak.from_iter(crossings))
+#    else:
+#        crossings = eventWise.JetInputs_PairCrossings
+#        # these have to be made into lists, else they don't work as masks
+#        crossings = [np.array(cross, dtype=bool) for cross in crossings.tolist()]
+#    eventWise.selected_index = None
+#    num_configureations = len(jet_names)
+#    save_interval = 5
+#    print("Done with global data")
+#    new_content = {}
+#    new_hyper = {}
+#    with warnings.catch_warnings():
+#        warnings.simplefilter('ignore')
+#        for i, (name, params) in enumerate(zip(jet_names, jet_param_list)):
+#            if time.time() > end_time:
+#                break
+#            print(f"{i/num_configureations:.1%} {name}" + " "*10, end='\r', flush=True)
+#            # add the hyper parameters
+#            for key in params:
+#                new_hyper[name+'_'+key] = params[key]
+#            # get the links
+#            linked_name = name + "_Linked"
+#            sparcity_name = name + "_Sparcity"
+#            if linked_name not in eventWise.columns:
+#                eventWise.selected_index = None
+#                is_linked, percent_sparcity = get_linked(eventWise, params)
+#                new_content[linked_name] = ak.from_iter(is_linked)
+#                new_content[sparcity_name] = ak.from_iter(percent_sparcity)
+#            else:
+#                eventWise.selected_index = None
+#                is_linked = [np.array(linked) for linked in
+#                             getattr(eventWise, linked_name).tolist()]
+#                percent_sparcity = getattr(eventWise, sparcity_name).tolist()
+#            # get the isolated parts
+#            isolated_name = name + "_Isolated"
+#            pisolated_name = name + "_PercentIsolated"
+#            if isolated_name not in eventWise.columns:
+#                eventWise.selected_index = None
+#                isolated, percent_isolated = get_isolated(is_linked, labels)
+#                new_content[isolated_name] = ak.from_iter(isolated)
+#                new_content[pisolated_name] = ak.from_iter(percent_isolated)
+#            else:
+#                eventWise.selected_index = None
+#                isolated = [np.array(isolated) for isolated in
+#                            getattr(eventWise, isolated_name).tolist()]
+#                percent_isolated = getattr(eventWise, pisolated_name).tolist()
+#            if (i+5)%save_interval == 0 and new_content:
+#                eventWise.append_hyperparameters(**new_hyper)
+#                new_hyper = {}
+#                eventWise.append(**new_content)
+#                new_content = {}
+#                # delete and reload the eventWise
+#                del eventWise
+#                eventWise = Components.EventWise.from_file(eventWise_path)
+#            # to keep memory requirments down, del everything
+#            del percent_isolated
+#            del percent_sparcity
+#            del isolated
+#            del is_linked
+#    eventWise.append(**new_content)
+#    eventWise.append_hyperparameters(**new_hyper)
+#
+#
+#def plot_cutoff_event(eventWise, event_num, jet_names=None):
+#    """
+#    
+#
+#    Parameters
+#    ----------
+#    eventWise :
+#        
+#    event_num :
+#        
+#    *jet_names :
+#        
+#
+#    Returns
+#    -------
+#
+#    """
+#    if jet_names is None:
+#        jet_names = [name.split('_')[0] for name in eventWise.columns
+#                     if name.endswith("_CutoffDistance")]
+#        #jet_names = jet_names[::2]
+#    # get global data
+#    eventWise.selected_index = event_num
+#    phis = eventWise.JetInputs_Phi
+#    y_lims = np.min(phis), np.max(phis)
+#    rapidities = eventWise.JetInputs_Rapidity
+#    x_lims = np.min(rapidities), np.max(rapidities)
+#    same_mask = np.array(eventWise.JetInputs_PairLabels.tolist())
+#    cross_mask = np.array(eventWise.JetInputs_PairCrossings.tolist())
+#    colours = np.zeros((len(same_mask), len(same_mask[0]), 4), dtype=float)
+#    colours += 0.3
+#    colours[same_mask] = [0.1, 1., 0.1, 0.]
+#    colours[cross_mask] = [1., 0.1, 0., 0.]
+#    colours[:, :, -1] = same_mask.astype(float)*0.5 + cross_mask.astype(float)*0.5 + 0.2
+#    # make a grid of axis for the jets
+#    num_jets = len(jet_names)
+#    n_rows = int(np.floor(np.sqrt(num_jets)))
+#    n_cols = int(np.ceil(num_jets/n_rows))
+#    fig, ax_arr = plt.subplots(1+n_rows, n_cols, sharex=True, sharey=True)
+#    # use the first row to discribe the jets
+#    jet_inputs = ["PhyDistance", "ExpOfPTMultiplier", "CutoffKNN", "CutoffDistance"]
+#    PlottingTools.make_inputs_table(eventWise, jet_names, ax_arr[0, 0], jet_inputs)
+#    for blank_ax in ax_arr[0, 1:]:
+#        PlottingTools.hide_axis(blank_ax)
+#    jets_axis = ak.flatten(ax_arr[1:])
+#    # now the other axis should contain the plots
+#    for jet_n, jet_name in enumerate(jet_names):
+#        ax = jets_axis[jet_n]
+#        is_linked = getattr(eventWise, jet_name+"_Linked")
+#        # draw the connections that have not been dropped.
+#        for i1, (p1, r1) in enumerate(zip(phis, rapidities)):
+#            for i2, (p2, r2) in enumerate(zip(phis, rapidities)):
+#                if is_linked[i1, i2]:
+#                    line = matplotlib.lines.Line2D([r1, r2], [p1, p2],
+#                                                   c=colours[i1, i1])
+#                    ax.add_line(line)
+#        # put the isolated points on in red
+#        isolated = getattr(eventWise, jet_name+"_Isolated")
+#        ax.scatter(rapidities[isolated], phis[isolated], c='r')
+#        ax.set_xlim(*x_lims)
+#        ax.set_ylim(*y_lims)
+#        ax.text(0, 0, jet_name, fontdict={"family": 'monospace'})
+#    fig.set_size_inches(n_rows*3.5, n_cols*1.8)
+#    #fig.tight_layout()
+#    fig.subplots_adjust(hspace=0.0, wspace=0., right=1., top=1.)
+#
+#
+#def cutoff_jets():
+#    jet_names = []
+#    jet_params = []
+#    # put the things to be iterated over into a fixed order
+#    fix_parameters = dict(ExpofPTPosition='input', ExpofPTFormat='Luclus')
+#    scan_parameters = dict(PhyDistance=['angular', 'taxicab'],
+#                           ExpOfPTMultiplier=np.linspace(-1, 1, 9),
+#                           CutoffDistance=[None] + list(np.linspace(0.5, 7.5, 8)),
+#                           CutoffKNN=[None] + list(range(1, 6)))
+#    key_order = list(scan_parameters.keys())
+#    ordered_values = [scan_parameters[key] for key in key_order]
+#    num_combinations = np.product([len(vals) for vals in ordered_values])
+#    for i, combination in enumerate(itertools.product(*ordered_values)):
+#        #print(f"{i/num_combinations:.1%}", end='\r', flush=True)
+#        # check if it's been done
+#        parameters = {**dict(zip(key_order, combination)), **fix_parameters}
+#        jet_name = "ExpofPT" + \
+#                   str(parameters["ExpOfPTMultiplier"]).replace('.', 'p').replace('-', 'm') + \
+#                   parameters["PhyDistance"] + str(i)
+#        jet_names.append(jet_name)
+#        jet_params.append(parameters)
+#    return jet_names, jet_params
+#
+#
 
 if __name__ == '__main__':
     eventWise = Components.EventWise.from_file("megaIgnore/cutoff.awkd")

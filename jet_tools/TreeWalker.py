@@ -24,11 +24,11 @@ class TreeWalker:
         self.eventWise = eventWise
         # set that here befor pulling values
         self.eventWise.selected_index = selected_index
-        inputIdx = getattr(eventWise, jet_name+"_InputIdx")[jet_number]
+        inputIdx = getattr(eventWise, jet_name+"_Label")[jet_number]
         self.jet_name = jet_name
         self.jet_number = jet_number
         self.pseudojet_idx = pseudojet_idx
-        self.is_root = getattr(eventWise, jet_name+"_Parent")[jet_number][pseudojet_idx] < 0
+        self.is_root = getattr(eventWise, jet_name+"_Parent")[jet_number][pseudojet_idx] == -1
         self.particle_idx = -1
         green = (0.2, 0.9, 0.15, 1.)
         blue = (0.1, 0.5, 0.85, 1.)
@@ -315,7 +315,6 @@ def plot_motions(motions, sizes, colours, dir_name, step_interval):
         
 def quick_vid():
     """ """
-    import FormJets
     save_name = "homepic" 
     assert not os.path.exists(save_name)
     eventWise = Components.EventWise.from_file("megaIgnore/deltaRp4_akt_chpt.awkd")
@@ -326,8 +325,7 @@ def quick_vid():
     print("Those with length are; ")
     print(lengthy_jets)
     jet_num = int(input("Jet num? "))
-    root = np.where(eventWise.HomeJet_InputIdx[jet_num]
-                    == eventWise.HomeJet_RootInputIdx[jet_num][0])[0][0]
+    root = np.where(eventWise.HomeJet_Parent[jet_num] == -1)[0][0]
     walker = TreeWalker(eventWise, "HomeJet", jet_num, root)
     steps_between = 10
     motion, size, colour = tree_motion(walker.leaf[1:3], walker, steps_between)
@@ -348,7 +346,6 @@ def whole_event(nodisplay=False):
 
     
     """
-    import FormJets
     import Components
     obs_dir = "test"
     fast_save_name = "fasteventpic"
@@ -362,8 +359,7 @@ def whole_event(nodisplay=False):
     motions = []; colours = []; sizes = []
     for i in range(len(eventWise.FastJet_Px)):
         print(f"Getting fast motion. Jet {i}")
-        root = np.where(eventWise.FastJet_InputIdx[i]
-                        == eventWise.FastJet_RootInputIdx[i][0])[0][0]
+        root = np.where(eventWise.FastJet_Parent[i] == -1)[0][0]
         fast_walker = TreeWalker(eventWise, "FastJet", eventWise.selected_index, i, root)
         motion, size, color = tree_motion(fast_walker.leaf[1:3], fast_walker, steps_between)
         if len(motion) == 0:
@@ -392,8 +388,7 @@ def whole_event(nodisplay=False):
     motions = []; colours = []; sizes = []
     for i, px in enumerate(eventWise.HomeJet_Px):
         print(f"Getting home motion. Jet {i}")
-        root = np.where(eventWise.HomeJet_InputIdx[i]
-                        == eventWise.HomeJet_RootInputIdx[i][0])[0][0]
+        root = np.where(eventWise.HomeJet_Parent[i] == -1)[0][0]
         home_walker = TreeWalker(eventWise, "HomeJet", eventWise.selected_index, i, root)
         motion, size, color = tree_motion(home_walker.leaf[1:3], home_walker, steps_between)
         motions.append(motion); sizes.append(size); colours.append(color)
@@ -433,7 +428,6 @@ def whole_event_behavior(nodisplay=False):
 
     
     """
-    import FormJets
     import Components
     obs_dir = "test"
     eventWise = Components.EventWise.from_file("megaIgnore/deltaRp4_akt_chpt.awkd")
@@ -446,8 +440,7 @@ def whole_event_behavior(nodisplay=False):
     fast_jump = []
     for i in range(len(eventWise.FastJet_Px)):
         print(f"Getting fast motion. Jet {i}")
-        root = np.where(eventWise.FastJet_InputIdx[i]
-                        == eventWise.FastJet_RootInputIdx[i][0])[0][0]
+        root = np.where(eventWise.FastJet_Parent[i] == -1)[0][0]
         fast_walker = TreeWalker(eventWise, eventWise.selected_index, "FastJet", i, root)
         jet_behavior, jet_jump = join_behaviors(fast_walker)
         fast_behavior += jet_behavior
@@ -458,8 +451,7 @@ def whole_event_behavior(nodisplay=False):
     home_jump = []
     for i in range(len(eventWise.HomeJet_Px)):
         print(f"Getting home motion. Jet {i}")
-        root = np.where(eventWise.HomeJet_InputIdx[i]
-                        == eventWise.HomeJet_RootInputIdx[i][0])[0][0]
+        root = np.where(eventWise.HomeJet_Parent[i] == -1)[0][0]
         home_walker = TreeWalker(eventWise, eventWise.selected_index,"HomeJet", i, root)
         jet_behavior, jet_jump = join_behaviors(home_walker)
         home_behavior += jet_behavior

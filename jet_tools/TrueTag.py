@@ -2,7 +2,7 @@
 display = False
 import jet_tools
 if display:
-    from jet_tools import FormJets, DrawBarrel
+    from jet_tools import DrawBarrel
 from jet_tools import Components, InputTools, Constants, FormShower, TrueTag, PDGNames
 import numpy as np
 import awkward as ak
@@ -322,8 +322,6 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
     if not silent:
         print(f" Will stop at {end_point/n_events:.1%}")
     # name the vaiables to be cut on
-    inputidx_name = jet_name + "_InputIdx"
-    rootinputidx_name = jet_name+"_RootInputIdx"
     # will actually compare the square of the angle for speed
     max_angle2 = max_angle**2
     for event_n in range(start_point, end_point):
@@ -339,25 +337,27 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
         tag_phis = eventWise.Phi[tags]
         tag_raps = eventWise.Rapidity[tags]
         # get the valiables to cut on
-        jet_pt = ak.flatten(eventWise.match_indices(jet_name+"_PT", inputidx_name, rootinputidx_name))
+        jet_roots = getattr(eventWise, jet_name+"_Parent") == -1
+        jet_pt = ak.flatten(getattr(eventWise, jet_name+"_PT")[jet_roots])
         if len(jet_pt) == 0:
             num_tracks = []
             valid_jets = []
         else:
-            # note this actually counts num pesudojets, but for more than 2 that is sufficient
-            num_tracks = Components.apply_array_func(len, getattr(eventWise, jet_name+"_PT"))
+            # note this actually counts num pesudojets,
+            # but for more than 2 that is sufficient
+            num_tracks = \
+                Components.apply_array_func(len, getattr(eventWise,
+                                                         jet_name+"_PT"))
             valid_jets = np.where(num_tracks > min_tracks-0.1)[0]
         jets_tags = [[] for _ in jet_pt]
         if len(tags) > 0 and len(valid_jets) > 0:
             # there may not be any of the particles we wish to tag in the event
             # or there may not be any jets
-            root_name = jet_name + "_RootInputIdx"
-            inputidx_name = jet_name + "_InputIdx"
-            attr_name = jet_name + "_Phi"
-            jet_phis = ak.flatten(eventWise.match_indices(attr_name, root_name, inputidx_name))
-            attr_name = jet_name + "_Rapidity"
-            jet_raps = ak.flatten(eventWise.match_indices(attr_name, root_name, inputidx_name))
-            closest_matches = allocate(jet_phis, jet_raps, tag_phis, tag_raps, max_angle2, valid_jets)
+            jet_roots = getattr(eventWise, jet_name+"_Parent") == -1
+            jet_phis = ak.flatten(getattr(eventWise, jet_name+"_Phi")[jet_roots])
+            jet_raps = ak.flatten(getattr(eventWise, jet_name+"_Rapidity")[jet_roots])
+            closest_matches = allocate(jet_phis, jet_raps, tag_phis, tag_raps,
+                                       max_angle2, valid_jets)
         else:
             closest_matches = []
         # keep only the indices for space reasons
@@ -427,15 +427,15 @@ def percent_pos(jet_idxs, parent_idxs, pos_idxs, weights=None):
     return percents
 
 
-def get_root_rest_energies(root_idxs, energies, pxs, pys, pzs):
+def get_root_rest_energies(roots, energies, pxs, pys, pzs):
     """
     Find the energies (of anything really, but presumably jets) in the rest frame
     of particles identified a root particles
     
     Parameters
     ----------
-    root_idxs : array like of ints
-        indices identifying the root particles
+    roots : array of bool
+        mask identifying the root particles
     energies : array like of floats
         the energies of the particles
     pxs : array like of floats
@@ -450,15 +450,12 @@ def get_root_rest_energies(root_idxs, energies, pxs, pys, pzs):
     energies : array like of floats
         the energies of the particles in the rest frame of the root
     """
-    # don't give this empty events, it screws with indexing
-    assert len(ak.flatten(root_idxs)) > 0
     # if we are to use the roots as indices they must have this form
-    assert isinstance(root_idxs, (np.ndarray, ak.Array))
     energies = ak.to_numpy(energies)
     masses2 = energies**2 - pxs**2 - pys**2 - pzs**2
-    pxs = pxs - ak.flatten(pxs[root_idxs])
-    pys = pys - ak.flatten(pys[root_idxs])
-    pzs = pzs - ak.flatten(pzs[root_idxs])
+    pxs = pxs - ak.flatten(pxs[roots])
+    pys = pys - ak.flatten(pys[roots])
+    pzs = pzs - ak.flatten(pzs[roots])
     energies = np.sqrt(masses2 + pxs**2 + pys**2 + pzs**2)
     return energies
 
@@ -520,14 +517,12 @@ def add_inheritance(eventWise, jet_name, batch_length=100, silent=False, append=
             print(f"Completed event {event_n-1}")
             break
         eventWise.selected_index = event_n
-        jets_idxs = getattr(eventWise, jet_name + "_InputIdx")
+        jets_idxs = getattr(eventWise, jet_name + "_Label")
         inhs_here = []
         tags_here = [[] for _ in jets_idxs]
         if len(tags_here) > 0:
             parents_idxs = getattr(eventWise, jet_name + "_Parent")
-            roots_inputidxs = getattr(eventWise, jet_name + "_RootInputIdx")
-            roots = ak.from_iter([np.where(jet == root[0])[0] for jet, root
-                                      in zip(jets_idxs, roots_inputidxs)])
+            roots = getattr(eventWise, jet_name + "_Parent") == -1
             energies = getattr(eventWise, jet_name + "_Energy")
             pxs = getattr(eventWise, jet_name + "_Px")
             pys = getattr(eventWise, jet_name + "_Py")
@@ -591,7 +586,7 @@ def add_mass_share(eventWise, jet_name, batch_length=100, silent=False, append=T
     eventWise.selected_index = None
     name = jet_name + "_TagMass"
     tag_name = jet_name + "_MTags"
-    n_events = len(getattr(eventWise, jet_name+"_InputIdx", []))
+    n_events = len(getattr(eventWise, jet_name+"_Label", []))
     jet_tagmass2 = list(getattr(eventWise, name, np.array([]))**2)
     jet_tags = list(getattr(eventWise, tag_name, []))
     start_point = len(jet_tagmass2)
@@ -614,7 +609,7 @@ def add_mass_share(eventWise, jet_name, batch_length=100, silent=False, append=T
             print(f"Completed event {event_n-1}")
             break
         eventWise.selected_index = event_n
-        jets_idxs = getattr(eventWise, jet_name + "_InputIdx")
+        jets_idxs = getattr(eventWise, jet_name + "_Label")
         tags_here = [[] for _ in jets_idxs]
         mass2_here = [[] for _ in jets_idxs]
         this_tag = np.zeros(len(jets_idxs))
@@ -767,7 +762,7 @@ if display:  # have to comment out to run without display
             # highlight the towers and tracks assocated with each tag
             for colour, jet_idx in zip(tag_colours, tag_jet_idx):
                 external_jetidx = getattr(eventWise, jet_name + "_Child1")[jet_idx] < 0
-                input_jetidx = getattr(eventWise, jet_name + "_InputIdx")[jet_idx][external_jetidx]
+                input_jetidx = getattr(eventWise, jet_name + "_Label")[jet_idx][external_jetidx]
                 particle_idx = eventWise.JetInputs_SourceIdx[input_jetidx]
                 tower_idx = eventWise.Particle_Tower[particle_idx]
                 tower_idx = tower_idx[tower_idx>0]

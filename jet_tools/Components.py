@@ -1,4 +1,6 @@
 """Low level components, format apes that of root """
+import inspect
+import pyarrow
 import pickle
 import warnings
 import os
@@ -547,7 +549,24 @@ class EventWise:
         # to treat it in the same manner as the hyper parameters
         for key, value in self.git_properties.gitdict.items():
             self._column_contents["gitdict_" + key] = ak.from_iter([value])
-        ak.to_parquet(self._column_contents, path)
+        try:
+            ak.to_parquet(self._column_contents, path)
+        except pyarrow.ArrowNotImplementedError as e:
+            # check if you have already recursed?
+            previous_call = inspect.stack()[1].function
+            this_call = inspect.stack()[0].function
+            if previous_call == this_call:
+                print("Recusive attempt failed")
+                raise e
+            print(f"Pyarrow got itself into a tizz trying to save {self.save_name}")
+            print(e)
+            print("Will recreate the EventWise and try again")
+            self.selected_index = None
+            clean_content = {col: [getattr(self, col)]
+                             for col in self.columns + self.hyperparameter_columns}
+            path = os.path.join(self.dir_name, self.save_name)
+            new_ew = EventWise(path, self.columns, clean_content, self.hyperparameter_columns)
+            new_ew.write()
             
     @classmethod
     def from_file(cls, path):
