@@ -1378,6 +1378,7 @@ class Spectral(Agglomerative):
             pt = self.Available_PT
         kt_factor2 = self._calc_embedding_pt(
             self.ExpofPTEmbedding, pt)**2
+        # min(pt_i^2, pt_j^2)
         distances2 = self._calc_emb_distance2(balenced) * kt_factor2
         np.fill_diagonal(distances2, np.inf)
         return distances2
