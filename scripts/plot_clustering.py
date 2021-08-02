@@ -1,3 +1,4 @@
+"""Make pretty polar timelapses of the clustering """
 from jet_tools import Components, InputTools, FormJets
 import matplotlib
 from matplotlib import pyplot as plt

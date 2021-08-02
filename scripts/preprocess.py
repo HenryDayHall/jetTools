@@ -1,3 +1,4 @@
+"""For turning a hepmc into an event that includes pileup"""
 from jet_tools import Components, ReadHepmc, AddPileup, FormJetInputs
 import sys
 import os
