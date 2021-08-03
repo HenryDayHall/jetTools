@@ -480,8 +480,56 @@ class Clustering:
         if kwargs.get('run', False):
             self.run()
 
+    @classmethod
+    def from_kinematics(cls, energy, px, py, pz,
+                        pt=None, rapidity=None, phi=None,
+                        **kwargs):
+        """Alternative constructor, takes the kinematics of the particles.
+        
+        Parameters
+        ----------
+        energy : array of floats
+            energy of the input particles
+        px : array of floats
+            px of the input particles
+        py : array of floats
+            py of the input particles
+        pz : array of floats
+            pz of the input particles
+        pt : array of floats (optional)
+            pt of the input particles
+        rapidity : array of floats (optional)
+            rapidity of the input particles
+        phi : array of floats (optional)
+            phi of the input particles
+        jet_name : string (optional)
+            name to prefix the jet properties with when saving
+            (Default; "PseudoJet")
+        dict_jet_params : dict (optional)
+            Settings for jet clustering. If not given defaults are used.
+        run : bool (optional)
+            Should the jets eb clustered immediatly?
+            (Default; False)
+        memory_cap: int (optional)
+            Size of largest array to be created during processing.
+            In debug modes this will limit how many steps can be retained.
+            (Default; 20000)
+        """
+        if phi is None or pt is None:
+            phi, pt = Components.pxpy_to_phipt(px, py)
+        if rapidity is None:
+            rapidity = Components.ptpze_to_rapidity(pt, pz, energy)
+        n_inputs = len(energy)
+        ints = [[i, -1, -1, -1, -1] for i in range(n_inputs)]
+        floats = [pt, rapidity, phi, energy, px, py, pz,
+                  np.zeros(n_inputs),  # Join distance
+                  np.ones(n_inputs)]  # Size
+        # transpose a list of iterables
+        floats = list(map(list, zip(*floats)))
+        return cls((ints, floats), **kwargs)
+
     def setup_ints_floats(self, input_data):
-        """ Create the _ints and _floats, along with 
+        """ Create the _ints and _floats, along with
         the _avaliable_mask and _avaliable_idxs
 
         Parameters
@@ -491,7 +539,7 @@ class Clustering:
         """
         if isinstance(input_data, tuple):
             start_ints, start_floats = input_data
-        else:
+        else:  # should be an EventWise
             start_ints, start_floats = self.read_ints_floats(input_data)
         self._ints, self._floats = \
             self.create_int_float_tables(start_ints, start_floats)
