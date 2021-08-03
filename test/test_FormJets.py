@@ -48,6 +48,43 @@ class SimpleClusterSamples:
                    'floats': np.array([[1., 0., 0., 1., 1., 0., 0., 0., 0.],
                                        [1., 0., np.pi, 1., -1., 0., 0., 0., 0.]])}
 
+                
+def match_ints(ints1, ints2):
+    """ find out if one array of ints in infact a reshuffle of the other
+    get shuffle order. Is independent of the order of child 1 and 2"""
+    ints1 = np.array(ints1)
+    ints2 = np.array(ints2)
+    if ints1.shape != ints2.shape:
+        assert False, f"Ints dont have the same shape; {ints1.shape}, {ints2.shape}"
+    child_columns = slice(2, 4)
+    ints1.T[child_columns] = np.sort(ints1.T[child_columns], axis=0)
+    ints2.T[child_columns] = np.sort(ints2.T[child_columns], axis=0)
+    avalible = list(range(ints1.shape[0]))  # make sure we match one to one
+    order = []
+    for row in ints2:
+        matches = np.where(np.all(ints1[avalible] == row, axis=1))[0]
+        if len(matches) == 0:
+            assert False, f"Ints don't match. \n{ints1}\n~~~\n{ints2}"
+        picked = avalible.pop(matches[0])
+        order.append(picked)
+    return order
+
+
+def match_ints_floats(ints1, floats1, ints2, floats2, compare_distance=True, compare_size=True, distance_modifier=1.):
+    ints_order = match_ints(ints1, ints2)
+    floats1 = np.array(floats1)[ints_order]
+    floats2 = np.array(floats2)
+    if compare_size:
+        tst.assert_allclose(floats1[:, -1], floats2[:, -1],
+                            atol=0.0005, err_msg="Sizes don't match")
+    if compare_distance:
+        floats2[:, -2] *= distance_modifier
+        tst.assert_allclose(floats1[:, -2], floats2[:, -2],
+                            atol=0.0005, err_msg="Distances don't match")
+    floats1 = floats1[:, :-2]
+    floats2 = floats2[:, :-2]
+    tst.assert_allclose(floats1, floats2, atol=0.0005, err_msg="Floats don't match")
+
 
 # setup and test indervidual methods inside the jet classes
 def make_simple_jets(floats, jet_params={}, jet_class=FormJets.GeneralisedKT,
@@ -440,6 +477,7 @@ def test_embedding_norm():
                                        [-1.,  0.],
                                        [np.sqrt(0.5), -np.sqrt(0.5)]]))
 
+
 def test_embedding_distance2():
     """Distances squared in the embedding space.
 
@@ -830,6 +868,49 @@ def test_GeneralisedKT_run():
     tst.assert_allclose(jet1._ints[:num_parts], jet2._ints[:num_parts])
     tst.assert_allclose(jet1._floats[:num_parts], jet2._floats[:num_parts])
 
+
+def test_GeneralisedKT_simple_cases():
+    """Perform the clustering, without storing debug_data."""
+    floats = SimpleClusterSamples.two_degenerate['floats']
+    ints = SimpleClusterSamples.two_degenerate['ints']
+    # for any deltaR, no matter how small, degenerate particles should join
+    params = dict(DeltaR=0.001)
+    jet1 = FormJets.GeneralisedKT((ints, floats), dict_jet_params=params,
+                                  run=True)
+    expected_floats = SimpleClusterSamples.degenerate_join['floats']
+    expected_ints = SimpleClusterSamples.degenerate_join['ints']
+    mask = jet1.Label != -1
+    match_ints_floats(expected_ints, expected_floats,
+                      jet1._ints[mask], jet1._floats[mask])
+    # now try close
+    floats = SimpleClusterSamples.two_close['floats']
+    ints = SimpleClusterSamples.two_close['ints']
+    # for a very small deltaR these don't join
+    params = dict(DeltaR=0.001)
+    jet1 = FormJets.GeneralisedKT((ints, floats), dict_jet_params=params,
+                                  run=True)
+    mask = jet1.Label != -1
+    match_ints_floats(ints, floats,
+                      jet1._ints[mask], jet1._floats[mask])
+    # with a more normal deltaR they do
+    expected_floats = SimpleClusterSamples.close_join['floats']
+    expected_ints = SimpleClusterSamples.close_join['ints']
+    params = dict(DeltaR=0.5)
+    jet1 = FormJets.GeneralisedKT((ints, floats), dict_jet_params=params,
+                                  run=True)
+    mask = jet1.Label != -1
+    match_ints_floats(expected_ints, expected_floats,
+                      jet1._ints[mask], jet1._floats[mask])
+    # far appart objects don't tend to join
+    floats = SimpleClusterSamples.two_oposite['floats']
+    ints = SimpleClusterSamples.two_oposite['ints']
+    params = dict(DeltaR=0.5)
+    jet1 = FormJets.GeneralisedKT((ints, floats), dict_jet_params=params,
+                                  run=True)
+    mask = jet1.Label != -1
+    match_ints_floats(ints, floats,
+                      jet1._ints[mask], jet1._floats[mask])
+    
 
 #class Spectral(Agglomerative):
 
