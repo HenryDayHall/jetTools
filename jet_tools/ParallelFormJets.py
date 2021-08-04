@@ -368,12 +368,13 @@ def recombine_eventWise(eventWise_path):
 
 def batched_jetInputs(eventWise, batch_size):
     finished = FormJetInputs.create_jetInputs(eventWise,
-                                              batch_length=batch_size)
+                                              batch_length=batch_size,
+                                              silent=True)
     return finished
 
 
 def run_jetInputs(eventWise_path, end_time):
-    batch_size = 10000  # jet inputs don't take much time
+    batch_size = 100  # jet inputs don't take much time
     generate_pool(eventWise_path, batched_jetInputs, [batch_size],
                   end_time=end_time)
 
