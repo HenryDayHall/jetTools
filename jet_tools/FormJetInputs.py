@@ -187,5 +187,7 @@ def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf,
         contents[name] += list(getattr(eventWise, source_name)[start_point:end_point][mask])
     contents = {k: ak.from_iter(v) for k, v in contents.items()}
     eventWise.append(**contents)
+    if not silent:
+        print("Completed batch")
     return end_point == n_events
 

@@ -61,6 +61,13 @@ def _worker(eventWise_path, run_condition, function,
             finished = function(eventWise, *function_args, **function_kwargs)
     else:
         raise ValueError(f"Dont recognise run_condition {run_condition}")
+    if not finished:
+        print(f"Didn't finish calls to {function.__name__}")
+        if isinstance(run_condition, (int, float)):
+            print("Ran out of time")
+            print("time {time.time()} > end time {run_condition}")
+    else:
+        print(f"Calls to {function.__name__} returned {finished}")
 
 
 def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
@@ -263,7 +270,7 @@ def generate_pool(eventWise_path, function, function_args,
     n_threads = min(multiprocessing.cpu_count()-leave_one_free, 20)
     if n_threads < 1:
         n_threads = 1
-    wait_time = 30*60  # in seconds
+    wait_time = 60*60  # in seconds
     # note that the longest wait will be n_cores time this time
     if isinstance(eventWise_path, list):
         all_paths = eventWise_path
@@ -369,12 +376,12 @@ def recombine_eventWise(eventWise_path):
 def batched_jetInputs(eventWise, batch_size):
     finished = FormJetInputs.create_jetInputs(eventWise,
                                               batch_length=batch_size,
-                                              silent=True)
+                                              silent=False)  #TODO maybe make silent again?
     return finished
 
 
 def run_jetInputs(eventWise_path, end_time):
-    batch_size = 100  # jet inputs don't take much time
+    batch_size = 10  # takes loooong
     generate_pool(eventWise_path, batched_jetInputs, [batch_size],
                   end_time=end_time)
 
@@ -522,12 +529,12 @@ def benchmark_inputs():
     # antikt jets
     name_list.append("AntiKTp4Jet")
     params = {"DeltaR": .4, "ExpofPTInput": -1, 
-              "ExpofPTFormatInput": "min", "PhyDistance": "angular"}
+              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
     param_list.append(params)
     class_list.append(FormJets.GeneralisedKT)
     name_list.append("AntiKTp8Jet")
     params = {"DeltaR": .8, "ExpofPTInput": -1, 
-              "ExpofPTFormatInput": "min", "PhyDistance": "angular"}
+              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
     param_list.append(params)
     class_list.append(FormJets.GeneralisedKT)
     # cambridge aachen jets
@@ -544,12 +551,12 @@ def benchmark_inputs():
     # kt jets
     name_list.append("KTp4Jet")
     params = {"DeltaR": .4, "ExpofPTInput": 1, 
-              "ExpofPTFormatInput": "min", "PhyDistance": "angular"}
+              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
     param_list.append(params)
     class_list.append(FormJets.GeneralisedKT)
     name_list.append("KTp8Jet")
     params = {"DeltaR": .8, "ExpofPTInput": 1, 
-              "ExpofPTFormatInput": "min", "PhyDistance": "angular"}
+              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
     param_list.append(params)
     class_list.append(FormJets.GeneralisedKT)
     # show spectral
@@ -695,7 +702,10 @@ def monte_carlo(eventWise_path, end_time, jet_class=None, fixed_parameters=None)
 def run_list(eventWise_path, end_time, class_list, param_list, name_list):
     start_time = time.time()
     batch_size = 200
-    eventWise = Components.EventWise.from_file(eventWise_path)
+    if isinstance(eventWise_path, str):
+        eventWise = Components.EventWise.from_file(eventWise_path)
+    else:
+        eventWise = Components.EventWise.from_file(eventWise_path[0])
     num_combinations = len(param_list)
     existing_names = FormJets.get_jet_names(eventWise)
     finished = 0
@@ -881,7 +891,7 @@ def run_score(eventWise_path, end_time, dijet_mass):
 
 def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
                       fix_parameters=None, z_cut=None, dijet_mass=None, irc_prep=False,
-                      add_benchmarks=True):
+                      add_benchmarks=True, recombine=False):
     """
     Scan over all combinations of a range of options. then score the result
 
@@ -933,6 +943,8 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # recombine jets
+    if not recombine:
+        return
     fragment_path = eventWise_path.replace(".parquet", "_fragment")
     fragments = [os.path.join(fragment_path, name) for name in os.listdir(fragment_path)]
     hyper_columns = Components.EventWise.from_file(fragments[0]).hyperparameter_columns
