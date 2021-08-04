@@ -1,4 +1,4 @@
-from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets
+from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets, FormJetInputs, RemovePileup
 import jet_tools
 import time
 import csv
@@ -7,57 +7,9 @@ import tabulate
 import os
 import numpy as np
 import multiprocessing
-##from ipdb import set_trace as st
 import itertools
 
-
-def name_generator(jet_class, existing_names):
-    """
-    Returns a generator object that can make jet names that are not found in the existing names.
-
-    Parameters
-    ----------
-    jet_class : str
-        All generated names start with the jet class
-    existing_names : list of str
-        A list of names that are to be avoided
-
-    Yields
-    -------
-    : str
-        A name for a new jet
-    
-    """
-    used_ids = [int(''.join(filter(str.isdigit, name))) for name in existing_names
-                if name.startswith(jet_class)]
-    current_id = 0
-    while True:
-        current_id += 1
-        if current_id not in used_ids:
-            yield make_jet_name(jet_class, current_id)
-            used_ids.append(current_id)
-
-
-def make_jet_name(jet_class, jet_id):
-    """
-    Form a standardised jet name from the name of the
-    class and the id.
-
-    Parameters
-    ----------
-    jet_class : str
-        name of the jet class
-    jet_id : int
-        id of this clustering
-
-    Returns
-    -------
-    : str
-        standardised name
-
-    """
-    return jet_class + "Jet" + str(int(jet_id))
-
+# parallel processing  -------------------------------------------
 
 def worker(*args, **kwargs):
     """
@@ -72,8 +24,8 @@ def worker(*args, **kwargs):
     cProfile.runctx("_worker(*args, **kwargs)", globals(), locals(), profiling_path)
 
 
-def _worker(eventWise_path, run_condition, jet_class,
-            jet_name, cluster_parameters, batch_size):
+def _worker(eventWise_path, run_condition, function,
+            *function_args, **function_kwargs):
     """
     A worker to cluster jets in one process.
     Not thread safe with respect to the eventWise file,
@@ -93,50 +45,22 @@ def _worker(eventWise_path, run_condition, jet_class,
         If the run condition is a float or an int
         then the cluster algorithm will continur for the
         number of seconds equal to this number.
-    jet_class : str or callable
-        The algorithm to do the clustering.
-        If it's a string it is the algorithms name
-        in the module FormJets
-    jet_name : str
-        prefix of the jet variables being worked on in the file
-    cluster_parameters : dict
-        Dictionary of parameters to be given to the
-        clustering algorithm.
-    batch_size : int
-        Number of events to cluster in one jump,
-        higher numbers speed up the process,
-        but a batch is not interuptable,
-        so they also reduce the precision of the stopping
-        condition.
+    function : str or callable
+    function_args : list
+    function_kwargs : dict
     
     """
-    if isinstance(jet_class, str):
-        # functions in modules are attributes too :)
-        jet_class = getattr(FormJets, jet_class)
     eventWise = Components.EventWise.from_file(eventWise_path)
-    #print(eventWise.dir_name)
-    i = 0
     finished = False
     if run_condition == 'continue':
         while os.path.exists('continue') and not finished:
-            #print(f"batch {i}", flush=True)
-            i+=1
-            finished = FormJets.cluster_multiapply(eventWise, jet_class, cluster_parameters,
-                                                   jet_name=jet_name, batch_length=batch_size,
-                                                   silent=True)
+            finished = function(eventWise, *function_args, **function_kwargs)
+
     elif isinstance(run_condition, (int, float)):
         while time.time() < run_condition and not finished:
-            #print(f"batch {i}", flush=True)
-            i+=1
-            finished = FormJets.cluster_multiapply(eventWise, jet_class, cluster_parameters,
-                                                   jet_name=jet_name, batch_length=batch_size,
-                                                   silent=True)
+            finished = function(eventWise, *function_args, **function_kwargs)
     else:
         raise ValueError(f"Dont recognise run_condition {run_condition}")
-    #if finished:
-    #    print(f"Finished {i} batches, dataset {eventWise_path} complete")
-    #else:
-    #    print(f"Finished {i} batches, dataset {eventWise_path} incomplete")
 
 
 def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
@@ -279,7 +203,11 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
     return all_paths
 
 
-def generate_pool(eventWise_path, jet_class, jet_params, jet_name, leave_one_free=True, end_time=None):
+# spltting and rejoining eventWises------------------------------------
+
+def generate_pool(eventWise_path, function, function_args,
+                  function_kwargs=None, jet_name=None,
+                  leave_one_free=True, end_time=None):
     """
     Split the input file and create a pool of workers each with their own process
     to cluster the required jets on the split input file.
@@ -313,8 +241,6 @@ def generate_pool(eventWise_path, jet_class, jet_params, jet_name, leave_one_fre
         Did all the jobs run without stalling
     
     """
-    # read from FormJets
-    batch_size = 500
     # decide on a stop condition
     if end_time is not None:
         run_condition = end_time
@@ -332,7 +258,6 @@ def generate_pool(eventWise_path, jet_class, jet_params, jet_name, leave_one_fre
             run_condition = 'continue'
         else:
             return
-    profile_start_time = time.time()
     # work out how many threads
     # cap this out at 20, more seems to create a performance hit
     n_threads = min(multiprocessing.cpu_count()-leave_one_free, 20)
@@ -340,14 +265,21 @@ def generate_pool(eventWise_path, jet_class, jet_params, jet_name, leave_one_fre
         n_threads = 1
     wait_time = 30*60  # in seconds
     # note that the longest wait will be n_cores time this time
+    if isinstance(eventWise_path, list):
+        all_paths = eventWise_path
+    else:
+        all_paths = make_n_working_fragments(eventWise_path,
+                                             n_threads, jet_name)
+    n_threads = min(n_threads, len(all_paths))
     #print("Running on {} threads".format(n_threads))
-    all_paths = make_n_working_fragments(eventWise_path, n_threads, jet_name)
     job_list = []
+    if function_kwargs is None:
+        function_kwargs = {}
     # now each segment makes a worker
-    args = [(path, run_condition, jet_class, jet_name, jet_params, batch_size)
-            for path in all_paths]
-    for a in args:
-        job = multiprocessing.Process(target=_worker, args=a)
+    for path in all_paths:
+        args = [path, run_condition, function] + function_args
+        job = multiprocessing.Process(target=_worker, args=args,
+                                      kwargs=function_kwargs)
         job.start()
         job_list.append(job)
     for job in job_list:
@@ -362,7 +294,8 @@ def generate_pool(eventWise_path, jet_class, jet_params, jet_name, leave_one_fre
         remove_partial(all_paths, jet_name)
         print(f"Problem in {sum(stalled)} out of {len(stalled)} threads")
         with open("problem_jet_params.log", 'a') as log_file:
-            log_file.write(str(jet_params) + '\n')
+            log_file.write(f"eventWise={all_paths}\nargs={function_args}\n" +
+                           f"kwargs={function_kwargs}\n\n")
         return False
     print("All processes ended")
     return True
@@ -399,8 +332,9 @@ def remove_partial(all_paths, expected_length=None):
 
 def recombine_eventWise(eventWise_path):
     """
-    Function to recombine processed fragments of an eventWise that has been split,
-    while avoiding accidentally combining with a proeviously combined component.
+    Function to recombine processed fragments of an eventWise
+    that has been split, while avoiding accidentally combining with
+    a proeviously combined component.
 
     Parameters
     ----------
@@ -430,97 +364,70 @@ def recombine_eventWise(eventWise_path):
     return new_eventWise
 
 
+# jet inputs --------------------------------------------------------
 
-# include MeanStopSigp6ENorp8DR1p28Jet ----
-
-scan_include = dict(
-                 #EigenvalueLimit=[0.2, 0.3, 0.4, 0.5, 0.6],
-                 DeltaR=[1.22, 1.24, 1.26, 1.28, 1.30],
-                 #CutoffKNN=[2, 3, 4, 5, 6, None],
-                 EigNormFactor=[0., 0.2, 0.4, 0.6, 0.8, 1., 1.2, 1.4],
-                 #AffinityExp=[1.8, 2.0, 2.2, 2.4],
-                 #Sigma=[0.1, 0.15, 0.2, 0.3],
-                 )
-fix_include = {
-               'AffinityExp': 2.0,
-               'AffinityType': 'exponent', # noscan
-               'CombineSize': 'sum', # noscan
-               'CutoffDistance': None, # noscan
-               'CutoffKNN': 5,
-               #'DeltaR': 1.26, # noscan?
-               'EigDistance': 'abscos', # noscan
-               #'EigNormFactor': 1.4,
-               'EigenvalueLimit': 0.4,
-               'ExpofPTFormat': 'Luclus', # noscan
-               'ExpofPTMultiplier': 0, # noscan
-               'ExpofPTPosition': 'input', # noscan
-               'Laplacien': 'symmetric', # noscan
-               'NumEigenvectors': np.inf,
-               'PhyDistance': 'angular', # noscan
-               'Sigma': 0.15,  # settled
-               'StoppingCondition': 'meandistance', # noscan?
-               }
+def batched_jetInputs(eventWise, batch_size):
+    finished = FormJetInputs.create_jetInputs(eventWise,
+                                              batch_length=batch_size)
+    return finished
 
 
-# spectral ------------------------
-scan_spectral = dict(
-                 DeltaR=[1.24, 1.26, 1.28, 1.3, 1.32],
-                 Sigma=[0.1, 0.2, 0.3],
-                 AffinityExp=[0.5, 1., 1.5],
-                 EigNormFactor=[1.8, 2.],
-                 CutoffKNN=[3, None],
-                 )
-fix_spectral = dict(ExpofPTMultiplier=0,
-                 EigenvalueLimit=0.5,
-                 AffinityType='exponent',
-                 CutoffDistance=None,
-                 ExpofPTPosition='input',
-                 ExpofPTFormat='Luclus',
-                 NumEigenvectors=6,
-                 StoppingCondition='meandistance',
-                 Laplacien='symmetric',
-                 CombineSize='sum',
-                 EigDistance='abscos',
-                 PhyDistance='angular')
-# chechpoint only ------------------------
-scan_checkpoint = dict(
-                       ExpofPTMultiplier = np.arange(-1, 1, 0.1),
-                       CutoffKNN = list(range(2, 5)) + [None],
-                       PhyDistance = ['angular', 'taxicab'],
-                       )
+def run_jetInputs(eventWise_path, end_time):
+    batch_size = 10000  # jet inputs don't take much time
+    generate_pool(eventWise_path, batched_jetInputs, [batch_size],
+                  end_time=end_time)
 
-fix_checkpointLuclus = dict( ExpofPTPosition = 'input',
-                       CutoffDistance = None,
-                       ExpofPTFormat='Luclus',
-                       AffinityExp=1.,
-                       AffinityType='exponent')
-fix_checkpointmin = dict( ExpofPTPosition = 'input',
-                       CutoffDistance = None,
-                       ExpofPTFormat='min',
-                       AffinityExp=1.,
-                       AffinityType='exponent')
+# clustering --------------------------------------------------------
 
-scan_checkpoint_final = dict(
-                            CutoffDistance=[None] + list(np.linspace(1., 5., 11)),
-                            AffinityType=['linear', 'inverse', 'exponent'],
-                            AffinityExp=[1., 2.],
-                            )
-fix_checkpoint_final = dict(ExpofPTPosition='embedding',
-                            PhyDistance='taxicab')
-# Traditional -----------------------------
+def batched_cluster(eventWise, jet_class,
+                    jet_name, batch_size, **cluster_parameters):
+    """
+    A worker to cluster jets in one process.
+    Not thread safe with respect to the eventWise file,
+    the eventWise file should be unique to this worker,
+    if multiple workers are needed the eventWise file needs to
+    be split ahead of time.
 
-scan_Traditional = dict(DeltaR=np.linspace(0.2, 1.5, 10),
-                        ExpofPTMultiplier=np.linspace(-1, 1, 5))
-
-fix_Traditional = dict(PhyDistance='angular')
+    Parameters
+    ----------
+    eventWise_path : str
+        File path the the eventWise file that data
+        should be read and written to.
+    run_condition: str, int or float
+        If run condition is the string "continue"
+        the worker will continue clustering so long
+        as a file called continue is in the same directory.
+        If the run condition is a float or an int
+        then the cluster algorithm will continur for the
+        number of seconds equal to this number.
+    jet_class : str or callable
+        The algorithm to do the clustering.
+        If it's a string it is the algorithms name
+        in the module FormJets
+    jet_name : str
+        prefix of the jet variables being worked on in the file
+    cluster_parameters : dict
+        Dictionary of parameters to be given to the
+        clustering algorithm.
+    batch_size : int
+        Number of events to cluster in one jump,
+        higher numbers speed up the process,
+        but a batch is not interuptable,
+        so they also reduce the precision of the stopping
+        condition.
+    
+    """
+    finished = FormJets.cluster_multiapply(eventWise, jet_class, cluster_parameters,
+                                           jet_name=jet_name, batch_length=batch_size,
+                                           silent=True)
+    return finished
 
 
-scan_neatTraditional = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
-                        ExpofPTMultiplier=np.linspace(-1, 1, 5))
-
-
-def complete_2d_list(list_of_eventWise, fixed_point, variables_scanned=None, jet_name_start="SpectralFull"):
-    all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores(list_of_eventWise)
+def complete_2d_list(list_of_eventWise, fixed_point, variables_scanned=None,
+                     jet_name_start="Spectral"):
+    """ Get a list of varaibles that haven't yet been scanned"""
+    all_cols, variable_cols, score_cols, table = \
+        CompareClusters.tabulate_scores(list_of_eventWise)
     if jet_name_start is not None:
         name_col = all_cols.index("jet_name")
         mask = np.fromiter((n.startswith(jet_name_start) for n in table[:, name_col]),
@@ -572,94 +479,6 @@ def complete_2d_list(list_of_eventWise, fixed_point, variables_scanned=None, jet
     return param_list
 
 
-def scan_score(eventWise_path, jet_class, end_time, scan_parameters, fix_parameters=None, dijet_mass=None, irc_prep=False, add_benchmarks=True):
-    """
-    Scan over all combinations of a range of options. then score the result
-
-    Parameters
-    ----------
-    eventWise_path : str
-        Path to the dataset used for input and writing outputs.
-    jet_class : str
-    end_time : int
-        time to stop scanning.
-    scan_parameters : dict or str
-    fix_parameters : dict
-    dijet_mass : float
-        mass of the dijets for scoring
-        if not given the events are not scored
-    irc_prep: bool
-        should the file be preped for irc calculations?
-    
-    """
-    if isinstance(scan_parameters, str):
-        # then the scan should be coppied from another eventWise
-        eventWise_to_copy = scan_parameters
-        name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
-    else:
-        name_list, class_list, param_list = scan_inputs(jet_class, scan_parameters, fix_parameters)
-    if add_benchmarks:
-        b_name, b_class, b_param = benchmark_inputs()
-        name_list += b_name
-        class_list += b_class
-        param_list += b_param
-    assert len(name_list) == len(param_list)
-    assert len(class_list) == len(param_list)
-    run_list(eventWise_path, end_time, class_list, param_list, name_list)
-    if time.time() > end_time:
-        return
-    fragment_path = eventWise_path.replace(".parquet", "_fragment")
-    fragments = [os.path.join(fragment_path, name) for name in os.listdir(fragment_path)]
-    average_columns = []
-    if dijet_mass is not None:
-        CompareClusters.multiprocess_append_scores(fragments, dijet_mass, end_time)
-        hyper_columns = Components.EventWise.from_file(fragments[0]).hyperparameter_columns
-        average_columns = [name for name in hyper_columns
-                           if name.split('_', 1)[1] in CompareClusters.SCORE_COLS]
-    if time.time() > end_time:
-        return
-    new_ew = Components.EventWise.combine(fragment_path, "", weighted_average=average_columns)
-    if time.time() > end_time:
-        return
-    new_path = os.path.join(new_ew.dir_name, new_ew.save_name)
-    os.replace(new_path, eventWise_path)
-    remove_partial([eventWise_path])
-    if time.time() > end_time:
-        return
-    if irc_prep:
-        CompareDatasets.append_all(eventWise_path, end_time)
-
-
-def run_list(eventWise_path, end_time, class_list, param_list, name_list):
-    start_time = time.time()
-    eventWise = Components.EventWise.from_file(eventWise_path)
-    num_combinations = len(param_list)
-    existing_names = FormJets.get_jet_names(eventWise)
-    finished = 0
-    i = 0
-    for i, jet_name in enumerate(name_list):
-        # check if it's been done
-        parameters = param_list[i]
-        if jet_name in existing_names:
-            print(f"Already done {jet_name}, {parameters}\n")
-            continue
-        # getting here means it hasn't been done
-        print(f"{i/num_combinations:.1%} {jet_name}", flush=True)
-        generate_pool(eventWise_path, class_list[i], parameters, jet_name, True)
-        finished += 1
-        if time.time() > end_time:
-            break
-    time_elapsed = time.time() - start_time
-    print(f"Done {finished} in {time_elapsed/60:.1f} minutes")
-    if i >= num_combinations - 1:
-        print(f"Finished {num_combinations} parameter combinations")
-    else:
-        per_combinations = time_elapsed/finished
-        remaining = num_combinations - i - 1
-        time_needed = (remaining*per_combinations)/60
-        print(f"Estimate {time_needed:.1f} additional minutes needed to complete")
-
-
 def list_scan_parameters(scan_parameters, fix_parameters=None):
     # put the things to be iterated over into a fixed order
     key_order = list(scan_parameters.keys())
@@ -701,34 +520,56 @@ def benchmark_inputs():
     class_list = []
     # antikt jets
     name_list.append("AntiKTp4Jet")
-    params = {"DeltaR": .4, "ExpofPTMultiplier": -1, 
-              "ExpofPTFormat": "min", "PhyDistance": "angular"}
+    params = {"DeltaR": .4, "ExpofPTInput": -1, 
+              "ExpofPTFormatInput": "min", "PhyDistance": "angular"}
     param_list.append(params)
     class_list.append(FormJets.GeneralisedKT)
     name_list.append("AntiKTp8Jet")
-    params = {"DeltaR": .8, "ExpofPTMultiplier": -1, 
-              "ExpofPTFormat": "min", "PhyDistance": "angular"}
+    params = {"DeltaR": .8, "ExpofPTInput": -1, 
+              "ExpofPTFormatInput": "min", "PhyDistance": "angular"}
+    param_list.append(params)
+    class_list.append(FormJets.GeneralisedKT)
+    # cambridge aachen jets
+    name_list.append("CAp4Jet")
+    params = {"DeltaR": .4, "ExpofPTInput": 0, 
+              "ExpofPTFormatInput": None, "PhyDistance": "angular"}
+    param_list.append(params)
+    class_list.append(FormJets.GeneralisedKT)
+    name_list.append("CAp8Jet")
+    params = {"DeltaR": .8, "ExpofPTInput": 0, 
+              "ExpofPTFormatInput": None, "PhyDistance": "angular"}
+    param_list.append(params)
+    class_list.append(FormJets.GeneralisedKT)
+    # kt jets
+    name_list.append("KTp4Jet")
+    params = {"DeltaR": .4, "ExpofPTInput": 1, 
+              "ExpofPTFormatInput": "min", "PhyDistance": "angular"}
+    param_list.append(params)
+    class_list.append(FormJets.GeneralisedKT)
+    name_list.append("KTp8Jet")
+    params = {"DeltaR": .8, "ExpofPTInput": 1, 
+              "ExpofPTFormatInput": "min", "PhyDistance": "angular"}
     param_list.append(params)
     class_list.append(FormJets.GeneralisedKT)
     # show spectral
-    params = {'CombineSize': 'sum',
-              'DeltaR': 1.28,
-              'EigDistance': 'abscos',
-              'EigNormFactor': 1.5000000000000004,
-              'ExpofPTFormat': 'Luclus',
-              'ExpofPTMultiplier': 0,
-              'ExpofPTPosition': 'input',
-              'Laplacien': 'symmetric',
-              'NumEigenvectors': np.inf,
-              'PhyDistance': 'angular',
-              'Sigma': 0.2,
-              'StoppingCondition': 'meandistance',
-              'AffinityExp': 2.0,
-              'AffinityType': 'exponent',
-              'EigenvalueLimit': np.inf}
-    name_list.append("ShowSpectralJet")
-    param_list.append(param_list)
-    class_list.append(FormJets.Spectral)
+    #params = {'CombineSize': 'sum',
+    #          'DeltaR': 1.28,
+    #          'EigDistance': 'abscos',
+    #          'EigNormFactor': 1.5000000000000004,
+    #          'ExpofPTFormat': 'Luclus',
+    #          'ExpofPTMultiplier': 0,
+    #          'ExpofPTPosition': 'input',
+    #          'Laplacien': 'symmetric',
+    #          'NumEigenvectors': np.inf,
+    #          'PhyDistance': 'angular',
+    #          'Sigma': 0.2,
+    #          'StoppingCondition': 'meandistance',
+    #          'AffinityExp': 2.0,
+    #          'AffinityType': 'exponent',
+    #          'EigenvalueLimit': np.inf}
+    #name_list.append("ShowSpectralJet")
+    #param_list.append(param_list)
+    #class_list.append(FormJets.Spectral)
     return name_list, class_list, param_list
 
 
@@ -791,9 +632,10 @@ def random_parameters(jet_class=None, desired_parameters=None, omit_parameters=N
     for key, selection in permitted_vals.items():
         if key not in desired_parameters:
             continue
-        if key == 'DeltaR':
+        if key == 'DeltaR' or key == 'MaxMeanDist':
             params[key] = np.around(np.random.uniform(0, 1.5), 1)
-        elif key == 'ExpofPTMultiplier':
+        elif (key == 'ExpofPTInput' or key == 'ExpofPTAffinity'
+              or key == 'ExpofPTEmbedding'):
             params[key] = np.around(np.random.uniform(-1., 1.), 1)
         elif key == 'NumEigenvectors':
             params[key] = np.random.randint(2, 10)
@@ -812,6 +654,7 @@ def random_parameters(jet_class=None, desired_parameters=None, omit_parameters=N
     return jet_class, params
 
 
+# TODO needs updates
 def monte_carlo(eventWise_path, end_time, jet_class=None, fixed_parameters=None):
     """
     
@@ -836,10 +679,6 @@ def monte_carlo(eventWise_path, end_time, jet_class=None, fixed_parameters=None)
     eventWise = Components.EventWise.from_file(eventWise_path)
     existing_jets = FormJets.get_jet_names(eventWise)
     name_gen = name_generator(jet_class, existing_jets)
-    #print("Delete the continue file when you want to stop")
-    #if not os.path.exists('continue'):
-    #    open('continue', 'a').close()
-    #while os.path.exists('continue'):
     if fixed_parameters is None:
         fixed_parameters = {}
     while time.time() < end_time:
@@ -850,6 +689,266 @@ def monte_carlo(eventWise_path, end_time, jet_class=None, fixed_parameters=None)
         print(f"Next try is {jet_class}; {next_try}")
         jet_name = next(name_gen)
         generate_pool(eventWise_path, jet_class, next_try, jet_name, True, end_time=end_time)
+
+
+def run_list(eventWise_path, end_time, class_list, param_list, name_list):
+    start_time = time.time()
+    batch_size = 200
+    eventWise = Components.EventWise.from_file(eventWise_path)
+    num_combinations = len(param_list)
+    existing_names = FormJets.get_jet_names(eventWise)
+    finished = 0
+    i = 0
+    for i, jet_name in enumerate(name_list):
+        # check if it's been done
+        parameters = param_list[i]
+        if jet_name in existing_names:
+            if FormJets.check_params(jet_name, eventWise, allow_write=False):
+                print(f"Already done {jet_name}\n")
+                continue
+            else:
+                found = FormJets.get_jet_params(eventWise, jet_name)
+                print(f"Problem with {jet_name},\n" +
+                      "already in eventWise, but params don't match\n" +
+                      f"instructed to use {parameters}\n" +
+                      f"found {found}\n")
+        # getting here means it hasn't been done
+        print(f"{i/num_combinations:.1%} {jet_name}", flush=True)
+        cluster_args = [class_list[i], jet_name, batch_size]
+        generate_pool(eventWise_path, batched_cluster, cluster_args,
+                      parameters, end_time=end_time)
+        finished += 1
+        if time.time() > end_time:
+            break
+    time_elapsed = time.time() - start_time
+    print(f"Done {finished} in {time_elapsed/60:.1f} minutes")
+    if i >= num_combinations - 1:
+        print(f"Finished {num_combinations} parameter combinations")
+    else:
+        per_combinations = time_elapsed/finished
+        remaining = num_combinations - i - 1
+        time_needed = (remaining*per_combinations)/60
+        print(f"Estimate {time_needed:.1f}" +
+              " additional minutes needed to complete")
+
+
+# GenKT 
+fix_GenKT = dict(PhyDistance='angular')
+scan_neatGenKT = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
+                      ExpofPTMultiplier=np.linspace(-1, 1, 5))
+
+
+# autonaming jets
+def name_generator(jet_class, existing_names):
+    """
+    Returns a generator object that can make jet names that are not found in the existing names.
+
+    Parameters
+    ----------
+    jet_class : str
+        All generated names start with the jet class
+    existing_names : list of str
+        A list of names that are to be avoided
+
+    Yields
+    -------
+    : str
+        A name for a new jet
+    
+    """
+    used_ids = [int(''.join(filter(str.isdigit, name))) for name in existing_names
+                if name.startswith(jet_class)]
+    current_id = 0
+    while True:
+        current_id += 1
+        if current_id not in used_ids:
+            yield make_jet_name(jet_class, current_id)
+            used_ids.append(current_id)
+
+
+def make_jet_name(jet_class, jet_id):
+    """
+    Form a standardised jet name from the name of the
+    class and the id.
+
+    Parameters
+    ----------
+    jet_class : str
+        name of the jet class
+    jet_id : int
+        id of this clustering
+
+    Returns
+    -------
+    : str
+        standardised name
+
+    """
+    return jet_class + "Jet" + str(int(jet_id))
+
+
+# pileup removal ----------------------------------------------------
+
+def batch_masks(eventWise, z_cut, batch_length, jet_names=None):
+    if jet_names is None:
+        # excude jets that may already have come from masks
+        jet_names = [name for name in FormJets.get_jet_names(eventWise)
+                     if name + "_PSExistingMask" not in eventWise.columns
+                     and name + "_PSCAMask" not in eventWise.columns]
+    num_finished = 0
+    hypers = {}
+    content = {}
+    for jet_name in jet_names:
+        # need this at the top of the loop
+        # so that if the loop ends at the end of the batch
+        # we return true
+        if num_finished == batch_length:
+            eventWise.append_hyperparameters(**hypers)
+            eventWise.append(**content)
+            return False
+        mask_name1 = jet_name + "_PSExistingMask"
+        if mask_name1 in eventWise.columns:
+            continue
+        hypers1, content1 = RemovePileup.add_softdrop_mask(
+            eventWise, jet_name, z_cut, beta=0, existing=True, append=False)
+        assert mask_name1 in content1
+        hypers.update(hypers1)
+        content.update(content1)
+        hypers2, content2 = RemovePileup.add_softdrop_mask(
+            eventWise, jet_name, z_cut, beta=0, existing=False, append=False)
+        hypers.update(hypers2)
+        content.update(content2)
+        num_finished += 1
+    eventWise.append_hyperparameters(**hypers)
+    eventWise.append(**content)
+    return True
+
+
+def batch_filter(eventWise, batch_length, jet_names=None):
+    if jet_names is None:
+        # take the jet names from the mask names
+        jet_names = [name.split('_', 1)[0] for name in eventWise.columns
+                     if name.endswith("Mask") and "_PS" in name]
+    num_finished = 0
+    content = {}
+    for jet_name in jet_names:
+        # need this at the top of the loop
+        # so that if the loop ends at the end of the batch
+        # we return true
+        if num_finished == batch_length:
+            eventWise.append(**content)
+            return False
+        mask_name1 = jet_name + "_PSExistingMask"
+        filtered_name1, jet_name = RemovePileup.make_filtered_name(mask_name1)
+        if filtered_name1 in eventWise.columns:
+            continue
+        content1 = RemovePileup.filter_with_mask(eventWise, mask_name1,
+                                                 append=False)
+        content.update(content1)
+        mask_name2 = jet_name + "_PSCAMask"
+        content2 = RemovePileup.filter_with_mask(eventWise, mask_name2,
+                                                 append=False)
+        content.update(content2)
+        num_finished += 1
+    eventWise.append(**content)
+    return True
+
+
+def run_modified_mass_drop(eventWise_path, end_time, z_cut):
+    batch_length = 2
+    generate_pool(eventWise_path, batch_masks, [z_cut, batch_length],
+                  end_time=end_time)
+    if time.time() > end_time:
+        return False
+    generate_pool(eventWise_path, batch_filter, [batch_length],
+                  end_time=end_time)
+    return True
+
+
+# scoring -----------------------------------------------------------
+
+
+def run_score(eventWise_path, end_time, dijet_mass):
+    kwargs = dict(dijet_mass=dijet_mass, end_time=end_time,
+                  overwrite=False, silent=True)
+    generate_pool(eventWise_path, CompareClusters.append_scores,
+                  function_args=[], function_kwargs=kwargs, end_time=end_time)
+    
+
+
+# control flow -----------------------------------------------------
+
+def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
+                      fix_parameters=None, z_cut=None, dijet_mass=None, irc_prep=False,
+                      add_benchmarks=True):
+    """
+    Scan over all combinations of a range of options. then score the result
+
+    Parameters
+    ----------
+    eventWise_path : str
+        Path to the dataset used for input and writing outputs.
+    jet_class : str
+    end_time : int
+        time to stop scanning.
+    scan_parameters : dict or str
+    fix_parameters : dict
+    dijet_mass : float
+        mass of the dijets for scoring
+        if not given the events are not scored
+    irc_prep: bool
+        should the file be preped for irc calculations?
+    
+    """
+    # inputs
+    run_jetInputs(eventWise_path, end_time)
+    if time.time() > end_time:
+        return
+    # work out what to scan
+    if isinstance(scan_parameters, str):
+        # then the scan should be coppied from another eventWise
+        eventWise_to_copy = scan_parameters
+        name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
+    else:
+        name_list, class_list, param_list = scan_inputs(jet_class, scan_parameters, fix_parameters)
+    if add_benchmarks:
+        b_name, b_class, b_param = benchmark_inputs()
+        name_list += b_name
+        class_list += b_class
+        param_list += b_param
+    assert len(name_list) == len(param_list)
+    assert len(class_list) == len(param_list)
+    # cluster jets
+    run_list(eventWise_path, end_time, class_list, param_list, name_list)
+    if time.time() > end_time:
+        return
+    # make pileup free jets
+    if z_cut is not None:
+        run_modified_mass_drop(eventWise_path, end_time, z_cut)
+    if time.time() > end_time:
+        return
+    # score clusterings
+    run_score(eventWise_path, end_time, dijet_mass)
+    if time.time() > end_time:
+        return
+    # recombine jets
+    fragment_path = eventWise_path.replace(".parquet", "_fragment")
+    fragments = [os.path.join(fragment_path, name) for name in os.listdir(fragment_path)]
+    hyper_columns = Components.EventWise.from_file(fragments[0]).hyperparameter_columns
+    average_columns = [name for name in hyper_columns
+                       if name.split('_', 1)[1] in CompareClusters.SCORE_COLS]
+    new_ew = Components.EventWise.combine(fragment_path, "", weighted_average=average_columns)
+    if time.time() > end_time:
+        return
+    new_path = os.path.join(new_ew.dir_name, new_ew.save_name)
+    os.replace(new_path, eventWise_path)
+    # remove incomplete attempts
+    remove_partial([eventWise_path])
+    if time.time() > end_time:
+        return
+    # do irc prep if required
+    if irc_prep:
+        CompareDatasets.append_all(eventWise_path, end_time)
 
 
 if __name__ == '__main__':

@@ -120,7 +120,8 @@ def filter_pt_eta(eventWise, existing_idx_selection, min_pt=.5, max_eta=2.5):
     return updated_selection
 
 
-def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf):
+def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf,
+                     silent=False):
     """
     Add to the eventWise a set of particles prefixed by JetInputs
     which pass all criteria required to be used in jet clustering.
@@ -137,6 +138,9 @@ def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf):
     batch_length : int
         how many particles to checks
         (Default value = np.inf)
+    silent : bool (optional)
+        don't print progress?
+        (Default; False)
 
     """
     if filter_functions is None:
@@ -150,7 +154,8 @@ def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf):
         print("Finished")
         return True
     end_point = min(n_events, start_point+batch_length)
-    print(f" Will stop at {end_point/n_events:.1%}")
+    if not silent:
+        print(f" Will stop at {end_point/n_events:.1%}")
     # sort out olumn names
     sources = ["PT", "Rapidity", "Phi", "Energy", "Px", "Py", "Pz"]
     for s in sources:
@@ -166,7 +171,7 @@ def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf):
         contents[name] = list(getattr(eventWise, name, []))
     mask = []
     for event_n in range(start_point, end_point):
-        if event_n % 100 == 0:
+        if not silent and event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_index = event_n
         idx_selection = np.arange(len(eventWise.PT))

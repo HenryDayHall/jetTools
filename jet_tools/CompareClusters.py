@@ -728,8 +728,8 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
         if os.path.exists('stop') or time.time() > end_time:
             eventWise.append_hyperparameters(**new_hyperparameters)
             eventWise.append(**new_contents)
-            return
-        if (i+1)%save_interval == 0 and new_contents:
+            return False
+        if (i+1) % save_interval == 0 and new_contents:
             eventWise.append_hyperparameters(**new_hyperparameters)
             eventWise.append(**new_contents)
             new_hyperparameters = {}
@@ -760,7 +760,8 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
             new_hyperparameters[name + "_QualityWidth"] = best_width
             new_hyperparameters[name + "_QualityFraction"] = best_fraction
         # check if it has already been scored asside from quality scores
-        found = [name + '_' + col in eventWise.columns for col in SCORE_COLS if "Quality" not in col]
+        found = [name + '_' + col in eventWise.columns for col in SCORE_COLS
+                 if "Quality" not in col]
         if not np.all(found) or overwrite:
             if not silent:
                 print("Adding scores")
@@ -799,7 +800,7 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
         if not os.path.exists('continue') or time.time() > end_time:
             eventWise.append_hyperparameters(**new_hyperparameters)
             eventWise.append(**new_contents)
-            return
+            return False
         if (i+1)%save_interval == 0 and new_contents:
             eventWise.append_hyperparameters(**new_hyperparameters)
             eventWise.append(**new_contents)
@@ -809,6 +810,7 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
             eventWise = Components.EventWise.from_file(eventWise_path)
     eventWise.append_hyperparameters(**new_hyperparameters)
     eventWise.append(**new_contents)
+    return True
 
 
 def multiprocess_append_scores(eventWise_paths, dijet_mass, end_time, overwrite=False, leave_one_free=True):

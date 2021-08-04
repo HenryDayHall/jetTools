@@ -2042,7 +2042,7 @@ def check_hyperparameters(cluster_class, params):
         raise ValueError(error_str.format(value, name, opts))
 
 
-def check_params(jet, eventWise):
+def check_params(jet, eventWise, allow_write=True):
     """
     If the eventWise contains params, verify they are the same
     as in this jet.
@@ -2080,10 +2080,12 @@ def check_params(jet, eventWise):
                     # small bug in awkward string comparison
                     # equality works, inequality does not
                     return False
-    else:  # save the jets params
+    elif allow_write:  # save the jets params
         new_hyper = {jet_name + '_' + name: my_params[name]
                      for name in my_params}
         eventWise.append_hyperparameters(**new_hyper)
+    else:  # not there and we may not write it
+        return False
     # if we get here everything went well
     return True
 

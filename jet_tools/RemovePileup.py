@@ -137,8 +137,46 @@ def softdrop_from_tree(label, parent, pt, z_cut,
     return retain_mask
 
 
-def add_softdrop_mask(eventWise, jet_name, z_cut, beta, r0=None,
+def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
                       existing=True, append=True):
+    """
+    Make the specified softdrop mask and append it to the eventWise.
+    
+
+    Parameters
+    ----------
+    eventWise : EventWise
+        data file with the particle data
+    jet_name : string
+        prefix of the relevent jet columns in the eventWise
+    z_cut : float
+        algorithm parameter, larger values lead to more cutting
+    beta : float (optional)
+        algorithm parameter, larger values mean more distance dependance
+        If equal to 0 the algorithm becomes modified mass drop
+        (Default = 0)
+    r0 : float (optional)
+        algorithm parameter, should be equal to jet radius
+        only needed if beta != 0
+    existing: bool (optional)
+        Should the existing jet structure be used?
+        Otherwise the jet will be reclustered using cambridge aachen.
+        (Default = True)
+    append: bool
+        Write the mask, and related params straight to the eventWise,
+        setting to False may be useful for batch runs.
+        (Default = True)
+
+    Returns
+    -------
+    hyperparameters: dict
+        dictionary of hyperparameter content to be appended to the eventWise
+        contains the parameters used for the mask
+    columns: dict
+        dictionary of content to be appended to the eventWise
+        contains the mask
+
+    """
     if beta and r0 is None:
         if jet_name + "_DeltaR" in eventWise.hyperparameter_columns:
             r0 = getattr(eventWise, jet_name + "_DeltaR")
@@ -196,7 +234,8 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta, r0=None,
                                              z_cut, beta, r0, distance)
                 undropped_leaves = new_labels[ca_mask * (jet.Child1 == -1)]
                 # we don't have a garantee that the order is the same
-                original_mask = np.isin(ak.to_numpy(label[jet_n]), undropped_leaves)
+                original_mask = np.isin(ak.to_numpy(label[jet_n]),
+                                        undropped_leaves)
                 event_mask.append(original_mask)
     if existing:
         base_name = jet_name + "_PSExisting"
@@ -215,7 +254,22 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta, r0=None,
     return hyperparameters, content
 
 
+def make_filtered_name(mask_name):
+    jet_name, mask_type = mask_name.split('_', 1)
+    new_name = jet_name + mask_name[:4]
+    return new_name, jet_name
 
 
-
+def filter_with_mask(eventWise, mask_name, append=True):
+    new_name, jet_name = make_filtered_name(mask_name)
+    ps_mask = getattr(eventWise, mask_name)
+    child_ps_mask = ps_mask * getattr(eventWise, jet_name + "_Child1") == -1
+    jet_suffixes = ['_' + name.split('_', 1)[1] for name in eventWise.columns
+                    if name.startswith(jet_name)]
+    content = {new_name + suffix:
+               getattr(eventWise, jet_name + suffix)[child_ps_mask]
+               for suffix in jet_suffixes}
+    if append:
+        eventWise.append(**content)
+    return content
 
