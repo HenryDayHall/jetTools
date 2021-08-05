@@ -62,12 +62,15 @@ def _worker(eventWise_path, run_condition, function,
     else:
         raise ValueError(f"Dont recognise run_condition {run_condition}")
     if not finished:
-        print(f"Didn't finish calls to {function.__name__}")
+        message = f"Didn't finish calls to {function.__name__} " 
+        message += f"with {eventWise_path}"
         if isinstance(run_condition, (int, float)):
-            print("Ran out of time")
-            print("time {time.time()} > end time {run_condition}")
+            message += "\nRan out of time"
+            message += f"\ntime {time.time()} > end time {run_condition}"
+        print(message)
     else:
-        print(f"Calls to {function.__name__} returned {finished}")
+        print(f"Call to {function.__name__} with " +
+              f"{eventWise_path} returned {finished}")
 
 
 def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
@@ -376,7 +379,7 @@ def recombine_eventWise(eventWise_path):
 def batched_jetInputs(eventWise, batch_size):
     finished = FormJetInputs.create_jetInputs(eventWise,
                                               batch_length=batch_size,
-                                              silent=False)  #TODO maybe make silent again?
+                                              silent=True)  #TODO maybe make silent again?
     return finished
 
 
@@ -514,8 +517,6 @@ def scan_inputs(jet_class, scan_parameters, fix_parameters=None):
         jet_class_name = jet_class
     else:
         jet_class_name = jet_class.__name__
-    if not jet_class_name.endswith("Jet"):
-        jet_class_name += "Jet"
     name_gen = name_generator(jet_class_name, existing_names=[])
     name_list = [next(name_gen) for _ in range(num_combinations)]
     class_list = [jet_class]*num_combinations
@@ -714,7 +715,8 @@ def run_list(eventWise_path, end_time, class_list, param_list, name_list):
         # check if it's been done
         parameters = param_list[i]
         if jet_name in existing_names:
-            if FormJets.check_params(jet_name, eventWise, allow_write=False):
+            if FormJets.check_params((jet_name, parameters),
+                                     eventWise, allow_write=False):
                 print(f"Already done {jet_name}\n")
                 continue
             else:
@@ -795,7 +797,7 @@ def make_jet_name(jet_class, jet_id):
         standardised name
 
     """
-    return jet_class + "Jet" + str(int(jet_id))
+    return f"{jet_class}{int(jet_id)}Jet"
 
 
 # pileup removal ----------------------------------------------------
@@ -838,8 +840,12 @@ def batch_masks(eventWise, z_cut, batch_length, jet_names=None):
 def batch_filter(eventWise, batch_length, jet_names=None):
     if jet_names is None:
         # take the jet names from the mask names
+        # remove names that already contain signs of filtering
         jet_names = [name.split('_', 1)[0] for name in eventWise.columns
-                     if name.endswith("Mask") and "_PS" in name]
+                     if name.endswith("Mask") and "_PS" in name
+                     and "PS" not in name.split('_', 1)[0]]
+        jet_names = list(set(jet_names))
+        
     num_finished = 0
     content = {}
     for jet_name in jet_names:
@@ -851,7 +857,7 @@ def batch_filter(eventWise, batch_length, jet_names=None):
             return False
         mask_name1 = jet_name + "_PSExistingMask"
         filtered_name1, jet_name = RemovePileup.make_filtered_name(mask_name1)
-        if filtered_name1 in eventWise.columns:
+        if filtered_name1 + "_Label" in eventWise.columns:
             continue
         content1 = RemovePileup.filter_with_mask(eventWise, mask_name1,
                                                  append=False)
@@ -871,6 +877,7 @@ def run_modified_mass_drop(eventWise_path, end_time, z_cut):
                   end_time=end_time)
     if time.time() > end_time:
         return False
+    batch_length = 10
     generate_pool(eventWise_path, batch_filter, [batch_length],
                   end_time=end_time)
     return True

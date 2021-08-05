@@ -1,6 +1,7 @@
 """ Module to remove pileup, both before and after jet formation """
 from collections import defaultdict
 from jet_tools import PDGNames, FormVertices, FormJets
+import jet_tools
 import awkward as ak
 import numpy as np
 
@@ -112,8 +113,8 @@ def softdrop_from_tree(label, parent, pt, z_cut,
     if beta:
         assert r0 is not None
         assert distance is not None
-    retain_mask = np.zeros_like(label, dtype=bool)
-    retain_stack = [*np.where(parent == -1)[0]]
+    retain_mask = np.zeros_like(ak.to_numpy(label), dtype=bool)
+    retain_stack = [*np.where((parent == -1)*(label != -1))[0]]
     while retain_stack:
         idx = retain_stack.pop()
         # if it was on the retain stack we keep it
@@ -256,19 +257,32 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
 
 def make_filtered_name(mask_name):
     jet_name, mask_type = mask_name.split('_', 1)
-    new_name = jet_name + mask_name[:4]
+    new_name = jet_name.replace('Jet', mask_type[:4] + 'Jet')
     return new_name, jet_name
 
 
 def filter_with_mask(eventWise, mask_name, append=True):
     new_name, jet_name = make_filtered_name(mask_name)
+    eventWise.selected_index = None
     ps_mask = getattr(eventWise, mask_name)
-    child_ps_mask = ps_mask * getattr(eventWise, jet_name + "_Child1") == -1
     jet_suffixes = ['_' + name.split('_', 1)[1] for name in eventWise.columns
-                    if name.startswith(jet_name)]
+                    if name.startswith(jet_name) and "Duration" not in name]
+    child_ps_mask = ps_mask * getattr(eventWise, jet_name + "_Child1") == -1
     content = {new_name + suffix:
                getattr(eventWise, jet_name + suffix)[child_ps_mask]
                for suffix in jet_suffixes}
+    #TODO write for weird masks that don't f'in work.....
+    #name_map = {jet_name + suffix: new_name + suffix
+    #            for suffix in jet_suffixes}
+    #content = {name: [[] for _ in ps_mask] for name in name_map.values()}
+    ##n_events = len(ps_mask)
+    #for event_n, event_mask in enumerate(ps_mask):
+    #    eventWise.selected_index = event_n
+    #    for jet_n, jet_mask in enumerate(event_mask):
+    #        for old_name, new_name in name_map.items():
+    #            content[new_name][event_n].append(
+    #                getattr(eventWise, old_name)[jet_n][jet_mask])
+
     if append:
         eventWise.append(**content)
     return content

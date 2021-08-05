@@ -711,19 +711,23 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
     if end_time is None:
         end_time = duration + time.time()
     if "DetectableTag_Idx" not in eventWise.columns:
-        TrueTag.add_detectable_fourvector(eventWise)
-    print("Initial loop for tagging")
+        TrueTag.add_detectable_fourvector(eventWise, silent=silent)
+    if not silent:
+        print("Initial loop for tagging")
     for i, name in enumerate(names):
         if not silent:
             print(f"\n{i/num_names:.1%}\t{name}\n" + " "*10, flush=True)
         # check if we need to mass tag
         if name + "_Tags" not in eventWise.columns:
-            hyper, content = TrueTag.add_tags(eventWise, name, 0.8, np.inf, append=False)
+            hyper, content = TrueTag.add_tags(eventWise, name, 0.8, np.inf,
+                                              append=False, silent=silent)
             new_contents.update(content)
             new_hyperparameters.update(hyper)
         # check if we need to mass tag
         if name + "_TagMass" not in eventWise.columns:
-            tag_content = TrueTag.add_mass_share(eventWise, name, batch_length=np.inf, append=False)
+            tag_content = TrueTag.add_mass_share(eventWise, name,
+                                                 batch_length=np.inf,
+                                                 append=False, silent=silent)
             new_contents.update(tag_content)
         if os.path.exists('stop') or time.time() > end_time:
             eventWise.append_hyperparameters(**new_hyperparameters)
@@ -740,7 +744,8 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
     eventWise.append(**new_contents)
     new_hyperparameters = {}
     new_contents = {}
-    print("Scoring loop")
+    if not silent:
+        print("Scoring loop")
     for i, name in enumerate(names):
         if not silent:
             print(f"\n{i/num_names:.1%}\t{name}\n" + " "*10, flush=True)
@@ -753,8 +758,9 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
                 print("Adding quality scores")
             # if we reach here the jet still needs a score
             try:
-                best_width, best_fraction = JetQuality.quality_width_fracton(eventWise, name,
-                                                                             dijet_mass)
+                best_width, best_fraction = \
+                    JetQuality.quality_width_fracton(eventWise, name,
+                                                     dijet_mass)
             except (ValueError, RuntimeError):  # didn't make enough masses
                 best_width = best_fraction = np.nan
             new_hyperparameters[name + "_QualityWidth"] = best_width
@@ -787,8 +793,13 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
                 value = np.nan
             new_averages[key.replace('_', '_Ave')] = value
             # again but filtered
-            if len(values) == len(mask):
+            try:
                 values = values[mask]
+            except ValueError:
+                if len(values):
+                    assert not hasattr(values[0], '__iter__'), \
+                        f"mask {mask} should match shape of values {values}"
+            else:  # the mask worked
                 finite = np.isfinite(values)
                 if np.any(finite):
                     filtered_value = np.mean(values[finite])

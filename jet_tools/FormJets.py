@@ -2050,8 +2050,8 @@ def check_params(jet, eventWise, allow_write=True):
 
     Parameters
     ----------
-    jet : Agglomerative
-        the jet with parameters
+    jet : Agglomerative or dict
+        the jet with parameters or just a dict of params
     eventWise : EventWise
         eventWise object to look for jet parameters in
 
@@ -2061,9 +2061,12 @@ def check_params(jet, eventWise, allow_write=True):
         The parameters in the eventWise match those of this jet.
 
     """
-    jet_name = jet.jet_name
-    my_params = {name: getattr(jet, name, jet.default_params[name])
-                 for name in jet.default_params}
+    if isinstance(jet, tuple):
+        jet_name, my_params = jet
+    else:
+        jet_name = jet.jet_name
+        my_params = {name: getattr(jet, name, jet.default_params[name])
+                     for name in jet.default_params}
     written_params = get_jet_params(eventWise, jet_name)
     if written_params:
         # if written params exist check they match jets params

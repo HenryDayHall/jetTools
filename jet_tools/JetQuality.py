@@ -34,11 +34,18 @@ def sorted_masses(eventWise, jet_name, mass_function='correct allocation',
 
     """
     if mass_function == 'highest pt pair':
-        all_masses, pairs, pair_masses = MassPeaks.all_PT_pairs(eventWise, jet_name, jet_pt_cut, max_tag_angle=max_tag_angle)
+        all_masses, pairs, pair_masses = MassPeaks.all_PT_pairs(
+            eventWise, jet_name, jet_pt_cut, max_tag_angle=max_tag_angle)
         idx = next(i for i, p in enumerate(pairs) if set(p) == {0, 1})
         masses = pair_masses[idx]
     elif mass_function == 'correct allocation':
-        _, masses, _ = MassPeaks.all_h_combinations(eventWise, jet_name)
+        # need to get the assigned tags
+        assigned_tags, descendants_mass = \
+            MassPeaks.descendants_masses(eventWise, [25])
+        tag_combinations_list = assigned_tags[25]
+        masses = MassPeaks.mass_tag_combinations(eventWise, jet_name,
+                                                 tag_combinations_list,
+                                                 jet_pt_cut=jet_pt_cut)
         masses = np.array(masses)
         # zero masses should be dropped as unreconstructed
         masses = masses[masses > 0.00001]
