@@ -164,10 +164,12 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
             unfinished_fragments = []
             finished_fragments = []
             jet_components = None
-            col_name = find_representative_column(existing_fragments[0])
+            col_name = None
             for fragment in existing_fragments:
                 fragment_path = os.path.join(eventWise_path, fragment)
                 ew_fragment = Components.EventWise.from_file(fragment_path)
+                if col_name is None:
+                    col_name = find_representative_column(ew_fragment)
                 if jet_components is None:
                     jet_components = [name for name in ew_fragment.columns
                                       if name.startswith(jet_name)]
