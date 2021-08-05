@@ -6,7 +6,7 @@
 #SBATCH -o o_%j.%x
 #SBATCH -e e_%j.%x
 #SBATCH -p batch
-#SBATCH --ntasks-per-node=1
+#SBATCH --ntasks-per-node=10
 #SBATCH --mail-type=END
 #SBATCH --mail-user=henrydayhall@pm.com
 #============================ PBS part ends =====================
@@ -19,6 +19,7 @@ echo "running $SLURM_JOB_NAME"
 
 megaignore="/scratch/hadh1g17/jets/megaIgnore"
 
-ipython3 scripts/preprocess.py $megaignore/lightHiggs/events_07.hepmc $megaignore/10000_pileup_events.parquet
+#ipython3 scripts/preprocess.py $megaignore/lightHiggs/events_07.hepmc $megaignore/10000_pileup_events.parquet
+ipython3 scripts/run_scan_score.py 10 $megaignore/lightHiggs/360_signal_events_pileup.parquet 1
 
 

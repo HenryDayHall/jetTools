@@ -196,15 +196,18 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
     #print(f"In possesion of one eventWise object at {eventWise_path}")
     eventWise = Components.EventWise.from_file(eventWise_path)
     # check if the jet is in the eventWise
-    jet_components = [name for name in eventWise.columns if name.startswith(jet_name)]
-    unfinished_path = None
-    if len(jet_components) > 0:
-        print(f"eventWise at {eventWise_path} is partially completed, seperating completed component")
-        finished_path, unfinished_path = eventWise.split_unfinished("JetInputs_Energy", jet_components)
-        if unfinished_path is None:
-            print("Everything is finished")
-            return True
-        eventWise = Components.EventWise.from_file(unfinished_path)
+    if jet_name is None:
+        unfinished_path = None
+    else:
+        jet_components = [name for name in eventWise.columns if name.startswith(jet_name)]
+        unfinished_path = None
+        if len(jet_components) > 0:
+            print(f"eventWise at {eventWise_path} is partially completed, seperating completed component")
+            finished_path, unfinished_path = eventWise.split_unfinished("JetInputs_Energy", jet_components)
+            if unfinished_path is None:
+                print("Everything is finished")
+                return True
+            eventWise = Components.EventWise.from_file(unfinished_path)
     #print("Fragmenting eventwise")
     all_paths = eventWise.fragment("JetInputs_Energy", n_fragments=n_fragments)
     if unfinished_path is not None:
@@ -746,9 +749,10 @@ def run_list(eventWise_path, end_time, class_list, param_list, name_list):
 
 
 # GenKT 
-fix_GenKT = dict(PhyDistance='angular')
-scan_neatGenKT = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
-                      ExpofPTMultiplier=np.linspace(-1, 1, 5))
+fix_GenKT = dict(PhyDistance='angular',
+                 ExpofPTFormatInput='genkt')
+scan_GenKT = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
+                  ExpofPTInput=np.linspace(-1, 1, 5))
 
 
 # autonaming jets
