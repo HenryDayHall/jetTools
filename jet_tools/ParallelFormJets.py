@@ -395,7 +395,7 @@ def recombine_eventWise(eventWise_path):
 def batched_jetInputs(eventWise, batch_size):
     finished = FormJetInputs.create_jetInputs(eventWise,
                                               batch_length=batch_size,
-                                              silent=True)  #TODO maybe make silent again?
+                                              silent=True)
     return finished
 
 
