@@ -129,6 +129,7 @@ def combine(base_eventWise, pileup_eventWise, combine_pattern,
     new_eventWise = Components.EventWise(new_path, columns=columns,
                                          hyperparameter_columns=hyperparameter_columns,
                                          contents=contents)
+    new_eventWise.write()
     return new_eventWise
             
 

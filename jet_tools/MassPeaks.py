@@ -519,9 +519,9 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
         tagged_jets = tagged_jets[jet_size >= track_cut]
         parent = getattr(eventWise, jet_name + "_Parent")
         pt = getattr(eventWise, jet_name + "_PT")
-        jet_pt = ak.flatten(np.fromiter((pt[i][parent[i] == -1])
-                              for i in tagged_jets),
-                               dtype=float)
+        jet_pt = ak.flatten(np.fromiter((pt[i][parent[i] == -1]
+                                         for i in tagged_jets),
+                                        dtype=float))
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
         combination_masses.append([])
         for combination in tag_combinations_list[event_n]:
@@ -825,7 +825,7 @@ def plot_correct_pairs(eventWise, jet_names, hard_event_pids,
         ax_function = plot_correct_scatter_axis
     else:
         ax_function = plot_correct_means_axis
-    # get lobal inputs
+    # get global inputs
     eventWise.selected_index = None
     assigned_tags, descendants_mass = descendants_masses(eventWise, hard_event_pids,
                                                          additional_decay_pid=additional_decay_pid)

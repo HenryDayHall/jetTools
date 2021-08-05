@@ -1,3 +1,4 @@
+"""Lookign for events in two lhe's that have the same kinematics"""
 # coding: utf-8
 import numpy as np
 from jet_tools.Components import pxpy_to_phipt, ptpze_to_rapidity, angular_distance

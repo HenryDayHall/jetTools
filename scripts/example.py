@@ -163,17 +163,17 @@ if InputTools.yesNo_question("Do you want to cluster the jets with Anti-kt? "):
 
     print("~~ Example of clustering a single event ~~")
     print("Anti-KT, Cambridge-Aachen and KT jet clustering can all be created with")
-    print("FormJet.Traditonal which is a generalise method.")
+    print("FormJet.GeneralisedKT which is a generalise method.")
     print("To cluster a single event with Anti-KT first select the event ")
     print(" > eventWise.selected_index = 0")
     eventWise.selected_index = 0
-    print("Then create an object of type FormJet.Traditonal")
-    print("traditonal_jets = FormJets.Traditional(eventWise, DeltaR=0.8, ExpofPTMultiplier=-1., assign=True)")
-    traditonal_jets = FormJets.Traditional(eventWise, DeltaR=0.8, ExpofPTMultiplier=-1., assign=True)
+    print("Then create an object of type FormJet.GeneralisedKT")
+    print("traditonal_jets = FormJets.GeneralisedKT(eventWise, DeltaR=0.8, ExpofPTInput=-1., assign=True)")
+    traditonal_jets = FormJets.GeneralisedKT(eventWise, DeltaR=0.8, ExpofPTInput=-1., assign=True)
     input("press enter to continue\n...")
     print("This object has clustered the event with anti-KT,")
     print("the key to this being anti-KT is the parameter ExpofPTMultiplier being -1.")
-    print("ExpofPTMultiplier equal to 0 is Cambridge-Aachen and 1 is KT.")
+    print("ExpofPTInput equal to 0 is Cambridge-Aachen and 1 is KT.")
     print("This object has some useful attributes;")
     print("This form of jet clustering puts the particles into binary trees")
     print("The form of these trees is given by the attributes")
@@ -204,13 +204,13 @@ if InputTools.yesNo_question("Do you want to cluster the jets with Anti-kt? "):
     print("It is also convenient to save the results back into the eventWise.")
     print("For this, the function FormJets.cluster_multiapply exists.")
     print("To use it, specify the clustering hyperparameters as a dict, so for anti-KT;")
-    print(" > hyperparameters = {'DeltaR': 0.8, 'ExpofPTMultiplier': -1}")
-    hyperparameters = {'DeltaR': 0.8, 'ExpofPTMultiplier': -1}
+    print(" > hyperparameters = {'DeltaR': 0.8, 'ExpofPTInput': -1}")
+    hyperparameters = {'DeltaR': 0.8, 'ExpofPTInput': -1}
     print("Then we can run this clustering")
-    print("FormJets.cluster_multiapply(eventWise, cluster_algorithm=FormJets.Traditional,")
+    print("FormJets.cluster_multiapply(eventWise, cluster_algorithm=FormJets.GeneralisedKT,")
     print("                            dict_jet_params=hyperparameters, jet_name='MyJet',")
     print("                            batch_length=np.inf)")
-    FormJets.cluster_multiapply(eventWise, cluster_algorithm=FormJets.Traditional,
+    FormJets.cluster_multiapply(eventWise, cluster_algorithm=FormJets.GeneralisedKT,
                                 dict_jet_params=hyperparameters, jet_name="MyJet",
                                 batch_length=np.inf)
     print("Now every event has been clustered with anti-KT.")

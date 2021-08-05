@@ -480,8 +480,56 @@ class Clustering:
         if kwargs.get('run', False):
             self.run()
 
+    @classmethod
+    def from_kinematics(cls, energy, px, py, pz,
+                        pt=None, rapidity=None, phi=None,
+                        **kwargs):
+        """Alternative constructor, takes the kinematics of the particles.
+        
+        Parameters
+        ----------
+        energy : array of floats
+            energy of the input particles
+        px : array of floats
+            px of the input particles
+        py : array of floats
+            py of the input particles
+        pz : array of floats
+            pz of the input particles
+        pt : array of floats (optional)
+            pt of the input particles
+        rapidity : array of floats (optional)
+            rapidity of the input particles
+        phi : array of floats (optional)
+            phi of the input particles
+        jet_name : string (optional)
+            name to prefix the jet properties with when saving
+            (Default; "PseudoJet")
+        dict_jet_params : dict (optional)
+            Settings for jet clustering. If not given defaults are used.
+        run : bool (optional)
+            Should the jets eb clustered immediatly?
+            (Default; False)
+        memory_cap: int (optional)
+            Size of largest array to be created during processing.
+            In debug modes this will limit how many steps can be retained.
+            (Default; 20000)
+        """
+        if phi is None or pt is None:
+            phi, pt = Components.pxpy_to_phipt(px, py)
+        if rapidity is None:
+            rapidity = Components.ptpze_to_rapidity(pt, pz, energy)
+        n_inputs = len(energy)
+        ints = [[i, -1, -1, -1, -1] for i in range(n_inputs)]
+        floats = [pt, rapidity, phi, energy, px, py, pz,
+                  np.zeros(n_inputs),  # Join distance
+                  np.ones(n_inputs)]  # Size
+        # transpose a list of iterables
+        floats = list(map(list, zip(*floats)))
+        return cls((ints, floats), **kwargs)
+
     def setup_ints_floats(self, input_data):
-        """ Create the _ints and _floats, along with 
+        """ Create the _ints and _floats, along with
         the _avaliable_mask and _avaliable_idxs
 
         Parameters
@@ -491,7 +539,7 @@ class Clustering:
         """
         if isinstance(input_data, tuple):
             start_ints, start_floats = input_data
-        else:
+        else:  # should be an EventWise
             start_ints, start_floats = self.read_ints_floats(input_data)
         self._ints, self._floats = \
             self.create_int_float_tables(start_ints, start_floats)
@@ -1378,6 +1426,7 @@ class Spectral(Agglomerative):
             pt = self.Available_PT
         kt_factor2 = self._calc_embedding_pt(
             self.ExpofPTEmbedding, pt)**2
+        # min(pt_i^2, pt_j^2)
         distances2 = self._calc_emb_distance2(balenced) * kt_factor2
         np.fill_diagonal(distances2, np.inf)
         return distances2
@@ -1993,7 +2042,7 @@ def check_hyperparameters(cluster_class, params):
         raise ValueError(error_str.format(value, name, opts))
 
 
-def check_params(jet, eventWise):
+def check_params(jet, eventWise, allow_write=True):
     """
     If the eventWise contains params, verify they are the same
     as in this jet.
@@ -2001,8 +2050,8 @@ def check_params(jet, eventWise):
 
     Parameters
     ----------
-    jet : Agglomerative
-        the jet with parameters
+    jet : Agglomerative or dict
+        the jet with parameters or just a dict of params
     eventWise : EventWise
         eventWise object to look for jet parameters in
 
@@ -2012,9 +2061,12 @@ def check_params(jet, eventWise):
         The parameters in the eventWise match those of this jet.
 
     """
-    jet_name = jet.jet_name
-    my_params = {name: getattr(jet, name, jet.default_params[name])
-                 for name in jet.default_params}
+    if isinstance(jet, tuple):
+        jet_name, my_params = jet
+    else:
+        jet_name = jet.jet_name
+        my_params = {name: getattr(jet, name, jet.default_params[name])
+                     for name in jet.default_params}
     written_params = get_jet_params(eventWise, jet_name)
     if written_params:
         # if written params exist check they match jets params
@@ -2031,10 +2083,12 @@ def check_params(jet, eventWise):
                     # small bug in awkward string comparison
                     # equality works, inequality does not
                     return False
-    else:  # save the jets params
+    elif allow_write:  # save the jets params
         new_hyper = {jet_name + '_' + name: my_params[name]
                      for name in my_params}
         eventWise.append_hyperparameters(**new_hyper)
+    else:  # not there and we may not write it
+        return False
     # if we get here everything went well
     return True
 
