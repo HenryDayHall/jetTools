@@ -13,7 +13,7 @@ import os
 import awkward as ak
 
 def test_make_jet_name():
-    expected = "DogJet3"
+    expected = "Dog3Jet"
     found = ParallelFormJets.make_jet_name("Dog", 3.)
     assert found == expected
 
@@ -22,14 +22,14 @@ def test_name_generator():
     # should work fine with no existing jets
     jet_class = "Horse"
     gen = ParallelFormJets.name_generator(jet_class, [])
-    assert next(gen) == "HorseJet1"
-    assert next(gen) == "HorseJet2"
+    assert next(gen) == "Horse1Jet"
+    assert next(gen) == "Horse2Jet"
     # and should work if there are jets
     jet_class = "Horse"
-    existing_jets = ["HorseJet1", "HorseJet3", "CatJet2", "CatJet0"]
+    existing_jets = ["Horse1Jet", "Horse3Jet3", "Cat2Jet", "Cat0Jet"]
     gen = ParallelFormJets.name_generator(jet_class, existing_jets)
-    assert next(gen) == "HorseJet2"
-    assert next(gen) == "HorseJet4"
+    assert next(gen) == "Horse2Jet"
+    assert next(gen) == "Horse4Jet"
 
 
 fake_clusters = []
@@ -60,14 +60,20 @@ def test_worker():
             except FileNotFoundError:
                 pass
             # running with the continue condition should resutl in instant shutdown
-            ParallelFormJets._worker(eventWise_path, 'continue', 'Spectral', jet_name, {}, 13)
+            ParallelFormJets._worker(eventWise_path, 'continue', 
+                                     ParallelFormJets.batched_cluster,
+                                     [FormJets.Spectral, jet_name, 13], {})
             assert len(fake_clusters) == 0
             # running with progfiling should strill resilt in a profile being made
-            ParallelFormJets.worker(eventWise_path, 'continue', 'Spectral', jet_name, {}, 13)
+            ParallelFormJets.worker(eventWise_path, 'continue',
+                                    ParallelFormJets.batched_cluster,
+                                    [FormJets.Spectral, jet_name, 13], {})
             assert len(fake_clusters) == 0
             assert os.path.exists(eventWise_path.replace('.parquet', '.prof'))
             # now if we run for 10 seconds we expect less that 11 but more than 7
-            ParallelFormJets._worker(eventWise_path, time.time()+10, 'Spectral', jet_name, {}, 13)
+            ParallelFormJets._worker(eventWise_path, time.time()+10,
+                                     ParallelFormJets.batched_cluster,
+                                     [FormJets.Spectral, jet_name, 13], {})
             assert len(fake_clusters) > 7
             assert len(fake_clusters) < 11
             for fake in fake_clusters:
@@ -76,7 +82,7 @@ def test_worker():
                 assert fake['batch_length'] == 13
                 assert len(fake['dict_jet_params']) == 0
             with pytest.raises(ValueError):
-                ParallelFormJets._worker(eventWise_path, None, 'Spectral', jet_name, {}, 10)
+                ParallelFormJets._worker(eventWise_path, None, FormJets.Spectral, jet_name, {}, 10)
 
     
 
@@ -207,7 +213,7 @@ def test_generate_pool():
             except FileNotFoundError:
                 pass
             end_time = time.time() + 100
-            jet_class = "Dog"
+            jet_class = FormJets.Spectral
             jet_params = {"Bark": 3}
             n_cores = psutil.cpu_count()
             found = ParallelFormJets.generate_pool(eventWise_path, jet_class, jet_params, "Bali",

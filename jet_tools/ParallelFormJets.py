@@ -62,8 +62,9 @@ def _worker(eventWise_path, run_condition, function,
     else:
         raise ValueError(f"Dont recognise run_condition {run_condition}")
     if not finished:
-        message = f"Didn't finish calls to {function.__name__} " 
-        message += f"with {eventWise_path}"
+        message = f"Didn't finish calls to {function.__name__} "
+        message += f"with {eventWise_path} "
+        message += f"and {function_args}, {function_kwargs}"
         if isinstance(run_condition, (int, float)):
             message += "\nRan out of time"
             message += f"\ntime {time.time()} > end time {run_condition}"
@@ -71,6 +72,12 @@ def _worker(eventWise_path, run_condition, function,
     else:
         print(f"Call to {function.__name__} with " +
               f"{eventWise_path} returned {finished}")
+
+
+def find_representative_column(eventWise):
+    for name in ["JetInputs_Energy", "Px"]:
+        if name in eventWise.columns:
+            return name
 
 
 def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
@@ -157,13 +164,15 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
             unfinished_fragments = []
             finished_fragments = []
             jet_components = None
+            col_name = find_representative_column(existing_fragments[0])
             for fragment in existing_fragments:
                 fragment_path = os.path.join(eventWise_path, fragment)
                 ew_fragment = Components.EventWise.from_file(fragment_path)
                 if jet_components is None:
                     jet_components = [name for name in ew_fragment.columns
                                       if name.startswith(jet_name)]
-                finished_path, unfinished_path = ew_fragment.split_unfinished("JetInputs_Energy", jet_components)
+                finished_path, unfinished_path = \
+                    ew_fragment.split_unfinished(col_name, jet_components)
                 if unfinished_path is not None:
                     unfinished_fragments.append(os.path.split(unfinished_path)[1])
                 if finished_path is not None:
@@ -195,6 +204,7 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
     # if this point is reached all the valid events are in one eventwise at eventWise_path 
     #print(f"In possesion of one eventWise object at {eventWise_path}")
     eventWise = Components.EventWise.from_file(eventWise_path)
+    col_name = find_representative_column(eventWise)
     # check if the jet is in the eventWise
     if jet_name is None:
         unfinished_path = None
@@ -203,13 +213,14 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
         unfinished_path = None
         if len(jet_components) > 0:
             print(f"eventWise at {eventWise_path} is partially completed, seperating completed component")
-            finished_path, unfinished_path = eventWise.split_unfinished("JetInputs_Energy", jet_components)
+            finished_path, unfinished_path = \
+                eventWise.split_unfinished(col_name, jet_components)
             if unfinished_path is None:
                 print("Everything is finished")
                 return True
             eventWise = Components.EventWise.from_file(unfinished_path)
     #print("Fragmenting eventwise")
-    all_paths = eventWise.fragment("JetInputs_Energy", n_fragments=n_fragments)
+    all_paths = eventWise.fragment(col_name, n_fragments=n_fragments)
     if unfinished_path is not None:
         # get rid of the unfishied part becuase it exists in the fragments already
         os.remove(unfinished_path)
