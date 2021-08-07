@@ -289,8 +289,6 @@ def generate_pool(eventWise_path, function, function_args,
     n_threads = min(multiprocessing.cpu_count()-leave_one_free, 20)
     if n_threads < 1:
         n_threads = 1
-    wait_time = 60*60  # in seconds
-    # note that the longest wait will be n_cores time this time
     if isinstance(eventWise_path, list):
         all_paths = eventWise_path
     else:
@@ -309,6 +307,7 @@ def generate_pool(eventWise_path, function, function_args,
         job.start()
         job_list.append(job)
     for job in job_list:
+        wait_time = end_time - time.time()
         job.join(wait_time)
     # check they all stopped
     stalled = [job.is_alive() for job in job_list]
@@ -392,10 +391,21 @@ def recombine_eventWise(eventWise_path):
 
 # jet inputs --------------------------------------------------------
 
+def jetInputs_finished(eventWise):
+    if "JetInputs_SourceIdx" not in eventWise.columns:
+        return False
+    eventWise.selected_index = None
+    return len(eventWise.Px) == len(eventWise.JetInputs_SourceIdx)
+
+
 def batched_jetInputs(eventWise, batch_size):
+    if jetInputs_finished(eventWise):
+        return True
     finished = FormJetInputs.create_jetInputs(eventWise,
                                               batch_length=batch_size,
                                               silent=True)
+    if finished:
+        assert jetInputs_finished(eventWise)
     return finished
 
 
@@ -726,7 +736,6 @@ def run_list(eventWise_path, end_time, class_list, param_list, name_list):
     num_combinations = len(param_list)
     existing_names = FormJets.get_jet_names(eventWise)
     finished = 0
-    i = 0
     for i, jet_name in enumerate(name_list):
         # check if it's been done
         parameters = param_list[i]
@@ -967,7 +976,7 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # recombine jets
-    if not recombine:
+    if not recombine or isinstance(eventWise_path, list):
         return
     fragment_path = eventWise_path.replace(".parquet", "_fragment")
     fragments = [os.path.join(fragment_path, name) for name in os.listdir(fragment_path)]
