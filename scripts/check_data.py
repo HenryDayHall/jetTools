@@ -1,10 +1,12 @@
 """ A script to check the contents/status of all data in a folder """
 import os
-from .src import Components, FormJets
+from jet_tools import Components, FormJets
+FILE_ENDING = ".parquet"
+BASE_DIR = "/scratch/hadh1g17/jets/megaIgnore/"
 
 def check_path(path):
     # check for fragments, these would contain raw jets
-    fragment_dir = path[:-5] + "_fragment"
+    fragment_dir = path.replace(FILE_ENDING, "_fragment")
     if os.path.exists(fragment_dir):
         in_fragments = os.listdir(fragment_dir)
         jets_in_fragments = 0
@@ -31,11 +33,11 @@ def check_path(path):
     return working, local_jets, scored_jets, jets_in_fragments, git_message
 
 
-def check_dir(dir_name="megaIgnore"):
+def check_dir(dir_name=BASE_DIR):
     col_names = "file_name, working, local_jets, scored_jets, jets_in_fragments, git_message"
     output = col_names + os.linesep
     for name in os.listdir(dir_name):
-        if not name.endswith(".awkd"):
+        if not name.endswith(FILE_ENDING):
             continue
         evaluation = check_path(os.path.join(dir_name, name))
         row = [name] + [str(x) for x in evaluation]
@@ -46,9 +48,8 @@ def check_dir(dir_name="megaIgnore"):
         
 if __name__ == '__main__':
     output = check_dir()
-    output += check_dir("megaIgnore/best_scans1")
-    output += check_dir("megaIgnore/writeup1_scans")
-    output += check_dir("megaIgnore/writeup2_scans")
+    output += check_dir(BASE_DIR + "lightHiggs")
+    output += check_dir(BASE_DIR + "heavyHiggs")
     print(output)
     with open("evaluation.csv", 'w') as outfile:
         outfile.write(output)
