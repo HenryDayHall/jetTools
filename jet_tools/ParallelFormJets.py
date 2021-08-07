@@ -967,7 +967,7 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # recombine jets
-    if not recombine:
+    if not recombine or isinstance(eventWise_path, list):
         return
     fragment_path = eventWise_path.replace(".parquet", "_fragment")
     fragments = [os.path.join(fragment_path, name) for name in os.listdir(fragment_path)]
