@@ -50,6 +50,7 @@ def _worker(eventWise_path, run_condition, function,
     function_kwargs : dict
     
     """
+    print(f"Beginning call to {function.__name__} with {eventWise_path}")
     eventWise = Components.EventWise.from_file(eventWise_path)
     finished = False
     if run_condition == 'continue':
@@ -413,6 +414,8 @@ def run_jetInputs(eventWise_path, end_time):
     batch_size = 10  # takes loooong
     generate_pool(eventWise_path, batched_jetInputs, [batch_size],
                   end_time=end_time)
+    # safety here, need to work out if things really finished....
+    
 
 # clustering --------------------------------------------------------
 
