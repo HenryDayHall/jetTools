@@ -1,6 +1,7 @@
 """ A script to check the contents/status of all data in a folder """
 import os
 from jet_tools import Components, FormJets
+import numpy as np
 FILE_ENDING = ".parquet"
 BASE_DIR = "/scratch/hadh1g17/jets/megaIgnore/"
 
@@ -11,8 +12,12 @@ def check_path(path):
         in_fragments = os.listdir(fragment_dir)
         jets_in_fragments = 0
         for name in in_fragments:
-            frag = Components.EventWise.from_file(os.path.join(fragment_dir, name))
-            jets_in_fragments += len(FormJets.get_jet_names(frag))
+            try:
+                frag = Components.EventWise.from_file(os.path.join(fragment_dir, name))
+            except Exception:
+                jets_in_fragments = np.nan
+            else:
+                jets_in_fragments += len(FormJets.get_jet_names(frag))
         del frag
     else:
         jets_in_fragments = -1
