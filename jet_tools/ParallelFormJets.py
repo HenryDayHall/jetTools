@@ -53,13 +53,30 @@ def _worker(eventWise_path, run_condition, function,
     print(f"Beginning call to {function.__name__} with {eventWise_path}")
     eventWise = Components.EventWise.from_file(eventWise_path)
     finished = False
+    permissable_exceptions = 3
+    hit_exceptions = 0
     if run_condition == 'continue':
         while os.path.exists('continue') and not finished:
-            finished = function(eventWise, *function_args, **function_kwargs)
-
+            try:
+                finished = function(eventWise, *function_args, **function_kwargs)
+            except Exception as e:
+                hit_exceptions += 1
+                print(f"Fail {hit_exceptions} of {permissable_exceptions} " +
+                      f"when calling {function.__name__} with {eventWise_path} " +
+                      f"exception;\n {e}")
+                if hit_exceptions > permissable_exceptions:
+                    raise e
     elif isinstance(run_condition, (int, float)):
         while time.time() < run_condition and not finished:
-            finished = function(eventWise, *function_args, **function_kwargs)
+            try:
+                finished = function(eventWise, *function_args, **function_kwargs)
+            except Exception as e:
+                hit_exceptions += 1
+                print(f"Fail {hit_exceptions} of {permissable_exceptions} " +
+                      f"when calling {function.__name__} with {eventWise_path} " +
+                      f"exception;\n {e}")
+                if hit_exceptions > permissable_exceptions:
+                    raise e
     else:
         raise ValueError(f"Dont recognise run_condition {run_condition}")
     if not finished:
