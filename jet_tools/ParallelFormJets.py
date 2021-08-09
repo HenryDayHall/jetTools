@@ -339,7 +339,7 @@ def generate_pool(eventWise_path, function, function_args,
             return
     # work out how many threads
     # cap this out at 20, more seems to create a performance hit
-    n_threads = min(multiprocessing.cpu_count()-leave_one_free, 20)
+    n_threads = min(multiprocessing.cpu_count()-leave_one_free, 10)
     if n_threads < 1:
         n_threads = 1
     if isinstance(eventWise_path, list):
