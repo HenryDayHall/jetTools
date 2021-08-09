@@ -369,7 +369,7 @@ def generate_pool(eventWise_path, function, function_args,
             wait_time = end_time - time.time()
             job.join(wait_time)
         unfinished = ~check_finished(all_paths, function.__name__)
-        if unfinished:
+        if np.any(unfinished):
             print(f"Attempt {attempt} at {function.__name__} failed" +
                   f" problems in {all_paths[unfinished]}")
             attempt += 1
