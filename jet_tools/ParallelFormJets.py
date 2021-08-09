@@ -466,9 +466,8 @@ def jetInputs_finished(eventWise):
         return False
     eventWise.selected_index = None
     finished = len(eventWise.Px) == len(eventWise.JetInputs_SourceIdx)
-    if finished:
-        print(f"{eventWise.save_name}, len(Px) = {len(eventWise.Px)}," +
-              f"len(JetInputs) = {len(eventWise.JetInputs_SourceIdx)}")
+    print(f"{eventWise.save_name}, len(Px) = {len(eventWise.Px)}," +
+          f"len(JetInputs) = {len(eventWise.JetInputs_SourceIdx)}")
     return finished
 
 
