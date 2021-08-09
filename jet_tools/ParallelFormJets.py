@@ -52,6 +52,7 @@ def _worker(eventWise_path, run_condition, function,
     """
     print(f"Beginning call to {function.__name__} with {eventWise_path}")
     eventWise = Components.EventWise.from_file(eventWise_path)
+    jetInputs_finished(eventWise)
     finished = False
     permissable_exceptions = 3
     hit_exceptions = 0
@@ -79,6 +80,7 @@ def _worker(eventWise_path, run_condition, function,
                     raise e
     else:
         raise ValueError(f"Dont recognise run_condition {run_condition}")
+    jetInputs_finished(eventWise)
     if not finished:
         message = f"Didn't finish calls to {function.__name__} "
         message += f"with {eventWise_path} "
@@ -413,7 +415,11 @@ def jetInputs_finished(eventWise):
     if "JetInputs_SourceIdx" not in eventWise.columns:
         return False
     eventWise.selected_index = None
-    return len(eventWise.Px) == len(eventWise.JetInputs_SourceIdx)
+    finished = len(eventWise.Px) == len(eventWise.JetInputs_SourceIdx)
+    if finished:
+        print(f"{eventWise.save_name}, len(Px) = {len(eventWise.Px)}," +
+              f"len(JetInputs) = {len(eventWise.JetInputs_SourceIdx)}")
+    return finished
 
 
 def batched_jetInputs(eventWise, batch_size):
