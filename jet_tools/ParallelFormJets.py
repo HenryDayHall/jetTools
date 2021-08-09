@@ -354,7 +354,7 @@ def generate_pool(eventWise_path, function, function_args,
     max_attempts = 10
     attempt = 1
     # be sure to start with a state of nothing finished
-    unfinished = np.ones_like(all_paths)
+    unfinished = np.ones(len(all_paths), dtype=bool)
     eraise_finished_marks(all_paths, function.__name__)
     while (np.any(unfinished) and attempt <= max_attempts
            and may_continue_running(run_condition)):
