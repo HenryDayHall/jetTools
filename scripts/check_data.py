@@ -27,6 +27,8 @@ def check_path(path):
         local_jets = len(FormJets.get_jet_names(ew))
         working = True
         git_message = ew.git_properties.latest_message
+        # if it is a string this is a no-op
+        git_message = "".join(git_message)
     except Exception:  # any error at all here means there is a break
         working = False
         local_jets = -1
