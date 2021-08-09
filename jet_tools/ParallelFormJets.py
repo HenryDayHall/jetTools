@@ -99,6 +99,7 @@ def _worker(eventWise_path, run_condition, function,
         except Exception as e:
             print(f"Error when calling {function.__name__} " +
                   f"with {eventWise_path} message;\n {e}")
+            return False
     if not finished:
         message = f"Didn't finish calls to {function.__name__} "
         message += f"with {eventWise_path} "
