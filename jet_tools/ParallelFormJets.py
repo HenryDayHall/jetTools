@@ -24,6 +24,45 @@ def worker(*args, **kwargs):
     cProfile.runctx("_worker(*args, **kwargs)", globals(), locals(), profiling_path)
 
 
+def finished_marker_path(eventWise_path, function_name):
+    dir_name, save_name = os.path.split(eventWise_path)
+    finished_file = os.path.join(dir_name,
+                                 save_name.split('.', 1)[0]
+                                 + "_finished_" + function_name)
+    return finished_file
+
+
+def mark_finished(eventWise_path, function_name):
+    # create a file that signifies this has finished
+    finished_file = finished_marker_path(eventWise_path, function_name)
+    open(finished_file, 'w').close()  # same as touch
+
+
+def eraise_finished_marks(eventWise_paths, function_name):
+    for path in eventWise_paths:
+        problem = finished_marker_path(path, function_name)
+        if os.path.exists(problem):
+            os.remove(problem)
+
+
+def check_finished(eventWise_paths, function_name):
+    finished = np.fromiter(
+        (os.path.exists(finished_marker_path(path, function_name))
+         for path in eventWise_paths),
+        dtype=bool)
+    return finished
+
+
+def may_continue_running(run_condition):
+    if run_condition == 'continue':
+        return os.path.exists('continue')
+    elif isinstance(run_condition, (int, float)):
+        return time.time() < run_condition
+    else:
+        raise NotImplementedError(
+            f"Don't recognise run condition {run_condition}")
+
+
 def _worker(eventWise_path, run_condition, function,
             *function_args, **function_kwargs):
     """
@@ -54,32 +93,13 @@ def _worker(eventWise_path, run_condition, function,
     eventWise = Components.EventWise.from_file(eventWise_path)
     jetInputs_finished(eventWise)
     finished = False
-    permissable_exceptions = 3
-    hit_exceptions = 0
-    if run_condition == 'continue':
-        while os.path.exists('continue') and not finished:
-            try:
-                finished = function(eventWise, *function_args, **function_kwargs)
-            except Exception as e:
-                hit_exceptions += 1
-                print(f"Fail {hit_exceptions} of {permissable_exceptions} " +
-                      f"when calling {function.__name__} with {eventWise_path} " +
-                      f"exception;\n {e}")
-                if hit_exceptions > permissable_exceptions:
-                    raise e
-    elif isinstance(run_condition, (int, float)):
-        while time.time() < run_condition and not finished:
-            try:
-                finished = function(eventWise, *function_args, **function_kwargs)
-            except Exception as e:
-                hit_exceptions += 1
-                print(f"Fail {hit_exceptions} of {permissable_exceptions} " +
-                      f"when calling {function.__name__} with {eventWise_path} " +
-                      f"exception;\n {e}")
-                if hit_exceptions > permissable_exceptions:
-                    raise e
-    else:
-        raise ValueError(f"Dont recognise run_condition {run_condition}")
+    while may_continue_running(run_condition) and not finished:
+        try:
+            finished = function(eventWise, *function_args,
+                                **function_kwargs)
+        except Exception as e:
+            print(f"Error when calling {function.__name__} " +
+                  f"with {eventWise_path} message;\n {e}")
     jetInputs_finished(eventWise)
     if not finished:
         message = f"Didn't finish calls to {function.__name__} "
@@ -90,6 +110,7 @@ def _worker(eventWise_path, run_condition, function,
             message += f"\ntime {time.time()} > end time {run_condition}"
         print(message)
     else:
+        mark_finished(eventWise_path, function.__name__)
         print(f"Call to {function.__name__} with " +
               f"{eventWise_path} returned {finished}")
 
@@ -98,6 +119,18 @@ def find_representative_column(eventWise):
     for name in ["JetInputs_Energy", "Px"]:
         if name in eventWise.columns:
             return name
+
+
+def find_fragments(eventWise_path):
+    file_suffix = ".parquet"
+    fragment_dir = eventWise_path.replace(file_suffix, "_fragment")
+    if os.path.exists(fragment_dir):
+        fragments = [os.path.join(fragment_dir, name)
+                     for name in os.listdir(fragment_dir)
+                     if name.endswith(file_suffix)]
+    else:
+        fragments = False
+    return fragments
 
 
 def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
@@ -134,10 +167,10 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
                                if 'progress1' in name)
         eventWise_path = os.path.join(eventWise_path, unfinished_part)
     # same logic to fragment
-    if (eventWise_path.endswith(file_suffix) and
-            os.path.exists(eventWise_path[:-len(file_suffix)]+"_fragment")):
+    fragments = find_fragments(eventWise_path)
+    if fragments:
         #print("This parquet has already been split into fragments")
-        eventWise_path = eventWise_path[:-len(file_suffix)]+"_fragment"
+        eventWise_path = os.path.split(fragments[0])[0]
     if not eventWise_path.endswith(file_suffix):  # this is probably a dir name
         if not os.path.isdir(eventWise_path):
             raise FileNotFoundError(f"eventWise_path {eventWise_path} is neither a directory name not the path to an eventWise")
@@ -314,21 +347,38 @@ def generate_pool(eventWise_path, function, function_args,
     else:
         all_paths = make_n_working_fragments(eventWise_path,
                                              n_threads, jet_name)
+    all_paths = np.array(all_paths)
     n_threads = min(n_threads, len(all_paths))
     #print("Running on {} threads".format(n_threads))
     job_list = []
     if function_kwargs is None:
         function_kwargs = {}
-    # now each segment makes a worker
-    for path in all_paths:
-        args = [path, run_condition, function] + function_args
-        job = multiprocessing.Process(target=_worker, args=args,
-                                      kwargs=function_kwargs)
-        job.start()
-        job_list.append(job)
-    for job in job_list:
-        wait_time = end_time - time.time()
-        job.join(wait_time)
+    max_attempts = 10
+    attempt = 1
+    # be sure to start with a state of nothing finished
+    unfinished = np.ones_like(all_paths)
+    eraise_finished_marks(all_paths, function.__name__)
+    while (np.any(unfinished) and attempt <= max_attempts
+           and may_continue_running(run_condition)):
+        # now each segment makes a worker
+        for path in all_paths[unfinished]:
+            args = [path, run_condition, function] + function_args
+            job = multiprocessing.Process(target=_worker, args=args,
+                                          kwargs=function_kwargs)
+            job.start()
+            job_list.append(job)
+        for job in job_list:
+            wait_time = end_time - time.time()
+            job.join(wait_time)
+        unfinished = ~check_finished(all_paths, function.__name__)
+        if unfinished:
+            print(f"Attempt {attempt} at {function.__name__} failed" +
+                  f" problems in {all_paths[unfinished]}")
+            attempt += 1
+    if np.any(unfinished):
+        raise RuntimeError(f"All {attempt} attempts at " +
+                           f"{function.__name__} failed, " +
+                           f" problems in {all_paths[unfinished]}")
     # check they all stopped
     stalled = [job.is_alive() for job in job_list]
     if np.any(stalled):
@@ -338,7 +388,7 @@ def generate_pool(eventWise_path, function, function_args,
             job.join()
         remove_partial(all_paths, jet_name)
         print(f"Problem in {sum(stalled)} out of {len(stalled)} threads")
-        with open("problem_jet_params.log", 'a') as log_file:
+        with open("problem_function_params.log", 'a') as log_file:
             log_file.write(f"eventWise={all_paths}\nargs={function_args}\n" +
                            f"kwargs={function_kwargs}\n\n")
         return False
@@ -437,7 +487,6 @@ def run_jetInputs(eventWise_path, end_time):
     batch_size = 10  # takes loooong
     generate_pool(eventWise_path, batched_jetInputs, [batch_size],
                   end_time=end_time)
-    # safety here, need to work out if things really finished....
     
 
 # clustering --------------------------------------------------------
