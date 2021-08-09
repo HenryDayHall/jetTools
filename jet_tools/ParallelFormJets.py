@@ -91,7 +91,6 @@ def _worker(eventWise_path, run_condition, function,
     """
     print(f"Beginning call to {function.__name__} with {eventWise_path}")
     eventWise = Components.EventWise.from_file(eventWise_path)
-    jetInputs_finished(eventWise)
     finished = False
     while may_continue_running(run_condition) and not finished:
         try:
@@ -100,7 +99,6 @@ def _worker(eventWise_path, run_condition, function,
         except Exception as e:
             print(f"Error when calling {function.__name__} " +
                   f"with {eventWise_path} message;\n {e}")
-    jetInputs_finished(eventWise)
     if not finished:
         message = f"Didn't finish calls to {function.__name__} "
         message += f"with {eventWise_path} "
