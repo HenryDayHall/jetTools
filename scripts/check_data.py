@@ -18,7 +18,7 @@ def check_path(path):
                 jets_in_fragments = np.nan
             else:
                 jets_in_fragments += len(FormJets.get_jet_names(frag))
-        del frag
+            del frag
     else:
         jets_in_fragments = -1
     # check it can be loaded
