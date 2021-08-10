@@ -1168,16 +1168,17 @@ class EventWise:
                             contents[key].append([])
                     else:
                         contents[key].append(content_here[key][0])
-            # anythign else should be the sma ein all instances,
-            # or only be found once
-            for key in ak.fields(content_here):
-                if key in hyperparameter_columns or key in columns:
-                    continue  # already been delt with
-                if key not in contents:
-                    contents[key] = content_here[key][0]
-                    pickle_strs[key] = pickle.dumps(content_here[key][0])
-                else:
-                    assert pickle_strs[key] == pickle.dumps(content_here[key][0]), f"What is {key}?"
+                # anythign else should be the sma ein all instances,
+                # or only be found once
+                for key in ak.fields(content_here):
+                    if key in hyperparameter_columns or key in columns:
+                        continue  # already been delt with
+                    if key not in contents:
+                        contents[key] = content_here[key][0]
+                        pickle_strs[key] = pickle.dumps(content_here[key][0])
+                    else:
+                        assert pickle_strs[key] == \
+                            pickle.dumps(content_here[key][0]), f"What is {key}?"
         # need fancy indexing
         for key in columns:
             contents[key] = ak.from_iter(contents[key])
