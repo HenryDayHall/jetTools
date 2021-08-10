@@ -707,7 +707,7 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
     new_contents = {}
     names = FormJets.get_jet_names(eventWise)
     num_names = len(names)
-    save_interval = 20
+    save_interval = 50
     if end_time is None:
         end_time = duration + time.time()
     if "DetectableTag_Idx" not in eventWise.columns:
@@ -808,11 +808,11 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
                 new_averages[key.replace('_', '_SeperateAve')] = filtered_value
         new_contents.update(content_here)
         new_hyperparameters.update(new_averages)
-        if not os.path.exists('continue') or time.time() > end_time:
+        if time.time() > end_time:  # TODO update this to use any stopping condition
             eventWise.append_hyperparameters(**new_hyperparameters)
             eventWise.append(**new_contents)
             return False
-        if (i+1)%save_interval == 0 and new_contents:
+        if (i+1) % save_interval == 0 and new_contents:
             eventWise.append_hyperparameters(**new_hyperparameters)
             eventWise.append(**new_contents)
             new_hyperparameters = {}
