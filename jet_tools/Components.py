@@ -1185,18 +1185,19 @@ class EventWise:
         # sort out the columns that should be averaged
         for name, (values, lengths) in hyperparameter_to_average.items():
             contents[name] = np.average(values, weights=lengths)
-        # if it's possible to order the contents correctly, do so
-        if "Event_n" in contents:
-            # assume that each fragment contains a continuous set of events
-            start_point = [numbering[0] for numbering in contents["Event_n"]]
-            order = np.argsort(start_point)
-            for key in columns:
-                contents[key] = ak.flatten(contents[key][order])
-        else:
-            for key in columns:
-                contents[key] = ak.flatten(contents[key])
-            lengths = {len(contents[key]) for key in columns}
-            assert len(lengths) == 1, "Columns with differing length, but no Event_n"
+        if not only_hyper:
+            # if it's possible to order the contents correctly, do so
+            if "Event_n" in contents:
+                # assume that each fragment contains a continuous set of events
+                start_point = [numbering[0] for numbering in contents["Event_n"]]
+                order = np.argsort(start_point)
+                for key in columns:
+                    contents[key] = ak.flatten(contents[key][order])
+            else:
+                for key in columns:
+                    contents[key] = ak.flatten(contents[key])
+                lengths = {len(contents[key]) for key in columns}
+                assert len(lengths) == 1, "Columns with differing length, but no Event_n"
         new_eventWise = cls(os.path.join(dir_name, save_base+"_joined.parquet"),
                             columns=columns, contents=contents,
                             hyperparameter_columns=hyperparameter_columns)
