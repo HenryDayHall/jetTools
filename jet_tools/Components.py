@@ -1054,7 +1054,7 @@ class EventWise:
 
     @classmethod
     def combine(cls, dir_name, save_base, fragments=None, check_for_dups=False,
-                del_fragments=False, weighted_average=None):
+                del_fragments=False, weighted_average=None, only_hyper=False):
         """
         Join multiple eventWise objects so that all events are contaiend in a single eventWise.
         Inverts the split funciton.
@@ -1067,23 +1067,27 @@ class EventWise:
             directory naem to find the eventWise files in
         save_base: string
             the prefix of the file names to be combined
-        fragments : list of strings
+        fragments : list of strings (optional)
             names of the files to be combined
             if None then all files that start with the save_base
             are combined
             (Default value = None)
-        check_for_dups : bool
-            If True prevents adding columns or hyperparameter_columns with the same name and 
-            content multiple times.
+        check_for_dups : bool (optional)
+            If True prevents adding columns or hyperparameter_columns
+            with the same name and content multiple times.
             Shouldn't be needed if the split was done with no_dups.
             (Default value = False)
-        del_fragments : bool
+        del_fragments : bool (optional)
             Should the fragments that have been combined be deleted
             once the combined file is written.
             (Default value = False)
-        weighted_average : list of str
-            Names of hyperparameter columns for which a weighted average should be taken
-            instead of checking for a match
+        weighted_average : list of str (optional)
+            Names of hyperparameter columns for which a weighted average
+            should be taken instead of checking for a match
+        only_hyper : bool (optional)
+            Should only the hyperparameters be gathered?
+            Makes a lightweight version of the combined eventWise files.
+            (Default value = False)
 
         Returns
         -------
@@ -1142,27 +1146,28 @@ class EventWise:
                                                        err_msg=error_msg)
                         except TypeError:
                             assert content_here[name][0] == contents[name], error_msg
-            # update columns
-            for name in content_here['column_order'][0]:
-                if name not in columns:
-                    columns.append(name)
-                    # add padding
-                    contents[name] = [[] for _ in range(fragment_n)]
-            # then go through the contents adding what is foud, but do not flatten
-            for key in columns:
-                if key not in ak.fields(content_here):
-                    contents[key].append([])  # placeholder
-                elif check_for_dups:
-                    if key not in pickle_strs:
-                        pickle_strs[key] = pickle.dumps(content_here[key][0])
+            if not only_hyper:
+                # update columns
+                for name in content_here['column_order'][0]:
+                    if name not in columns:
+                        columns.append(name)
+                        # add padding
+                        contents[name] = [[] for _ in range(fragment_n)]
+                # then go through the contents adding what is foud, but do not flatten
+                for key in columns:
+                    if key not in ak.fields(content_here):
+                        contents[key].append([])  # placeholder
+                    elif check_for_dups:
+                        if key not in pickle_strs:
+                            pickle_strs[key] = pickle.dumps(content_here[key][0])
+                            contents[key].append(content_here[key][0])
+                        elif pickle_strs[key] !=\
+                                pickle.dumps(content_here[key][0]):
+                            contents[key].append(content_here[key][0])
+                        else:  # need to add a placeholder
+                            contents[key].append([])
+                    else:
                         contents[key].append(content_here[key][0])
-                    elif pickle_strs[key] !=\
-                            pickle.dumps(content_here[key][0]):
-                        contents[key].append(content_here[key][0])
-                    else:  # need to add a placeholder
-                        contents[key].append([])
-                else:
-                    contents[key].append(content_here[key][0])
             # anythign else should be the sma ein all instances,
             # or only be found once
             for key in ak.fields(content_here):
@@ -1172,7 +1177,7 @@ class EventWise:
                     contents[key] = content_here[key][0]
                     pickle_strs[key] = pickle.dumps(content_here[key][0])
                 else:
-                    pickle_strs[key] == pickle.dumps(content_here[key][0]), f"What is {key}?"
+                    assert pickle_strs[key] == pickle.dumps(content_here[key][0]), f"What is {key}?"
         # need fancy indexing
         for key in columns:
             contents[key] = ak.from_iter(contents[key])
