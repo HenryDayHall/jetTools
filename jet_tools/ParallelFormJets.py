@@ -1051,23 +1051,35 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     # recombine jets
     if not recombine or isinstance(eventWise_path, list):
         return
-    fragment_path = eventWise_path.replace(".parquet", "_fragment")
-    fragments = [os.path.join(fragment_path, name) for name in os.listdir(fragment_path)]
-    hyper_columns = Components.EventWise.from_file(fragments[0]).hyperparameter_columns
-    average_columns = [name for name in hyper_columns
-                       if name.split('_', 1)[1] in CompareClusters.SCORE_COLS]
-    new_ew = Components.EventWise.combine(fragment_path, "", weighted_average=average_columns)
+    new_path = combine_completed(eventWise_path, only_hyper=False)
     if time.time() > end_time:
         return
-    new_path = os.path.join(new_ew.dir_name, new_ew.save_name)
-    os.replace(new_path, eventWise_path)
     # remove incomplete attempts
-    remove_partial([eventWise_path])
+    remove_partial([new_path])
     if time.time() > end_time:
         return
     # do irc prep if required
     if irc_prep:
-        CompareDatasets.append_all(eventWise_path, end_time)
+        CompareDatasets.append_all(new_path, end_time)
+
+
+def combine_completed(eventWise_path, only_hyper):
+    if isinstance(eventWise_path, list):
+        fragments = eventWise_path
+        fragment_path = os.path.split(fragments[0])[0]
+    else:
+        fragment_path = eventWise_path.replace(".parquet", "_fragment")
+        fragments = [os.path.join(fragment_path, name)
+                     for name in os.listdir(fragment_path)]
+    hyper_columns = Components.EventWise.from_file(
+        fragments[0]).hyperparameter_columns
+    average_columns = [name for name in hyper_columns
+                       if name.split('_', 1)[1] in CompareClusters.SCORE_COLS]
+    new_ew = Components.EventWise.combine(fragment_path, "", fragments,
+                                          weighted_average=average_columns,
+                                          only_hyper=only_hyper)
+    new_path = os.path.join(new_ew.dir_name, new_ew.save_name)
+    return new_path
 
 
 if __name__ == '__main__':
