@@ -7,7 +7,8 @@ hepmc_name = sys.argv[1]
 pileup_name = sys.argv[2]
 
 # don't be too stiff about the name of the file
-file_num = int('0' + ''.join((c for c in hepmc_name if c.isdigit())))
+file_num = int('0' + ''.join((c for c in os.path.split(hepmc_name)[1]
+                              if c.isdigit())))
 # but try to find a number in it
 
 higgs_weight = hepmc_name.split('/')[-2]
