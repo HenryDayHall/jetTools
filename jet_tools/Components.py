@@ -877,7 +877,7 @@ class EventWise:
         else:
             save_dir = os.path.join(
                 self.dir_name,
-                name_format.replace("{{}}{self.FILE_EXTENTION}", ""))
+                name_format.replace(f"{{}}{self.FILE_EXTENTION}", ""))
         try:
             os.mkdir(save_dir)
         except FileExistsError:
