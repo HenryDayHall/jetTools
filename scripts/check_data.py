@@ -9,7 +9,8 @@ def check_path(path):
     # check for fragments, these would contain raw jets
     fragment_dir = path.replace(FILE_ENDING, "_fragment")
     if os.path.exists(fragment_dir):
-        in_fragments = os.listdir(fragment_dir)
+        in_fragments = [name for name in os.listdir(fragment_dir)
+                        if Components.EventWise.pottential_file(name)]
         jets_in_fragments = 0
         for name in in_fragments:
             try:

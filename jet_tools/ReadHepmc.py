@@ -43,11 +43,9 @@ class Hepmc(Components.EventWise):
                             int, float, float,
                             int, int, int, int]  # cannot include the list of flow codes
                             # so do't include anythng after them
-    def __init__(self, file_name, start=0, stop=np.inf, **kwargs):
+    def __init__(self, file_path, start=0, stop=np.inf, **kwargs):
         expected_columns = Hepmc.event_information_cols + Hepmc.weight_cols + Hepmc.units_cols + \
                            Hepmc.cross_section_cols + Hepmc.vertex_cols + Hepmc.particle_cols
-        dir_name, file_name = os.path.split(file_name)
-        file_name += Components.EventWise.FILE_EXTENTION
         if 'columns' in kwargs:
             assert kwargs['columns'] == expected_columns, f'Expected; {expected_columns},'+\
                                                           f' in input; {kwargs["columns"]}'
@@ -58,7 +56,7 @@ class Hepmc(Components.EventWise):
             # there are more but unfortunatly I cannot be bothered to add them right now
             # parse the event
             print("Parsing events")
-            self._parse_events(file_name, start, stop)
+            self._parse_events(file_path, start, stop)
             # figure out which particles created which other particles
             print("Assigning heritage")
             self._assign_heritage()
@@ -67,7 +65,8 @@ class Hepmc(Components.EventWise):
             # self.check_colour_flow()  # never worked... colour flow doesn't seem to be conserved
             kwargs["columns"] = self.columns
             kwargs["contents"] = self.prepared_contents
-        super().__init__(file_name, **kwargs)
+        file_path += Components.EventWise.FILE_EXTENTION
+        super().__init__(file_path, **kwargs)
         self.n_particles = sum([len(evt) for evt in self.Particle_barcode])
         self.n_vertices = sum([len(evt) for evt in self.Vertex_barcode])
         self.n_events = len(self.Event_n)
