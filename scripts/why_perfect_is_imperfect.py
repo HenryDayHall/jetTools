@@ -57,7 +57,7 @@ soljet_pts = np.sqrt(ak.from_iter([[np.sum(x[i])**2 + np.sum(y[i])**2 - np.sum(z
 possible_roots = ew.DetectableTag_Roots[possible_in_theory]
 possible_leaves = []
 for i, event in enumerate(possible_roots):
-    ew.selected_index = i
+    ew.selected_event = i
     jetinputs = ew.JetInputs_SourceIdx
     possible_leaves.append([])
     for bundle in event:
@@ -66,7 +66,7 @@ for i, event in enumerate(possible_roots):
 possible_leaves = ak.from_iter(possible_leaves)
 
     
-ew.selected_index = None
+ew.selected_event = None
 possible_soljets = []
 for i, sol in enumerate(ew.Solution):
     possible_soljets.append([])
@@ -83,7 +83,7 @@ root_in_soljet = []
 total_overlaps = []
 over_split = []
 for i, event in enumerate(possible_roots):
-    ew.selected_index = i
+    ew.selected_event = i
     here = []
     soljets = ew.Solution.tolist()
     for root in event.flatten():
@@ -120,7 +120,7 @@ num_soljet_over15 = np.sum(soljet_sublead_over15.flatten())
 num_soljet_under15 = num_soljet_over20 - num_soljet_over15
 print(f"Of those with a lead jet over 20 GeV, {num_soljet_under15} have PT under 15GeV, {num_soljet_under15/num_possible_soljets:.2%}")
 
-ew.selected_index = None
+ew.selected_event = None
 soljet_tracks = ak.from_iter([[len(i) for i in idxs] for idxs in ew.Solution])
 soljet_enough_tracks = soljet_tracks[possible_soljets][soljet_over20][soljet_sublead_over15] > 1
 num_soljet_enough_tracks = np.sum(soljet_enough_tracks.flatten().flatten())

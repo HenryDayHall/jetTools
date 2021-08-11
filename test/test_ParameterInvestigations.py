@@ -406,7 +406,7 @@ def test_physical_distances():
 #        Components.add_PT(eventWise, "JetInputs")
 #        Components.add_rapidity(eventWise, "JetInputs")
 #        # first try no cutoff
-#        eventWise.selected_index = None
+#        eventWise.selected_event = None
 #        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
 #                          PhyDistance='angular',
 #                          CutoffDistance=None, CutoffKNN=None)
@@ -416,7 +416,7 @@ def test_physical_distances():
 #        for linked in is_linked:
 #            assert np.all(linked)
 #        # now try a v small distance cutoff
-#        eventWise.selected_index = None
+#        eventWise.selected_event = None
 #        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
 #                          PhyDistance='angular',
 #                          CutoffDistance=0.1, CutoffKNN=None)
@@ -428,7 +428,7 @@ def test_physical_distances():
 #        assert np.all(is_linked[2].flatten() == np.array([True]*4))
 #        assert np.all(is_linked[3] == np.array([[True, False], [False, True]]))
 #        # now two nearest neighbours
-#        eventWise.selected_index = None
+#        eventWise.selected_event = None
 #        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
 #                          PhyDistance='angular',
 #                          CutoffKNN=2, CutoffDistance=None)

@@ -101,7 +101,7 @@ def energy_poly(eventWise, jet_name, n_degrees=2, overwrite=False, append=True):
     rapidity_name = jet_name + "_Rapidity"
     energy_name = jet_name + "_Energy"
     # check number of events
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.TagIndex)
     # lists for output
     tag_pts = []
@@ -111,7 +111,7 @@ def energy_poly(eventWise, jet_name, n_degrees=2, overwrite=False, append=True):
     tag_energies = []
     jet_energies = []
     for event_n in range(n_events):
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         tag_pts.append(np.mean(eventWise.PT[eventWise.TagIndex]))
         jet_roots = getattr(eventWise, parent_name) == -1
         jet_energies.append(
@@ -152,7 +152,7 @@ def rescale(eventWise, jet_name, jet_indices):
 
     
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     parent_name = jet_name + "_Parent"
     input_name = jet_name + "_Label"
     jet_roots = getattr(eventWise, parent_name) == -1

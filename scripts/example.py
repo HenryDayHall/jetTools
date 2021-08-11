@@ -54,15 +54,15 @@ print("Give it a try, and press `c` then enter to continue when you are done.")
 interactive()
 
 print("As it is often desirable to work on one event at a time. "
-      "This can be done by changing eventWise.selected_index from None to the desired index.")
-print(" > eventWise.selected_index = 3")
-eventWise.selected_index = 3
+      "This can be done by changing eventWise.selected_event from None to the desired index.")
+print(" > eventWise.selected_event = 3")
+eventWise.selected_event = 3
 print(" > print(eventWise.Parents)")
 print(eventWise.Parents)
 print("Now only data from the third event is shown. "
-      "To undo this, set selected_index to None ")
-print(" > eventWise.selected_index = None")
-eventWise.selected_index = None
+      "To undo this, set selected_event to None ")
+print(" > eventWise.selected_event = None")
+eventWise.selected_event = None
 print("Give it a try, and press `c` when you are done")
 interactive()
 
@@ -71,7 +71,7 @@ print("Now a quick note on saving this format. "
       "Reading a hepmc file takes time, "
       "so it is convenient to save this format directly. "
       f"By default it will save as {new_path}.")
-print("this can be altered by changing the variable eventWise.save_name. ")
+print("this can be altered by changing the variable eventWise.file_name. ")
 print("To save the object, use the write method;")
 print(" > eventWise.write()")
 eventWise.write()
@@ -165,8 +165,8 @@ if InputTools.yesNo_question("Do you want to cluster the jets with Anti-kt? "):
     print("Anti-KT, Cambridge-Aachen and KT jet clustering can all be created with")
     print("FormJet.GeneralisedKT which is a generalise method.")
     print("To cluster a single event with Anti-KT first select the event ")
-    print(" > eventWise.selected_index = 0")
-    eventWise.selected_index = 0
+    print(" > eventWise.selected_event = 0")
+    eventWise.selected_event = 0
     print("Then create an object of type FormJet.GeneralisedKT")
     print("traditonal_jets = FormJets.GeneralisedKT(eventWise, DeltaR=0.8, ExpofPTInput=-1., assign=True)")
     traditonal_jets = FormJets.GeneralisedKT(eventWise, DeltaR=0.8, ExpofPTInput=-1., assign=True)
@@ -216,8 +216,8 @@ if InputTools.yesNo_question("Do you want to cluster the jets with Anti-kt? "):
     print("Now every event has been clustered with anti-KT.")
     print("The results are saved in the eventWise, and can be accessed as properties that")
     print("are named starting with <jet_name>_, so for us MyJet_")
-    print(" > eventWise.selected_index = None")
-    eventWise.selected_index = None
+    print(" > eventWise.selected_event = None")
+    eventWise.selected_event = None
     print(" > eventWise.MyJet_Parent")
     print(eventWise.MyJet_Parent)
     print("Each event is a list of lists,")

@@ -302,7 +302,7 @@ def to_polar(xs, ys):
 
 def plot_event(event_num, eventWise, steps=slice(0, -1), rings=True,
                axes=None):
-    eventWise.selected_index = event_num
+    eventWise.selected_event = event_num
     print(f"Event number {event_num}")
 
     if axes is None:
@@ -335,7 +335,7 @@ def plot_event(event_num, eventWise, steps=slice(0, -1), rings=True,
 def plot_barrel(event_num, eventWise):
     plt.ioff()
     from arbitary_3d_disk import draw_event
-    eventWise.selected_index = event_num
+    eventWise.selected_event = event_num
     solution = eventWise.Solution
 
     source = eventWise.JetInputs_SourceIdx

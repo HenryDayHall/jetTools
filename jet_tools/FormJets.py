@@ -561,7 +561,7 @@ class Clustering:
         floats : list of list of floats
             initial float input data for clustering
         """
-        assert eventWise.selected_index is not None
+        assert eventWise.selected_event is not None
         n_inputs = len(eventWise.JetInputs_PT)
         ints = [[i, -1, -1, -1, -1] for i in range(n_inputs)]
         floats = [eventWise.JetInputs_PT,
@@ -2094,7 +2094,7 @@ def check_params(jet, eventWise, allow_write=True):
 
 
 def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     # decided how the pt will be filtered
     if min_jetpt is None:
         # by default all cuts at 30 GeV
@@ -2193,7 +2193,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
     additional_parameters = {}
     additional_parameters["jet_name"] = jet_name
     additional_parameters["run"] = True
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.JetInputs_Energy)
     start_point = len(getattr(eventWise, jet_name+"_Energy", []))
     if start_point >= n_events:
@@ -2219,7 +2219,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
     for event_n in range(start_point, end_point):
         if not silent and event_n % print_frequency == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         if len(eventWise.JetInputs_PT) == 0:
             continue  # there are no observables
         try:

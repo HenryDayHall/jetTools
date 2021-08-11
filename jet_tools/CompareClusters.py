@@ -113,7 +113,7 @@ def get_best(eventWise, jet_class):
     except ValueError as e:
         # this amy be becuase there are no jets of this class
         if not scored_names:
-            err_message = f"no jets of class {jet_class} in {eventWise.save_name}"
+            err_message = f"no jets of class {jet_class} in {eventWise.file_name}"
             raise ValueError(err_message)
         # or it may be becuase all the scores were nan
         if np.all(np.isnan(score)):
@@ -142,12 +142,12 @@ def get_particle_jet_labels(eventWise, jet_name):
         the jet index of each JetInput particle in each event
 
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     # the labels will have the same shape as the jet inputs
     labels = eventWise.JetInputs_Px.tolist()
     n_events = len(labels)
     for event_n in range(n_events):
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         for jet_n, jet in enumerate(getattr(eventWise, jet_name + "_Label")):
             for j in jet[jet < len(labels[event_n])]:
                 labels[event_n][j] = jet_n
@@ -157,7 +157,7 @@ def get_particle_jet_labels(eventWise, jet_name):
 def get_rand_scores(base_eventWise, compare_eventWises, jet_name):
     if isinstance(base_eventWise, str):
         base_eventWise = Components.EventWise.from_file(base_eventWise)
-    base_eventWise.selected_index = None
+    base_eventWise.selected_event = None
     n_events = len(base_eventWise.JetInputs_SourceIdx)
     n_comparisons = len(compare_eventWises)
     scores = np.full((n_comparisons, n_events), np.nan)
@@ -236,13 +236,13 @@ def plot_comparison(base_eventWise=None, comparison_eventWise=None, jet_name=Non
             i += 1
         if i<0:
             break
-        base_eventWise.selected_index = i
-        comparison_eventWise.selected_index = i
+        base_eventWise.selected_event = i
+        comparison_eventWise.selected_event = i
         # set up the plots
         fig, (ax1, ax2) = plt.subplots(1, 2, sharex=True, sharey=True)
         fig.suptitle(f"Rand score = {scores[i]}")
         ax1.set_title("No change")
-        ax2.set_title("Soft radiation" if "soft" in comparison_eventWise.save_name.lower()
+        ax2.set_title("Soft radiation" if "soft" in comparison_eventWise.file_name.lower()
                       else "Colinear splitting")
         for ax in [ax1, ax2]:
             ax.set_xlabel("rapidity")
@@ -281,11 +281,11 @@ def add_bg_mass(eventWise):
         
 
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.TagIndex)
     all_bg_mass = np.zeros(n_events)
     for event_n in range(n_events):
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         source_idx = eventWise.JetInputs_SourceIdx
         detectable_idx = eventWise.DetectableTag_Leaves
         # rember that each tag gets it's own list of detectables
@@ -524,7 +524,7 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
         Components.add_mass(eventWise, "DetectableTag")
     if "DetectableBG_Mass" not in eventWise.columns:
         add_bg_mass(eventWise)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     tag_groups = eventWise.DetectableTag_Roots
     n_events = len(tag_groups)
     tag_mass = getattr(eventWise, jet_name + "_TagMass")
@@ -552,7 +552,7 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
             percent_found[event_n] = np.nan
             continue # then skip
         # if we get here, there are detectable particles from the tags
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         energy = eventWise.Energy
         px = eventWise.Px
         py = eventWise.Py
@@ -583,7 +583,7 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
             tag_phi_in[event_n].append(tag_phi)
             tag_pt_in[event_n].append(tag_pt)
             tag_rapidity_in[event_n].append(tag_rapidity)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     to_return = [tag_mass2_in, all_mass2_in, bg_mass2_in, rapidity_in, phi_in, pt_in, mask,
                  tag_rapidity_in, tag_phi_in, tag_pt_in, percent_found, seperate_jets]
     return to_return
@@ -702,7 +702,7 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
         eventWise = Components.EventWise.from_file(eventWise)
     if dijet_mass is None:
         dijet_mass = Constants.dijet_mass
-    eventWise_path = os.path.join(eventWise.dir_name, eventWise.save_name)
+    eventWise_path = eventWise.path_name
     new_hyperparameters = {}
     new_contents = {}
     names = FormJets.get_jet_names(eventWise)
@@ -951,7 +951,7 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
             eventWise = Components.EventWise.from_file(path)
         else:
             eventWise = path
-        eventWise_name = eventWise.save_name
+        eventWise_name = eventWise.file_name
         jet_names = FormJets.get_jet_names(eventWise)
         for name in jet_names:
             row = [name, name.split("Jet", 1)[0], eventWise_name]
@@ -1460,8 +1460,8 @@ def plot_scores(eventWise_paths, save_prefix=None):
                 plt.show()
                 input()
             else:
-                save_name = save_prefix + '_' + title.replace(' ', '') + str(i) + ".png"
-                plt.savefig(save_name)
+                file_name = save_prefix + '_' + title.replace(' ', '') + str(i) + ".png"
+                plt.savefig(file_name)
             plt.close(fig)
 
 
@@ -1474,8 +1474,8 @@ def score_corrilation(eventWise_paths, save_prefix=None):
         plt.show()
         input()
     else:
-        save_name = save_prefix + '_' + title.replace(' ', '') + ".png"
-        plt.savefig(save_name)
+        file_name = save_prefix + '_' + title.replace(' ', '') + ".png"
+        plt.savefig(file_name)
     plt.close(fig)
 
 
@@ -1488,8 +1488,8 @@ def input_corrilation(eventWise_paths, save_prefix=None):
         plt.show()
         input()
     else:
-        save_name = save_prefix + '_' + title.replace(' ', '') + ".png"
-        plt.savefig(save_name)
+        file_name = save_prefix + '_' + title.replace(' ', '') + ".png"
+        plt.savefig(file_name)
     plt.close(fig)
 
 
@@ -2274,7 +2274,7 @@ if __name__ == '__main__':
     path = True
     while path:
         path = InputTools.get_file_name(f"EventWise file {len(ew_paths)+1}? (empty to complete list) ").strip()
-        if path.endswith(".awkd"):
+        if Components.EventWise.possible(path):
             ew_paths.append(path)
         elif os.path.isdir(path):
             inside = [os.path.join(path, name) for name in os.listdir(path)

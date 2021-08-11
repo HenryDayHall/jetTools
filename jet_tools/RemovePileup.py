@@ -8,7 +8,7 @@ import numpy as np
 
 def get_vertex_z(eventWise, indices):
     # make the hopeful assumption that vertex identification is perfect
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     root_particles = []
     root_set = set()
     for idx in indices:
@@ -68,7 +68,7 @@ def filter_pileup(eventWise, existing_idx_selection,
     """
     if z_units.lower().strip() != 'mm':
         raise NotImplementedError(f"Need conversion to {z_units}")
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     pids = eventWise.MCPID[existing_idx_selection]
     charged = np.array(existing_idx_selection)[charged_indices(pids)]
     zs = get_vertex_z(eventWise, charged)
@@ -200,7 +200,7 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
             print(f"{event_n/n_events:.0%}", end='\r', flush=True)
         event_mask = []
         mask.append(event_mask)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         if existing:
             parent = getattr(eventWise, jet_name + "_Parent")
             pt = getattr(eventWise, jet_name + "_PT")
@@ -251,7 +251,7 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
     if append:
         eventWise.append_hyperparameters(**hyperparameters)
         eventWise.append(**content)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     return hyperparameters, content
 
 
@@ -263,7 +263,7 @@ def make_filtered_name(mask_name):
 
 def filter_with_mask(eventWise, mask_name, append=True):
     new_name, jet_name = make_filtered_name(mask_name)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     ps_mask = getattr(eventWise, mask_name)
     jet_suffixes = ['_' + name.split('_', 1)[1] for name in eventWise.columns
                     if name.startswith(jet_name) and "Duration" not in name]
@@ -277,7 +277,7 @@ def filter_with_mask(eventWise, mask_name, append=True):
     #content = {name: [[] for _ in ps_mask] for name in name_map.values()}
     ##n_events = len(ps_mask)
     #for event_n, event_mask in enumerate(ps_mask):
-    #    eventWise.selected_index = event_n
+    #    eventWise.selected_event = event_n
     #    for jet_n, jet_mask in enumerate(event_mask):
     #        for old_name, new_name in name_map.items():
     #            content[new_name][event_n].append(

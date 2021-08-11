@@ -92,7 +92,7 @@ def make_simple_jets(floats, jet_params={}, jet_class=FormJets.GeneralisedKT,
     with TempTestDir("tst") as dir_name:
         ew = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(ew, floats)
-        ew.selected_index = 0
+        ew.selected_event = 0
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         jets = jet_class(ew, dict_jet_params=jet_params, run=run, **kwargs)
@@ -527,7 +527,7 @@ def test_Agglomerative_setup_ints_floats():
     floats = SimpleClusterSamples.two_close["floats"]
     with TempTestDir("tst") as dir_name:
         ew = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
-        ew.selected_index = 0
+        ew.selected_event = 0
         set_JetInputs(ew, floats)
         agg = FormJets.GeneralisedKT(ew)
         # should make 3 rows so there is a row for the 
@@ -840,7 +840,7 @@ def test_GeneralisedKT_run():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(eventWise, floats)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         jet = FormJets.GeneralisedKT(eventWise)
         jet.debug_run()
     n_points = 10
@@ -1070,11 +1070,11 @@ def test_get_jet_names_params():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(eventWise, floats)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         jet_list = []
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
             jets = jet_class(eventWise, dict_jet_params=jet_paramsA,
                              run=True, jet_name="AAJet")
             FormJets.check_params(jets, eventWise)
@@ -1083,7 +1083,7 @@ def test_get_jet_names_params():
             eventWise.append(**content)
             jet_paramsB = {k: v for k, v in jet_paramsA.items()}
             jet_paramsB['ExpofPTFormatEmbedding'] = None
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
             jets = jet_class(eventWise, dict_jet_params=jet_paramsB,
                              run=True, jet_name="BBJet")
             jet_list = [jets]
@@ -1164,8 +1164,8 @@ def test_filter_jets():
     params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         # using defaults
         jet_idxs = FormJets.filter_jets(ew, "Jet")

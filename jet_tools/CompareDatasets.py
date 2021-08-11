@@ -76,7 +76,7 @@ metric_names = {'js': 'Jensen-Shannon', 'kl': 'Kullback-Leibler',
                 'es': 'Epps-Singleton',
                 'ks': "Kolmogrov-Smirnov"}
 
-def calculate_dissdiff_values(path1, path2, save_name=None, metric_name='js'):
+def calculate_dissdiff_values(path1, path2, file_name=None, metric_name='js'):
     eventWise1 = Components.EventWise.from_file(path1)
     jet_names = FormJets.get_jet_names(eventWise1)
     dissdiff_values = {}
@@ -101,11 +101,11 @@ def calculate_dissdiff_values(path1, path2, save_name=None, metric_name='js'):
                 dissdiff_values[content] = metric(data1, data2)[0]
             except ZeroDivisionError:
                 pass
-    if save_name is None:
-        name1 = eventWise1.save_name[:-5].replace('_', '')
-        name2 = eventWise2.save_name[:-5].replace('_', '')
-        save_name = f"IRC_meta_dicts/{metric_name}_{name1}_{name2}.txt"
-    with open(save_name, 'w') as save_file:
+    if file_name is None:
+        name1 = eventWise1.file_name[:-5].replace('_', '')
+        name2 = eventWise2.file_name[:-5].replace('_', '')
+        file_name = f"IRC_meta_dicts/{metric_name}_{name1}_{name2}.txt"
+    with open(file_name, 'w') as save_file:
         save_file.write(str(dissdiff_values))
     return dissdiff_values
 
@@ -217,7 +217,7 @@ def append_flat_IRC_variables(eventWise, jet_name=None, append=False):
         jet_str = jet_name
     # jet mass
     new_content = {}
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     jet_roots = getattr(eventWise, jet_name + "_Parent") == -1
     pts = ak.from_iter([pp for p, r in 
                         zip(getattr(eventWise, jet_name + "_PT"), jet_roots)
@@ -323,7 +323,7 @@ def append_all(path, end_time, overwrite=False):
         new_content.update(new_c)
     new_content = {key: ak.from_iter(value) for key, value in new_content.items()}
     eventWise.append(**new_content)
-    print(f"\nDone {eventWise.save_name}\n", flush=True)
+    print(f"\nDone {eventWise.file_name}\n", flush=True)
 
 
 def multiprocess_append(eventWise_paths, end_time, overwrite=False, leave_one_free=True):
@@ -372,7 +372,7 @@ def multiprocess_append(eventWise_paths, end_time, overwrite=False, leave_one_fr
 
 
 def plot_catagory(eventWises, jet_name, ax_arr=None):
-    eventWise_name = ["NLO" if 'nlo' in eventWise.save_name.lower() else "LO"
+    eventWise_name = ["NLO" if 'nlo' in eventWise.file_name.lower() else "LO"
                       for eventWise in eventWises]
     desired_endings = ["IRC_JetMass"]
     # make the axis
@@ -438,7 +438,7 @@ def ordered_counts_comparison(eventWise1, eventWise2, ax=None, cbar=False):
         ax = plt.gca()
     pt1 = np.fromiter((np.sum(leaves) for leaves in eventWise1.Is_leaf), dtype=float)
     pt2 = np.fromiter((np.sum(leaves) for leaves in eventWise2.Is_leaf), dtype=float)
-    plot_comparison("counts", eventWise1.save_name[:-5], eventWise2.save_name[:-5], pt1, pt2, ax, cbar)
+    plot_comparison("counts", eventWise1.file_name[:-5], eventWise2.file_name[:-5], pt1, pt2, ax, cbar)
 
 
 def ordered_pt_comparison(eventWise1, eventWise2, ax=None, cbar=False):
@@ -447,7 +447,7 @@ def ordered_pt_comparison(eventWise1, eventWise2, ax=None, cbar=False):
         ax = plt.gca()
     pt1 = np.fromiter((np.mean(evt[leaves]) for evt, leaves in zip(eventWise1.PT, eventWise1.Is_leaf)), dtype=float)
     pt2 = np.fromiter((np.mean(evt[leaves]) for evt, leaves in zip(eventWise2.PT, eventWise2.Is_leaf)), dtype=float)
-    plot_comparison("PT", eventWise1.save_name[:-5], eventWise2.save_name[:-5], pt1, pt2, ax, cbar)
+    plot_comparison("PT", eventWise1.file_name[:-5], eventWise2.file_name[:-5], pt1, pt2, ax, cbar)
 
 
 def ordered_rapidity_comparison(eventWise1, eventWise2, ax=None, cbar=False):
@@ -456,7 +456,7 @@ def ordered_rapidity_comparison(eventWise1, eventWise2, ax=None, cbar=False):
         ax = plt.gca()
     rap1 = np.fromiter((np.mean(evt[leaves]) for evt, leaves in zip(eventWise1.Rapidity, eventWise1.Is_leaf)), dtype=float)
     rap2 = np.fromiter((np.mean(evt[leaves]) for evt, leaves in zip(eventWise2.Rapidity, eventWise2.Is_leaf)), dtype=float)
-    plot_comparison("Rapidity", eventWise1.save_name[:-5], eventWise2.save_name[:-5], rap1, rap2, ax, cbar)
+    plot_comparison("Rapidity", eventWise1.file_name[:-5], eventWise2.file_name[:-5], rap1, rap2, ax, cbar)
 
 
 def ordered_pid_comparison(eventWise1, eventWise2, ax=None, cbar=False):

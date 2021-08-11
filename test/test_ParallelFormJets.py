@@ -53,7 +53,7 @@ def test_worker():
             jet_name = "GoodJet"
             ew = Components.EventWise(os.path.join(temp_dir, "file.parquet"))
             ew.write()
-            eventWise_path = os.path.join(temp_dir, ew.save_name)
+            eventWise_path = os.path.join(temp_dir, ew.file_name)
             # get rid of a continue file if there is one or we will get stuck
             try:
                 os.remove('continue')
@@ -99,9 +99,9 @@ def test_make_n_working_fragments():
             ParallelFormJets.make_n_working_fragments(wrong_path, 3, "flob")
         os.remove(wrong_path)
         # now make a real eventWise to play with
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
-        ew_path = os.path.join(dir_name, save_name)
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
+        ew_path = os.path.join(dir_name, file_name)
         # try with 12 events
         n_events = 12
         params = {}
@@ -125,7 +125,7 @@ def test_make_n_working_fragments():
         # now split the unfinished jet
         paths = ParallelFormJets.make_n_working_fragments(ew_path, 3, unfinished_jet)
         assert len(paths) == 3
-        ew.selected_index = None
+        ew.selected_event = None
         # there is no garentee that the split events will hold the same order
         expected_indices = list(range(n_events - n_unfinished, n_events))
         for path in paths:
@@ -174,7 +174,7 @@ def test_make_n_working_fragments():
         ew.fragment("JetInputs_Energy", n_fragments=3)
         fragment_dir = next(os.path.join(dir_name, name) for name in os.listdir(dir_name)
                             if "fragment" in name)
-        Components.EventWise.combine(fragment_dir, ew.save_name.split('.', 1)[0])
+        Components.EventWise.combine(fragment_dir, ew.file_name.split('.', 1)[0])
         ParallelFormJets.make_n_working_fragments(ew_path, 4, finished_jet)
         # check it has reconstructed the original eventWise
         found = os.listdir(fragment_dir)
@@ -207,7 +207,7 @@ def test_generate_pool():
         with TempTestDir("tst") as temp_dir:
             ew = Components.EventWise(os.path.join(temp_dir, "file.parquet"))
             ew.append(JetInputs_Energy = np.arange(100))
-            eventWise_path = os.path.join(temp_dir, ew.save_name)
+            eventWise_path = os.path.join(temp_dir, ew.file_name)
             # get rid of a continue file if there is one or we will get stuck
             try:
                 os.remove('continue')
@@ -268,9 +268,9 @@ def test_remove_partial():
         # calling it on no paths should run fine
         ParallelFormJets.remove_partial([])
         # now make a real eventWise to play with
-        save_name = "test1.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
-        ew_path1 = os.path.join(dir_name, save_name)
+        file_name = "test1.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
+        ew_path1 = os.path.join(dir_name, file_name)
         paths.append(ew_path1)
         n_events = 12
         params = {}
@@ -303,9 +303,9 @@ def test_remove_partial():
 def test_recombine_eventWise():
     with TempTestDir("tst") as dir_name:
         # make a real eventWise to play with
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
-        ew_path = os.path.join(dir_name, save_name)
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
+        ew_path = os.path.join(dir_name, file_name)
         n_events = 12
         ew.append(Event_n=ak.from_iter(np.arange(n_events)))
         # calling it on an eventWise that hasn't been split should return the same eventWise

@@ -35,8 +35,8 @@ def test_soft_equality():
 def test_get_best():
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         with pytest.raises(ValueError):
             CompareClusters.get_best(ew, "Duck")
         # it should also raise a value error if told to get the best of a jet not present
@@ -77,8 +77,8 @@ def test_get_particle_jet_labels():
     params = {key: ak.from_iter(value) for key, value in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         labels = CompareClusters.get_particle_jet_labels(ew, jet_name)
         assert len(labels) == len(expected)
@@ -117,13 +117,13 @@ def test_add_bg_mass():
     expected = [0, 0, np.sqrt(9 - 2)]
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         # settign a selected index should not screw things up
-        ew.selected_index = 1
+        ew.selected_event = 1
         CompareClusters.add_bg_mass(ew)
-        ew.selected_index = None
+        ew.selected_event = None
         tst.assert_allclose(ew.DetectableBG_Mass, expected)
 
 
@@ -253,13 +253,13 @@ def test_get_detectable_comparisons():
     params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         jet_idxs = ak.from_iter([[], [], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2]])
         CompareClusters.get_detectable_comparisons(ew, "Jet", jet_idxs, True)
         for event_n in range(len(expected_percent)):
-            ew.selected_index = event_n
+            ew.selected_event = event_n
             err_msg = f"Event {event_n}; kinematics differ from expected"
             found = np.array([ew.Jet_DistancePhi.tolist(), ew.Jet_DistancePT.tolist(),
                                ew.Jet_DistanceRapidity.tolist()])
@@ -339,8 +339,8 @@ def test_append_scores():
     params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         # mock JetQuality.quality_width_fracton and get_detectable_comparisons
         with unittest.mock.patch('jet_tools.JetQuality.quality_width_fracton',
@@ -369,16 +369,16 @@ def test_tabulate_scores():
     params2["CatJet_QualityWidth"] = np.inf
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name1 = "test1.parquet"
-        save_name2 = "test2.parquet"
-        ew1 = Components.EventWise(os.path.join(dir_name, save_name1))
+        file_name1 = "test1.parquet"
+        file_name2 = "test2.parquet"
+        ew1 = Components.EventWise(os.path.join(dir_name, file_name1))
         ew1.append_hyperparameters(**params1)
         ew1.append(DogJet_Label = ak.from_iter([[]]))
-        path1 = os.path.join(dir_name, save_name1)
-        ew2 = Components.EventWise(os.path.join(dir_name, save_name2))
+        path1 = os.path.join(dir_name, file_name1)
+        ew2 = Components.EventWise(os.path.join(dir_name, file_name2))
         ew2.append_hyperparameters(**params2)
         ew2.append(CatJet_Label = ak.from_iter([[]]))
-        path2 = os.path.join(dir_name, save_name2)
+        path2 = os.path.join(dir_name, file_name2)
         all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores([path1, path2])
         assert len(all_cols) == len(table[0])
         assert len(all_cols) == len(variable_cols) + len(score_cols) + 3

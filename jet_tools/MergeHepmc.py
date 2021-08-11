@@ -99,7 +99,7 @@ def write_Hepmc(eventWise, save_path):
     with open(save_path, 'w') as save_file:
         # open the block
         save_file.write("HepMC::IO_GenEvent-START_EVENT_LISTING")
-        eventWise.selected_index = None
+        eventWise.selected_event = None
         n_events = len(eventWise.Vertex_barcode)
         lines = []
         for event_n in range(n_events):
@@ -108,7 +108,7 @@ def write_Hepmc(eventWise, save_path):
                 # periodic writing for speed
                 save_file.write(os.linesep + os.linesep.join(lines))
                 lines = []
-            eventWise.selected_index = event_n
+            eventWise.selected_event = event_n
             lines += [line_creator(eventWise) for line_creator in header]
             # now go through adding each vertex then the particles the have come out of it
             particles_found = 0
@@ -127,8 +127,8 @@ def write_Hepmc(eventWise, save_path):
                 
 
 def zip_eventWises(main_eventWise, inserted_eventWise, same_beamparticles=False):
-    main_eventWise.selected_index = None
-    inserted_eventWise.selected_index = None
+    main_eventWise.selected_event = None
+    inserted_eventWise.selected_event = None
     n_events = len(main_eventWise.Vertex_barcode)
     if n_events != len(inserted_eventWise.Vertex_barcode):
         print("Warning eventWise objects differ in length")

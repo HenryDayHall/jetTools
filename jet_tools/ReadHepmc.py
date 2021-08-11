@@ -46,8 +46,8 @@ class Hepmc(Components.EventWise):
     def __init__(self, file_name, start=0, stop=np.inf, **kwargs):
         expected_columns = Hepmc.event_information_cols + Hepmc.weight_cols + Hepmc.units_cols + \
                            Hepmc.cross_section_cols + Hepmc.vertex_cols + Hepmc.particle_cols
-        dir_name, save_name = os.path.split(file_name)
-        save_name += ".parquet"
+        dir_name, file_name = os.path.split(file_name)
+        file_name += Components.EventWise.FILE_EXTENTION
         if 'columns' in kwargs:
             assert kwargs['columns'] == expected_columns, f'Expected; {expected_columns},'+\
                                                           f' in input; {kwargs["columns"]}'
@@ -79,7 +79,7 @@ class Hepmc(Components.EventWise):
         self._loaded_contents = {}
 
     def __str__(self):
-        return f"Hepmc file {self.save_name} for event {self.Event_n[0]} to {self.Event_n[-1]}"
+        return f"Hepmc file {self.file_name} for event {self.Event_n[0]} to {self.Event_n[-1]}"
 
     def __repr__(self):
         return self.__str__()
@@ -355,14 +355,15 @@ class Hepmc(Components.EventWise):
 def main():
     """ """
     input_file = InputTools.get_file_name("Input file? ", 'hepmc').strip()
-    new_name = InputTools.get_file_name("Output file? ", 'parquet').strip()
-    dir_name, save_name = os.path.split(input_file)
-    new_dir_name, new_save_name = os.path.split(new_name)
-    print(f"Reading {save_name}")
-    eventWise = Hepmc(dir_name, save_name, 0, 10000)
+    new_name = InputTools.get_file_name(
+        "Output file? ", Components.EventWise.FILE_EXTENTION).strip()
+    dir_name, file_name = os.path.split(input_file)
+    new_dir_name, new_file_name = os.path.split(new_name)
+    print(f"Reading {file_name}")
+    eventWise = Hepmc(dir_name, file_name, 0, 10000)
     eventWise.dir_name = new_dir_name
-    eventWise.save_name = new_save_name
-    print(f"Writing {eventWise.save_name}")
+    eventWise.file_name = new_file_name
+    print(f"Writing {eventWise.file_name}")
     eventWise.write()
 
 

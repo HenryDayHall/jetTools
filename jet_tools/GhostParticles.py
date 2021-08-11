@@ -317,7 +317,7 @@ def remove_particles_from_jets(eventWise, particle_labels, prefix="Ghost",
     for jet_name in jet_names:
         if jet_name.startswith(prefix):
             continue
-        eventWise.selected_index = None
+        eventWise.selected_event = None
         # some columns
         input_col = jet_name + "_Label"
         input_idxs = getattr(eventWise, input_col)

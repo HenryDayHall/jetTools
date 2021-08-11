@@ -206,8 +206,8 @@ def test_safe_convert():
 def test_EventWise():
     with TempTestDir("tst") as dir_name:
         # instansation
-        save_name = "blank.parquet"
-        blank_ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "blank.parquet"
+        blank_ew = Components.EventWise(os.path.join(dir_name, file_name))
         assert blank_ew.columns == []
         # getting attributes
         with pytest.raises(AttributeError):
@@ -215,7 +215,7 @@ def test_EventWise():
         with pytest.raises(AttributeError):
             blank_ew.PT
         # write
-        save_path = os.path.join(dir_name, save_name)
+        save_path = os.path.join(dir_name, file_name)
         blank_ew.write()
         assert os.path.exists(save_path)
         # from file
@@ -332,48 +332,12 @@ def test_EventWise():
 
 
 # test subsections of eventwise ~~~~~~~~~~~~~~~
-def test_match_indices():
-    with TempTestDir("tst") as dir_name:
-        # splitting a blank ew should result in only Nones
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
-        col_lengths = [1, 5, 4, 0]
-        n_events = len(col_lengths)
-        values = ak.from_iter(ak.from_iter([0.5*np.arange(cols)]) for cols in col_lengths)
-        # have the ids count down so they don't match the indices
-        ids = ak.from_iter([np.arange(cols-1, -1, -1)] for cols in col_lengths)
-        # it is impossible to picka  valid index for the last event so don't try
-        selectors = ak.from_iter(([[0]], [[2, 1]], [[2, 2]]))
-        # last one tests what happens when the requested id dosn't exist
-        id_selectors = ak.from_iter(([0], [], [2], [0]))
-        ew.append(Values=values, Ids=ids, Selectors=selectors, Id_selectors=id_selectors)
-        # check that the results are as expected
-        out = ew.match_indices('Values', 'Selectors', event_n=0)
-        tst.assert_allclose(out.tolist(), [[0]])
-        ew.selected_index = 0
-        out = ew.match_indices('Values', 'Selectors')
-        tst.assert_allclose(out.tolist(), [[0]])
-        out = ew.match_indices('Values', 'Selectors', event_n=0)
-        tst.assert_allclose(out.tolist(), [[0]])
-        out = ew.match_indices('Values', 'Id_selectors', 'Ids', event_n=0)
-        tst.assert_allclose(out.tolist(), [[0]])
-        out = ew.match_indices('Values', 'Selectors', event_n=1)
-        tst.assert_allclose(out.tolist(), [[1, 0.5]])
-        out = ew.match_indices('Values', id_selectors[1], ids[1], event_n=1)
-        tst.assert_allclose(out.tolist(), [])
-        out = ew.match_indices('Values', 'Selectors', event_n=2)
-        tst.assert_allclose(out.tolist(), [[1, 1]])
-        out = ew.match_indices('Values', 'Id_selectors', 'Ids', event_n=2)
-        tst.assert_allclose(out.tolist(), [[0.5]])
-        out = ew.match_indices('Values', 'Id_selectors', 'Ids', event_n=3)
-        assert len(ak.flatten(out)) == 0
-
 
 def test_split():
     with TempTestDir("tst") as dir_name:
         # splitting a blank ew should result in only Nones
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(Energy= ak.from_iter([]))
         parts = ew.split([0, 0, 0], [0, 0, 0])
         for part in parts:
@@ -441,8 +405,8 @@ def test_split():
 
         assert np.all(["dog" in name for name in paths if name is not None])
         # give multiple lists to check
-        # and check it deselects any selected_index
-        ew.selected_index = 2
+        # and check it deselects any selected_event
+        ew.selected_event = 2
         paths = ew.split([0, 5, 7, 7], [5, 7, 7, 10], ["c1", "c3", "c4"] , "dog")
         ew0 = Components.EventWise.from_file(paths[0])
         assert len(ew0.c1) == 5
@@ -479,8 +443,8 @@ def test_split():
 
 def test_fragment():
     with TempTestDir("tst") as dir_name:
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         # try with 12 events
         n_events = 12
         content_1 = ak.from_iter(np.arange(n_events))
@@ -528,8 +492,8 @@ def test_fragment():
 
 def test_split_unfinished():
     with TempTestDir("tst") as dir_name:
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         # try with 12 events
         n_events = 12
         n_unfinished = 2
@@ -592,8 +556,8 @@ def test_split_unfinished():
 def test_combine():
     with TempTestDir("tst") as dir_name:
         # splitting a blank ew should result in only Nones
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         # try with 10 events
         n_events = 10
         content_1 = ak.from_iter(np.arange(n_events))
@@ -607,7 +571,7 @@ def test_combine():
         ew.append_hyperparameters(Hyper=hyper)
         paths = ew.split([0, 5, 7, 7], [5, 7, 7, 10], "Event_n", "dog")
         # delete the original
-        os.remove(os.path.join(dir_name, save_name))
+        os.remove(os.path.join(dir_name, file_name))
         subdir_name = os.path.split(paths[0])[0]
         # combine the fragments
         recombined = Components.EventWise.combine(subdir_name, "test", del_fragments=False, check_for_dups=False)
@@ -621,7 +585,7 @@ def test_combine():
                                 ak.flatten(content_4[i]))
         assert generic_equality_comp(recombined.Hyper, AwkdArrays.one_one)
         # delete the combination
-        os.remove(os.path.join(recombined.dir_name, recombined.save_name))
+        os.remove(recombined.path_name)
         # check if check_for_dups prevents adding the same column multiple times
         dup = ak.from_iter([7, 8])
         for path in paths:
@@ -648,8 +612,8 @@ def test_combine():
 def test_recursive_combine():
     with TempTestDir("tst") as dir_name:
         dir_name += '/'
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         # try with 10 events
         n_events = 10
         content_1 = ak.from_iter(np.arange(n_events))
@@ -657,7 +621,7 @@ def test_recursive_combine():
         ew.append(c1=content_1, c2=content_2)
         paths = ew.split([0, 5, 7, 7], [5, 7, 7, 10], "c1", "dog")
         del ew
-        os.remove(os.path.join(dir_name, save_name))  # so it isn't added twice
+        os.remove(os.path.join(dir_name, file_name))  # so it isn't added twice
         resplit = Components.EventWise.from_file(paths[0])
         resplit.fragment("C1", n_fragments=3)
         os.remove(paths[0])  # so it isn't added twice
@@ -675,8 +639,8 @@ def test_recursive_combine():
 def test_event_matcher():
     with TempTestDir("tst") as dir_name:
         # splitting a blank ew should result in only Nones
-        save_nameA = "testA.parquet"
-        ewA = Components.EventWise(os.path.join(dir_name, save_nameA))
+        file_nameA = "testA.parquet"
+        ewA = Components.EventWise(os.path.join(dir_name, file_nameA))
         # make a longer eventwise
         n_events = 10
         #                              0  1  2  3  4  5  6  7  8  9
@@ -687,8 +651,8 @@ def test_event_matcher():
         ewA.append(Event_n=content_A1, c2=content_A2, c3=content_A3)
         ewA.append_hyperparameters(Hyper=hyper)
         # make an eventWise with a subset of the longer ones events
-        save_nameB = "testB.parquet"
-        ewB = Components.EventWise(os.path.join(dir_name, save_nameB))
+        file_nameB = "testB.parquet"
+        ewB = Components.EventWise(os.path.join(dir_name, file_nameB))
         required_order = [5, 3, 2, 8, 4]
         content_B1 = content_A1[required_order]
         content_B2 = content_A2[required_order]
@@ -725,22 +689,22 @@ def test_add_rapidity():
                             0.5*np.log(3/1), -0.5*np.log(3/1), 0., 0., 0.5*np.log(110./90.)])
     with TempTestDir("tst") as dir_name:
         # instansation
-        save_name = "rapidity.parquet"
+        file_name = "rapidity.parquet"
         contents = {"PT": pts, "Pz": pzs, "Energy": es}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()),
                                   contents=contents)
         Components.add_rapidity(ew)
-        ew.selected_index = 0
+        ew.selected_event = 0
         tst.assert_allclose(ew.Rapidity, rap)
         # try adding to a specific prefix
         contents = {"A_PT": pts, "A_Pz": pzs, "A_Energy": es,
                     "B_PT": pts, "B_Pz": pzs, "B_Energy": es}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()),
                                   contents=contents)
         Components.add_rapidity(ew, 'A')
-        ew.selected_index = 0
+        ew.selected_event = 0
         tst.assert_allclose(ew.A_Rapidity, rap)
         with pytest.raises(AttributeError):
             ew.B_Rapidity
@@ -757,22 +721,22 @@ def test_add_mass():
                             np.sqrt(4-1), np.sqrt(10000 - 300)])
     with TempTestDir("tst") as dir_name:
         # instansation
-        save_name = "rapidity.parquet"
+        file_name = "rapidity.parquet"
         contents = {"Px": pxs, "Py": pys, "Pz": pzs, "Energy": es}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()),
                                   contents=contents)
         Components.add_mass(ew)
-        ew.selected_index = 0
+        ew.selected_event = 0
         tst.assert_allclose(ew.Mass, mass)
         # try adding to a specific prefix
         contents = {"A_Px": pxs, "A_Py": pys, "A_Pz": pzs, "A_Energy": es,
                     "B_Px": pxs, "B_Py": pys, "B_Pz": pzs, "B_Energy": es}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()),
                                   contents=contents)
         Components.add_mass(ew, 'A')
-        ew.selected_index = 0
+        ew.selected_event = 0
         tst.assert_allclose(ew.A_Mass, mass)
         with pytest.raises(AttributeError):
             ew.B_Mass
@@ -822,38 +786,38 @@ def test_add_thetas():
             ('45', np.pi/4.)]
     with TempTestDir("tst") as dir_name:
         # instansation
-        save_name = "rapidity.parquet"
+        file_name = "rapidity.parquet"
         for inp, out in input_output:
             particle = Particle(inp, 0)
             # there are many things theta can be calculated from
             # pz&birr pt&pz (px&py)&pz pt&birr et&e
             contents = {"Birr": particle.p, "Pz": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()), 
                                       contents=contents)
             Components.add_thetas(ew, '')
             tst.assert_allclose(ew.Theta[0], out)
             contents = {"PT": particle.pt, "Pz": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, '')
             tst.assert_allclose(ew.Theta[0], out)
             contents = {"Px": particle.px, "Py": particle.py, "Pz": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, '')
             tst.assert_allclose(ew.Theta[0], out)
             contents = {"Birr": particle.p, "Pz": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, '')
             tst.assert_allclose(ew.Theta[0], out)
             # Need to add energy version for towers, trouble getting direction
             #contents = {"Energy": particle.e, "ET": particle.et}
-            #ew = Components.EventWise(os.path.join(dir_name, save_name),
+            #ew = Components.EventWise(os.path.join(dir_name, file_name),
             #                          columns=list(contents.keys()),
             #                          contents=contents)
             #Components.add_thetas(ew, '')
@@ -861,53 +825,53 @@ def test_add_thetas():
             # check that adding mass makes no diference
             particle = Particle(inp, 1.)
             contents = {"Birr": particle.p, "Pz": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, '')
             tst.assert_allclose(ew.Theta[0], out)
             contents = {"PT": particle.pt, "Pz": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, '')
             tst.assert_allclose(ew.Theta[0], out)
             contents = {"Px": particle.px, "Py": particle.py, "Pz": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, '')
             tst.assert_allclose(ew.Theta[0], out)
             contents = {"Birr": particle.p, "Pz": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, '')
             tst.assert_allclose(ew.Theta[0], out)
             # Need to add energy version for towers, trouble getting direction
             #contents = {"Energy": particle.e, "ET": particle.et}
-            #ew = Components.EventWise(os.path.join(dir_name, save_name),
+            #ew = Components.EventWise(os.path.join(dir_name, file_name),
             #                          columns=list(contents.keys()),
             #                          contents=contents)
             #Components.add_thetas(ew, '')
             #tst.assert_allclose(ew.Theta[0], out)
             # try letting the function find the naems
             contents = {"Dog_Birr": particle.p, "Dog_Pz": particle.pz, "Dog_Phi": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, None)
             tst.assert_allclose(ew.Dog_Theta[0], out)
             # try letting the fix the prefix
             contents = {"Dog_Birr": particle.p, "Dog_Pz": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, "Dog")
             tst.assert_allclose(ew.Dog_Theta[0], out)
             # give it an impossible task
             contents = {"Dog_Birr": particle.p, "Dog_Phi": particle.pz}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_thetas(ew, "Dog")
@@ -934,22 +898,22 @@ def test_add_pseudorapidity():
     eta = ak.from_iter([np.inf, -np.log(np.tan(np.pi/8)), 0., np.log(np.tan(np.pi/8)), -np.inf])
     with TempTestDir("tst") as dir_name:
         # instansation
-        save_name = "pseudorapidity.parquet"
+        file_name = "pseudorapidity.parquet"
         contents = {"Theta": theta}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()),
                                   contents=contents)
         Components.add_pseudorapidity(ew)
-        ew.selected_index = 0
+        ew.selected_event = 0
         tst.assert_allclose(ew.PseudoRapidity, eta, atol=0.0001)
         # try adding to a specific prefix
         contents = {"A_Theta": theta,
                     "B_Theta": theta}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()),
                                   contents=contents)
         Components.add_pseudorapidity(ew, 'A')
-        ew.selected_index = 0
+        ew.selected_event = 0
         tst.assert_allclose(ew.A_PseudoRapidity, eta, atol=0.0001)
         with pytest.raises(AttributeError):
             ew.B_PseudoRapidity
@@ -964,11 +928,11 @@ def test_add_phi():
             ({"Px": 0, "Py": -1, "Pz": 0}, -np.pi/2),]
     with TempTestDir("tst") as dir_name:
         # instansation
-        save_name = "phi.parquet"
+        file_name = "phi.parquet"
         for contents, out in input_output:
             contents = {key: ak.from_iter([[value]]) for key, value
                         in contents.items()}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_phi(ew, '')
@@ -976,7 +940,7 @@ def test_add_phi():
         # try letting the function idetify valid columns
         contents = {"Px": ak.from_iter([[0]]), "Py": ak.from_iter([[1]]),
                     "Dog_Px": ak.from_iter([[1]]), "Dog_Py": ak.from_iter([[0]])}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()),
                                   contents=contents)
         Components.add_phi(ew)
@@ -984,7 +948,7 @@ def test_add_phi():
         tst.assert_allclose(ew.Dog_Phi[0], 0)
         # let the function fix a basename
         contents = {"Dog_Px": ak.from_iter([[1]]), "Dog_Py": ak.from_iter([[1]])}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()),
                                   contents=contents)
         Components.add_phi(ew, "Dog")
@@ -1003,11 +967,11 @@ def test_add_PT():
             ('45', 1.)]
     with TempTestDir("tst") as dir_name:
         # instansation
-        save_name = "PT.parquet"
+        file_name = "PT.parquet"
         for inp, out in input_output:
             particle = Particle(inp, 0)
             contents = {"Px": particle.px, "Py": particle.py}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()), 
                                       contents=contents)
             Components.add_PT(ew, '')
@@ -1015,7 +979,7 @@ def test_add_PT():
         # try letting the function idetify valid columns
         contents = {"Px": particle.px, "Py": particle.py,
                     "Dog_Px": particle.px, "Dog_Py": particle.py}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()), 
                                   contents=contents)
         Components.add_PT(ew)
@@ -1023,7 +987,7 @@ def test_add_PT():
         tst.assert_allclose(ew.Dog_PT[0], out)
         # let the function fix a basename
         contents = {"Dog_Px": particle.px, "Dog_Py": particle.py}
-        ew = Components.EventWise(os.path.join(dir_name, save_name),
+        ew = Components.EventWise(os.path.join(dir_name, file_name),
                                   columns=list(contents.keys()), 
                                   contents=contents)
         Components.add_PT(ew, "Dog")
@@ -1039,7 +1003,7 @@ def test_RootReadout():
     idents = PDGNames.Identities()
     all_ids = set(idents.particle_data[:, idents.columns["id"]])
     for event_n in test_events:
-        rr.selected_index = event_n
+        rr.selected_event = event_n
         # sanity checks on particle values
         # momentum
         tst.assert_allclose(rr.PT**2, (rr.Px**2 + rr.Py**2), atol=0.001, rtol=0.01)
@@ -1101,23 +1065,23 @@ def test_edge_instance():
             ([1, 2], {"MCPID": [2, 1, 1, 1], "Children": [[1, 2], [], [3], []]}, {1, 3})]  # multiple ends, two particles given
     with TempTestDir("tst") as dir_name:
         # instansation
-        save_name = "last.parquet"
+        file_name = "last.parquet"
         for start, contents, expected in input_output:
             contents = {key: ak.from_iter([value]) for key, value
                         in contents.items()}
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
-            ew.selected_index = 0
+            ew.selected_event = 0
             found = Components.edge_instance(ew, *start, first=False)
             assert found == expected, f"For setup {contents}, expected {expected} found {found}"
             # flip to find first
             contents["Parents"] = contents["Children"]
             del contents["Children"]
-            ew = Components.EventWise(os.path.join(dir_name, save_name),
+            ew = Components.EventWise(os.path.join(dir_name, file_name),
                                       columns=list(contents.keys()),
                                       contents=contents)
-            ew.selected_index = 0
+            ew.selected_event = 0
             found = Components.edge_instance(ew, *start, first=True)
             assert found == expected, f"For setup {contents}, expected {expected} found {found}"
         # calling on an empty set should return an empty set
@@ -1128,8 +1092,8 @@ def test_edge_instance():
 
 def test_fix_nonexistent_columns():
     with TempTestDir("tst") as dir_name:
-        save_name = "blank.parquet"
-        blank_ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "blank.parquet"
+        blank_ew = Components.EventWise(os.path.join(dir_name, file_name))
         # should have in effect on a blank eventWise
         h_problems, blank_ew = Components.fix_nonexistent_columns(blank_ew)
         assert len(h_problems) == 0
@@ -1155,8 +1119,8 @@ def test_fix_nonexistent_columns():
 
 def test_even_length():
     with TempTestDir("tst") as dir_name:
-        save_name = "blank.parquet"
-        blank_ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "blank.parquet"
+        blank_ew = Components.EventWise(os.path.join(dir_name, file_name))
         # should have no effect on a blank eventWise
         Components.check_even_length(blank_ew, False, True)
         assert len(blank_ew.columns) == 0
@@ -1187,8 +1151,8 @@ def test_check_no_tachions():
     pz = ak.from_iter([[0., 0., 0.]])
     bad_pz = ak.from_iter([[-1, 0, 1]])
     with TempTestDir("tst") as dir_name:
-        save_name = "blank.parquet"
-        blank_ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "blank.parquet"
+        blank_ew = Components.EventWise(os.path.join(dir_name, file_name))
         # should have no effect on a blank eventWise
         Components.check_no_tachions(blank_ew, False, True)
         assert len(blank_ew.columns) == 0
@@ -1216,8 +1180,8 @@ def test_check_no_tachions():
 def test_find_eventWise_in_dir():
     with TempTestDir("tst") as dir_name:
         # splitting a blank ew should result in only Nones
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         # try with 10 events
         n_events = 10
         content_1 = ak.from_iter(np.arange(n_events))
@@ -1233,5 +1197,5 @@ def test_find_eventWise_in_dir():
         found = Components.find_eventWise_in_dir(subdir_name)
         assert len(found) == len(paths), f"expected {paths}, found {found}"
         for ew in found:
-            assert os.path.join(ew.dir_name, ew.save_name) in paths
+            assert ew.path_name in paths
 

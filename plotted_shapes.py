@@ -36,7 +36,7 @@ if from_scratch:
                 for event_n in range(n_events):
                     if event_n % 100 == 0:
                         print(f"\t\t{j_name}  {event_n/n_events:.0%}  ", end='\r', flush=True)
-                    ew.selected_index = event_n
+                    ew.selected_event = event_n
                     pts = getattr(ew, j_name + "_Total_PT")
                     top_4 = np.argsort(pts)[-4:]
                     num_found = len(top_4)

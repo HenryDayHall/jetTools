@@ -79,7 +79,7 @@ def get_paired_tags(eventWise, mcpid=5, created_by=None):
                 except ValueError:
                     pass
         raise RuntimeError("Cannot find any particle-antiparticle pairs in "
-                           + f"{eventWise.save_name} event {eventWise.selected_index}"
+                           + f"{eventWise.file_name} event {eventWise.selected_event}"
                            + f" with MCPID in {mcpid}")
     return np.array([is_particle, is_antiparticle])
 
@@ -149,8 +149,10 @@ def plt_kde(ax, x_lims, y_lims, xs, ys, weights, cmap='viridis'):
 
 
 def get_data_file(input_file):
+    hepmc_extention = ".hepmc"
     if input_file.endswith("hepmc"):
-        read_file = input_file[:-6] + ".parquet"
+        read_file = input_file.replace(
+            hepmc_extention, Components.EventWise.FILE_EXTENTION)
     else:
         read_file = input_file
     if os.path.exists(read_file):
@@ -160,7 +162,8 @@ def get_data_file(input_file):
         return data
     else:
         data = ReadHepmc.Hepmc(input_file)
-        data.save_name = data.save_name[:-6] + ".parquet"
+        data.file_name = data.file_name.replace(
+            hepmc_extention, Components.EventWise.FILE_EXTENTION)
         data.write()
         del data
         return get_data_file(input_file)
@@ -181,7 +184,7 @@ def calculate_roots_showers(data, bcreator=25, lcreator=23):
         for event_n in range(n_events):
             if event_n % 10 == 0:
                 print(f"\t\t{event_n/n_events:.0%}   ", end="\r")
-            data.selected_index = event_n
+            data.selected_event = event_n
             try:
                 roots = get_paired_tags(data, pid, creator)
             except:
@@ -199,7 +202,7 @@ def calculate_roots_showers(data, bcreator=25, lcreator=23):
         for event_n in range(n_events):
             if event_n % 10 == 0:
                 print(f"{event_n/n_events:.0%}   ", end="\r")
-            data.selected_index = event_n
+            data.selected_event = event_n
             tag_idxs = np.concatenate([getattr(data, name)
                                        for name, _, _ in name_pids])
             roots = get_bg_tags(data, tag_idxs)
@@ -218,12 +221,12 @@ def get_vars_from_masks(eventWise, mask_names, var_names,
 
     var = [[] for _ in var_names]
 
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.X)
     for event_n in range(n_events):
         if event_n % 10 == 0:
             print(f"{event_n/n_events:.0%}   ", end="\r")
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         mask = set()
         for name in mask_names:
             mask.update(getattr(eventWise, name))
@@ -294,7 +297,7 @@ def pt_heatmap_from_files(input_files, ax=None, with_background=True,
     rapidity_lims = [-2.5, 2.5]
 
     # shift the b quarks to the center of the image
-    data.selected_index = 0
+    data.selected_event = 0
     b_quarks = data.Is_BRoot
     b_quarks = b_quarks[np.abs(data.Rapidity[b_quarks]) < 2.5]
     b_phi = ak.to_numpy(data.Phi[b_quarks])
@@ -306,7 +309,7 @@ def pt_heatmap_from_files(input_files, ax=None, with_background=True,
     ax.set_ylabel("$\\phi$")
 
     matplotlib.rc('text', usetex=True)
-    data.selected_index = 0
+    data.selected_event = 0
     if len(b_quarks):
         b_phi[b_phi > phi_lims[1]] -= 2*np.pi
         b_phi[b_phi < phi_lims[0]] += 2*np.pi
@@ -431,7 +434,7 @@ def get_displacements(data, jet_name):
     for event_n in range(n_events):
         if event_n % 10 == 0:
             print(f"{event_n/n_events:.0%}   ", end="\r")
-        data.selected_index = event_n
+        data.selected_event = event_n
         jet_tags = getattr(data, jet_name + "_Tags")
         for i, tags in enumerate(jet_tags):
             if len(tags) == 0:

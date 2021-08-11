@@ -19,7 +19,7 @@ def test_filter_obs():
         ew = Components.EventWise(os.path.join(dir_name, name),
                                   columns=["Particle_Tower", "Particle_Track"],
                 contents={"Particle_Track": AwkdArrays.event_ints, "Particle_Tower": AwkdArrays.event_ints})
-        ew.selected_index = 0
+        ew.selected_event = 0
         input_outputs = [
                 ([], []),
                 ([0], [0]),
@@ -31,7 +31,7 @@ def test_filter_obs():
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["Particle_Tower", "Particle_Track"],
                 contents={"Particle_Track": AwkdArrays.event_ints, "Particle_Tower": all_unseen})
-        ew.selected_index = 0
+        ew.selected_event = 0
         input_outputs = [
                 ([], []),
                 ([0], [0]),
@@ -42,7 +42,7 @@ def test_filter_obs():
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["Particle_Tower", "Particle_Track"],
                 contents={"Particle_Track": all_unseen, "Particle_Tower": AwkdArrays.event_ints})
-        ew.selected_index = 0
+        ew.selected_event = 0
         input_outputs = [
                 ([], []),
                 ([0], [0]),
@@ -53,7 +53,7 @@ def test_filter_obs():
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["Particle_Tower", "Particle_Track"],
                 contents={"Particle_Track": all_unseen, "Particle_Tower": all_unseen})
-        ew.selected_index = 0
+        ew.selected_event = 0
         input_outputs = [
                 ([], []),
                 ([0], []),
@@ -65,7 +65,7 @@ def test_filter_obs():
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["Particle_Tower", "Particle_Track"],
                 contents={"Particle_Track": one_unseen, "Particle_Tower": all_unseen})
-        ew.selected_index = 0
+        ew.selected_event = 0
         input_outputs = [
                 ([], []),
                 ([0], []),
@@ -80,7 +80,7 @@ def test_filter_ends():
         name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, name), columns=["Children"],
                                   contents={"Children": AwkdArrays.empty_jets})
-        ew.selected_index = 0
+        ew.selected_event = 0
         input_outputs = [
                 ([], []),
                 ([0], [0]),
@@ -90,7 +90,7 @@ def test_filter_ends():
             tst.assert_allclose(out, expected)
         ew = Components.EventWise(os.path.join(dir_name, name), columns=["Children"],
                                   contents={"Children": AwkdArrays.empty_jet})
-        ew.selected_index = 0
+        ew.selected_event = 0
         input_outputs = [
                 ([], []),
                 ([0], [0]),
@@ -106,7 +106,7 @@ def test_filter_pt_eta():
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["PT", "Pseudorapidity"],
                 contents={"PT": AwkdArrays.event_floats, "Pseudorapidity": AwkdArrays.event_floats})
-        ew.selected_index = 0
+        ew.selected_event = 0
         input_outputs = [
                 (0.05, 1., [], []),
                 (0.05, 1., [0], [0]),
@@ -122,7 +122,7 @@ def test_filter_pt_eta():
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["PT", "Pz"],
                 contents={"PT": pt, "Pz": pz})
-        ew.selected_index = 0
+        ew.selected_event = 0
         input_outputs = [
                 (0.05, 1., [], []),
                 (0.05, 1., [0, 1, 2, 3, 4], [0, 1, 3]),
@@ -139,10 +139,10 @@ def test_filter_neutrinos():
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["MCPID"],
                 contents={"MCPID": [[], [1, 12]]})
-        ew.selected_index = 0
+        ew.selected_event = 0
         out = FormJetInputs.filter_neutrinos(ew, np.array([]))
         assert len(out) == 0
-        ew.selected_index = 1
+        ew.selected_event = 1
         out = FormJetInputs.filter_neutrinos(ew, np.array([]))
         assert len(out) == 0
         out = FormJetInputs.filter_neutrinos(ew, np.array([1]))

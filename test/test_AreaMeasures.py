@@ -47,7 +47,7 @@ def test_descendant_widths():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**content)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         root_idxs = [0, 1, 4, 10]
         found = AreaMeasures.decendants_width(eventWise, *root_idxs)
         tst.assert_allclose(found, np.sqrt(2))
@@ -55,7 +55,7 @@ def test_descendant_widths():
         content["JetInputs_SourceIdx"]= ak.from_iter([[]])
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**content)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         root_idxs = [0, 1, 4, 10]
         found = AreaMeasures.decendants_width(eventWise, *root_idxs)
         tst.assert_allclose(found, 0.)
@@ -79,7 +79,7 @@ def test_append_tag_shower_widths():
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**content)
         AreaMeasures.append_tag_shower_widths(eventWise)
-        eventWise.selected_index = None
+        eventWise.selected_event = None
         expected = [0., np.sqrt(2), 0., 0.]
         tst.assert_allclose(eventWise.TagWidth[0], expected)
 
@@ -107,7 +107,7 @@ def test_append_tag_jet_widths():
         eventWise.append(**content)
         AreaMeasures.append_tag_jet_widths(eventWise, "DogJet", signal_only=False)
         AreaMeasures.append_tag_jet_widths(eventWise, "DogJet", signal_only=True)
-        eventWise.selected_index = None
+        eventWise.selected_event = None
         tst.assert_allclose(eventWise.DogJet_TagWidth[0], np.sqrt(8))
         tst.assert_allclose(eventWise.DogJet_TagSigWidth[0], np.sqrt(2))
 

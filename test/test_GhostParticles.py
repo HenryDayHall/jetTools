@@ -74,7 +74,7 @@ def test_clustering_with_ghosts():
         # need a eventWise to call clustering
         name = "empty.parquet"
         ew = Components.EventWise(os.path.join(dir_name, name))
-        ew.selected_index = 0
+        ew.selected_event = 0
         ghost_indices, cluster_class = GhostParticles.clustering_with_ghosts(
             FormJets.GeneralisedKT, 2)
         # start by finding some data to cluster
@@ -82,7 +82,7 @@ def test_clustering_with_ghosts():
         # must put this into the eventwise as calling with
         # ints_floats causes the cluster to skip the ghosts
         set_JetInputs(ew, floats)
-        ew.selected_index = 0
+        ew.selected_event = 0
         initial_indices = set(range(len(ew.JetInputs_Energy)))
         # now call the clustering algorithm
         pseudojets = cluster_class(ew)
@@ -284,7 +284,7 @@ def test_remove_particles_from_jets():
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
         GhostParticles.remove_particles_from_jets(eventWise, remove)
-        eventWise.selected_index = 1
+        eventWise.selected_event = 1
         assert "GhostDogJet_Rapidity" in eventWise.columns
         # the first event shoudl still be empty
         for name in eventWise.columns:
@@ -294,7 +294,7 @@ def test_remove_particles_from_jets():
             else:
                 assert len(value) == 0
         # the second event has a predictable structure
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         assert eventWise.Event_n == 0
         # all relations will have the same format
         relations = [eventWise.DogJet_Parent,

@@ -1,4 +1,4 @@
-from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets, FormJetInputs, RemovePileup
+from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets, FormJetInputs, RemovePileup, MassPeaks
 import jet_tools
 import time
 import csv
@@ -20,14 +20,16 @@ def worker(*args, **kwargs):
         eventWise_path = args[0]
     else:
         eventWise_path = kwargs['eventWise_path']
-    profiling_path = eventWise_path.replace('parquet', 'prof')
-    cProfile.runctx("_worker(*args, **kwargs)", globals(), locals(), profiling_path)
+    profiling_path = eventWise_path.replace(
+        Components.EventWise.FILE_EXTENTION, '.prof')
+    cProfile.runctx("_worker(*args, **kwargs)",
+                    globals(), locals(), profiling_path)
 
 
 def finished_marker_path(eventWise_path, function_name):
-    dir_name, save_name = os.path.split(eventWise_path)
+    dir_name, file_name = os.path.split(eventWise_path)
     finished_file = os.path.join(dir_name,
-                                 save_name.split('.', 1)[0]
+                                 file_name.split('.', 1)[0]
                                  + "_finished_" + function_name)
     return finished_file
 
@@ -121,7 +123,7 @@ def find_representative_column(eventWise):
 
 
 def find_fragments(eventWise_path):
-    file_suffix = ".parquet"
+    file_suffix = Components.EventWise.FILE_EXTENTION
     fragment_dir = eventWise_path.replace(file_suffix, "_fragment")
     if os.path.exists(fragment_dir):
         fragments = [os.path.join(fragment_dir, name)
@@ -155,7 +157,7 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
         else returns a list of paths to the unfinihed fragments
     """
     # if an parquet file is given, and a progress directory exists, change to that
-    file_suffix = ".parquet"
+    file_suffix = Components.EventWise.FILE_EXTENTION
     if (eventWise_path.endswith(file_suffix) and 
             os.path.exists(eventWise_path[:-len(file_suffix)]+"_progress")):
         #print("This parquet has already been split into progress")
@@ -245,16 +247,16 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
             if len(finished_fragments) > 0:
                 finished = Components.EventWise.combine(eventWise_path, "finished_" + jet_name,
                                                         fragments=finished_fragments, del_fragments=True)
-                os.rename(os.path.join(eventWise_path, finished.save_name),
-                          os.path.join(new_path, finished.save_name).replace('_joined', ''))
+                os.rename(os.path.join(eventWise_path, finished.file_name),
+                          os.path.join(new_path, finished.file_name).replace('_joined', ''))
             unfinished = Components.EventWise.combine(eventWise_path, "remaning_"+jet_name, 
                                                       fragments=unfinished_fragments, del_fragments=True)
-            os.rename(os.path.join(eventWise_path, unfinished.save_name),
-                      os.path.join(new_path, unfinished.save_name).replace('_joined', ''))
-            unfinished.save_name = unfinished.save_name.replace("_joined", "")
+            os.rename(os.path.join(eventWise_path, unfinished.file_name),
+                      os.path.join(new_path, unfinished.file_name).replace('_joined', ''))
+            unfinished.file_name = unfinished.file_name.replace("_joined", "")
             # then remove the old directory
             os.rmdir(eventWise_path)
-            eventWise_path = os.path.join(new_path, unfinished.save_name)
+            eventWise_path = os.path.join(new_path, unfinished.file_name)
     # if this point is reached all the valid events are in one eventwise at eventWise_path 
     #print(f"In possesion of one eventWise object at {eventWise_path}")
     eventWise = Components.EventWise.from_file(eventWise_path)
@@ -441,7 +443,7 @@ def recombine_eventWise(eventWise_path):
         the combined processed dataset
     
     """
-    file_suffix = ".parquet"
+    file_suffix = Components.EventWise.FILE_EXTENTION
     split_dir = eventWise_path[:-len(file_suffix)]+"_fragment"
     if not os.path.exists(split_dir):
         return Components.EventWise.from_file(eventWise_path)
@@ -463,14 +465,14 @@ def recombine_eventWise(eventWise_path):
 def jetInputs_finished(eventWise):
     if "JetInputs_SourceIdx" not in eventWise.columns:
         return False
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     finished = len(eventWise.Px) == len(eventWise.JetInputs_SourceIdx)
-    print(f"{eventWise.save_name}, len(Px) = {len(eventWise.Px)}," +
+    print(f"{eventWise.file_name}, len(Px) = {len(eventWise.Px)}," +
           f"len(JetInputs) = {len(eventWise.JetInputs_SourceIdx)}")
     return finished
 
 
-def batched_jetInputs(eventWise, batch_size):
+def batch_jetInputs(eventWise, batch_size):
     if jetInputs_finished(eventWise):
         return True
     finished = FormJetInputs.create_jetInputs(eventWise,
@@ -483,13 +485,13 @@ def batched_jetInputs(eventWise, batch_size):
 
 def run_jetInputs(eventWise_path, end_time):
     batch_size = 10  # takes loooong
-    generate_pool(eventWise_path, batched_jetInputs, [batch_size],
+    generate_pool(eventWise_path, batch_jetInputs, [batch_size],
                   end_time=end_time)
     
 
 # clustering --------------------------------------------------------
 
-def batched_cluster(eventWise, jet_class,
+def batch_cluster(eventWise, jet_class,
                     jet_name, batch_size, **cluster_parameters):
     """
     A worker to cluster jets in one process.
@@ -529,7 +531,7 @@ def batched_cluster(eventWise, jet_class,
     """
     finished = FormJets.cluster_multiapply(eventWise, jet_class, cluster_parameters,
                                            jet_name=jet_name, batch_length=batch_size,
-                                           silent=True)
+                                           silent=True, save_frequency=30)
     return finished
 
 
@@ -826,7 +828,7 @@ def run_list(eventWise_path, end_time, class_list, param_list, name_list):
         # getting here means it hasn't been done
         print(f"{i/num_combinations:.1%} {jet_name}", flush=True)
         cluster_args = [class_list[i], jet_name, batch_size]
-        generate_pool(eventWise_path, batched_cluster, cluster_args,
+        generate_pool(eventWise_path, batch_cluster, cluster_args,
                       parameters, end_time=end_time)
         finished += 1
         if time.time() > end_time:
@@ -990,13 +992,36 @@ def run_score(eventWise_path, end_time, dijet_mass):
                   overwrite=False, silent=True)
     generate_pool(eventWise_path, CompareClusters.append_scores,
                   function_args=[], function_kwargs=kwargs, end_time=end_time)
-    
 
+
+# construct masses -------------------------------------------------
+
+def batch_correct_masses(eventWise, jet_pt_cut, batch_length, jet_names=None):
+    if jet_names is None:
+        jet_names = FormJets.get_jet_names(eventWise)
+    hard_event_pids = [25, 35]
+    sig_bg = 'both'
+    suffix = f"_Correct{hard_event_pids[0]}{sig_bg}Mass"
+    unfinished_jets = [name for name in jet_names
+                       if name + suffix not in eventWise.columns]
+    MassPeaks.correct_pairs(eventWise, unfinished_jets[:batch_length],
+                            hard_event_pids, jet_pt_cut=jet_pt_cut,
+                            signal_background=sig_bg, recalculate=False,
+                            silent=True)
+    return len(unfinished_jets) >= batch_length
+
+
+def run_correct_masses(eventWise_path, end_time, jet_pt_cut):
+    batch_length = 10
+    args = [jet_pt_cut, batch_length]
+    generate_pool(eventWise_path, batch_correct_masses,
+                  function_args=args, end_time=end_time)
 
 # control flow -----------------------------------------------------
 
 def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
-                      fix_parameters=None, z_cut=None, dijet_mass=None, irc_prep=False,
+                      fix_parameters=None, z_cut=None, dijet_mass=None, 
+                      jet_pt_cut=None, irc_prep=False,
                       add_benchmarks=True, recombine=False):
     """
     Scan over all combinations of a range of options. then score the result
@@ -1048,6 +1073,11 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     run_score(eventWise_path, end_time, dijet_mass)
     if time.time() > end_time:
         return
+    # calculate mass peaks
+    if jet_pt_cut is not None:
+        run_correct_masses(eventWise_path, end_time, jet_pt_cut)
+    if time.time() > end_time:
+        return
     # recombine jets
     if not recombine or isinstance(eventWise_path, list):
         return
@@ -1068,23 +1098,40 @@ def combine_completed(eventWise_path, only_hyper):
         fragments = eventWise_path
         fragment_path = os.path.split(fragments[0])[0]
     else:
-        fragment_path = eventWise_path.replace(".parquet", "_fragment")
+        fragment_path = eventWise_path.replace(
+            Components.EventWise.FILE_EXTENTION, "_fragment")
         fragments = [os.path.join(fragment_path, name)
                      for name in os.listdir(fragment_path)]
     hyper_columns = Components.EventWise.from_file(
         fragments[0]).hyperparameter_columns
-    average_columns = [name for name in hyper_columns
-                       if name.split('_', 1)[1] in CompareClusters.SCORE_COLS]
-    new_ew = Components.EventWise.combine(fragment_path, "", fragments,
-                                          weighted_average=average_columns,
-                                          only_hyper=only_hyper)
-    new_path = os.path.join(new_ew.dir_name, new_ew.save_name)
-    return new_path
+
+    if only_hyper:
+        def check_wanted(name):
+            if name == "Event_n":
+                return True
+            if "_Correct" in name and name.endswith("bothMass"):
+                return True
+            return name in hyper_columns
+    else:
+        check_wanted = None
+
+    def check_weighted_average(name):
+        suffix = name.split('_', 1)[1]
+        return suffix in CompareClusters.SCORE_COLS
+    
+    new_ew = Components.EventWise.combine(
+        fragment_path, "", fragments,
+        check_weighted_average=check_weighted_average,
+        check_wanted=check_wanted)
+    return new_ew.path_name
 
 
 if __name__ == '__main__':
-    eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.parquet')
-    duration = InputTools.get_time("How long to make clusters for (negative for unending)? ")
+    eventWise_path = InputTools.get_file_name(
+        "Where is the eventwise of collection fo eventWise? ",
+        Components.EventWise.FILE_EXTENTION)
+    duration = InputTools.get_time(
+        "How long to make clusters for (negative for unending)? ")
     if duration < 0:
         end_time = np.Inf
     else:

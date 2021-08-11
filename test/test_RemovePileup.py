@@ -22,7 +22,7 @@ def test_get_vertex_z():
         simple_path = os.path.join(dir_name, "simple.parquet")
         simple = Components.EventWise(simple_path)
         simple.append(**ak_content)
-        simple.selected_index = 0
+        simple.selected_event = 0
 
         # requesting no vertices shoudl return nothing
         returns = RemovePileup.get_vertex_z(simple, [])
@@ -41,7 +41,7 @@ def test_get_vertex_z():
         simple_path = os.path.join(dir_name, "simple.parquet")
         simple = Components.EventWise(simple_path)
         simple.append(**ak_content)
-        simple.selected_index = 1
+        simple.selected_event = 1
 
         # both particle have the same vertex
         returns = RemovePileup.get_vertex_z(simple, [0, 3])
@@ -57,7 +57,7 @@ def test_get_vertex_z():
         simple_path = os.path.join(dir_name, "simple.parquet")
         simple = Components.EventWise(simple_path)
         simple.append(**ak_content)
-        simple.selected_index = 2
+        simple.selected_event = 2
 
         # both particle have the same vertex
         returns = RemovePileup.get_vertex_z(simple, [1, 3])
@@ -92,18 +92,18 @@ def test_filter_pileup():
         simple.append(**ak_content)
 
         # an empty filter should always come back empty
-        simple.selected_index = 0
+        simple.selected_event = 0
         returns = RemovePileup.filter_pileup(simple, [])
         assert len(returns) == 0
-        simple.selected_index = 1
+        simple.selected_event = 1
         returns = RemovePileup.filter_pileup(simple, [])
         assert len(returns) == 0
 
         # otherwise it shoudl select indices that meet requirements
-        simple.selected_index = 0
+        simple.selected_event = 0
         returns = RemovePileup.filter_pileup(simple, [0, 1])
         tst.assert_allclose(returns, [0, 1])
-        simple.selected_index = 1
+        simple.selected_event = 1
         returns = RemovePileup.filter_pileup(simple, [1, 2, 3])
         tst.assert_allclose(returns, [1, 2])
         returns = RemovePileup.filter_pileup(simple, [1, 2, 3],

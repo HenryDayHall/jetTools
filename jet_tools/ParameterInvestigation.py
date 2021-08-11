@@ -113,9 +113,9 @@ def label_parings(eventWise):
 
     """
     labels = []
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     for event_n in range(len(eventWise.X)):
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         jet_inputs = eventWise.JetInputs_SourceIdx
         n_inputs = len(jet_inputs)
         local = np.full((n_inputs, n_inputs), False, dtype=bool)
@@ -157,9 +157,9 @@ def closest_relative(eventWise):
 
     """
     labels = []
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     for event_n in range(len(eventWise.X)):
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         jet_inputs = eventWise.JetInputs_SourceIdx.tolist()
         n_inputs = len(jet_inputs)
         parents = eventWise.Parents.tolist()
@@ -247,7 +247,7 @@ def append_phys_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
         eventWise_path = eventWise
         eventWise = Components.EventWise.from_file(eventWise_path)
     else:
-        eventWise_path = os.path.join(eventWise.dir_name, eventWise.save_name)
+        eventWise_path = eventWise.path_name
     end_time = time.time() + duration
     print("Making global data")
     if "JetInputs_ShowerDistance" not in eventWise.columns:
@@ -256,7 +256,7 @@ def append_phys_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
     else:
         relatives = eventWise.JetInputs_ShowerDistance
         relatives = [np.array(rel, dtype=int) for rel in relatives.tolist()]
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     if "JetInputs_PairLabels" not in eventWise.columns:
         labels = label_parings(eventWise)
         eventWise.append(JetInputs_PairLabels=ak.from_iter(labels))
@@ -264,7 +264,7 @@ def append_phys_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
         labels = eventWise.JetInputs_PairLabels
         # these have to be made into lists, else they don't work as masks
         labels = [np.array(lab, dtype=bool) for lab in labels.tolist()]
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     if "JetInputs_PairCrossings" not in eventWise.columns:
         crossings = label_crossings(labels)
         eventWise.append(JetInputs_PairCrossings=ak.from_iter(crossings))
@@ -294,14 +294,14 @@ def append_phys_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
             # get the distances
             distance_name = name + "_PhysDistance"
             if distance_name not in eventWise.columns:
-                eventWise.selected_index = None
+                eventWise.selected_event = None
                 distances = physical_distances(eventWise.JetInputs_Phi,
                                                eventWise.JetInputs_Rapidity,
                                                eventWise.JetInputs_PT,
                                                params["ExpofPTMultiplier"])
                 new_content[distance_name] = ak.from_iter(distances)
             else:
-                eventWise.selected_index = None
+                eventWise.selected_event = None
                 distances = [np.array(dis) for dis in getattr(eventWise, distance_name).tolist()]
             # create the scores
             rank_name = name + "_DistancePhysRank"
@@ -357,7 +357,7 @@ def append_affinity_input_metrics(eventWise, duration=np.inf):
         eventWise_path = eventWise
         eventWise = Components.EventWise.from_file(eventWise_path)
     else:
-        eventWise_path = os.path.join(eventWise.dir_name, eventWise.save_name)
+        eventWise_path = eventWise.path_name
     end_time = time.time() + duration
     print("Making global data")
     if "JetInputs_ShowerDistance" not in eventWise.columns:
@@ -366,7 +366,7 @@ def append_affinity_input_metrics(eventWise, duration=np.inf):
     else:
         relatives = eventWise.JetInputs_ShowerDistance
         relatives = [np.array(rel, dtype=int) for rel in relatives.tolist()]
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     # find the jets with assocated checkpoints
     jet_names = {name.split('_', 1)[0] for name in eventWise.columns if '_Cpt_affinity' in name}
     num_configureations = len(jet_names)
@@ -429,7 +429,7 @@ def plot_phys_event(eventWise, event_num, metric_names=None, jet_names=None):
         del metric_names[-1]
     num_jets = len(jet_names)
     # get global data
-    eventWise.selected_index = event_num
+    eventWise.selected_event = event_num
     phis = eventWise.JetInputs_Phi
     y_lims = np.min(phis), np.max(phis)
     rapidities = eventWise.JetInputs_Rapidity
@@ -486,7 +486,7 @@ def plot_phys_overall(eventWise, *jet_names):
     num_metrics = len(phys_metric_names)
     # can be resused for each plot
     scores = np.empty((num_jets, num_metrics), dtype=float)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     score_types = {"ROC-AUC": "_LabelPhysAUC", 
                    "Shower ranks": "_DistancePhysRank",
                    "Normed difference": "_DifferencePhysDistance"}
@@ -553,11 +553,11 @@ def create_eigenvectors(eventWise, jet_params):
         Non trivial eigenvectors for inital embedding
 
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     eigenvectors = []
     eigenvalues = []
     for event_n in range(len(eventWise.X)):
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         jets = FormJets.Spectral(eventWise, run=False, dict_jet_params=jet_params)
         jets.debug_run()
         eigenvalues.append(np.array(jets.debug_data['eigenvalues'][0]).flatten())
@@ -589,7 +589,7 @@ def append_eig_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
         eventWise_path = eventWise
         eventWise = Components.EventWise.from_file(eventWise_path)
     else:
-        eventWise_path = os.path.join(eventWise.dir_name, eventWise.save_name)
+        eventWise_path = eventWise.path_name
     end_time = time.time() + duration
     print("Making global data")
     if "JetInputs_PairLabels" not in eventWise.columns:
@@ -620,7 +620,7 @@ def append_eig_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
             new_content[eigenvalue_name] = ak.from_iter(values)
             new_content[eigenvector_name] = ak.from_iter(vectors)
         else:
-            eventWise.selected_index = None
+            eventWise.selected_event = None
             values = getattr(eventWise, eigenvalue_name)
             vectors = getattr(eventWise, eigenvector_name)
         # get the seperations
@@ -640,7 +640,7 @@ def append_eig_metrics(eventWise, jet_names, jet_param_list, duration=np.inf):
             seperations = get_seperations(vectors, values)
             new_content[seperation_name] = ak.from_iter(seperations)
         else:
-            eventWise.selected_index = None
+            eventWise.selected_event = None
             seperations = getattr(eventWise, seperation_name)
         # create the scores
         rank_name = name + "_DistanceEigRank"
@@ -703,7 +703,7 @@ def plot_eig_event(eventWise, event_num, *jet_names):
     jet_map = matplotlib.cm.get_cmap('gist_rainbow')
     jet_colours = [jet_map((i+0.5)/num_jets) for i in range(num_jets)]
     # get global data
-    eventWise.selected_index = event_num
+    eventWise.selected_event = event_num
     label_mask = ak.flatten(eventWise.JetInputs_PairLabels)
     label_markers = ['o', 'v']
     distances = ak.flatten(eventWise.JetInputs_ShowerDistance)
@@ -762,7 +762,7 @@ def plot_eig_overall(eventWise, *jet_names):
     num_metrics = len(eig_metric_names)
     auc_scores = np.empty((num_jets, num_metrics), dtype=float)
     rank_scores = np.empty((num_jets, num_metrics), dtype=float)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     for jet_n, name in enumerate(jet_names):
         aucs = np.array(getattr(eventWise, name + '_LabelEigAUC').tolist())
         ranks = np.array(getattr(eventWise, name + '_DistanceEigRank').tolist())
@@ -999,7 +999,7 @@ def eig_jets():
 #    CutoffDistance = jet_params["CutoffDistance"]
 #    CutoffKNN = jet_params["CutoffKNN"]
 #    for event_n in range(n_events):
-#        eventWise.selected_index = event_n
+#        eventWise.selected_event = event_n
 #        jets = FormJets.Spectral(eventWise, jet_params, run=False)
 #        jets.setup_internal()
 #        distances2 = jets._physical_distance2
@@ -1042,10 +1042,10 @@ def eig_jets():
 #        eventWise_path = eventWise
 #        eventWise = Components.EventWise.from_file(eventWise_path)
 #    else:
-#        eventWise_path = os.path.join(eventWise.dir_name, eventWise.save_name)
+#        eventWise_path = eventWise.path_name
 #    end_time = time.time() + duration
 #    print("Making global data")
-#    eventWise.selected_index = None
+#    eventWise.selected_event = None
 #    if "JetInputs_PairLabels" not in eventWise.columns:
 #        labels = label_parings(eventWise)
 #        eventWise.append(JetInputs_PairLabels=ak.from_iter(labels))
@@ -1053,7 +1053,7 @@ def eig_jets():
 #        labels = eventWise.JetInputs_PairLabels
 #        # these have to be made into lists, else they don't work as masks
 #        labels = [np.array(lab, dtype=bool) for lab in labels.tolist()]
-#    eventWise.selected_index = None
+#    eventWise.selected_event = None
 #    if "JetInputs_PairCrossings" not in eventWise.columns:
 #        crossings = label_crossings(labels)
 #        eventWise.append(JetInputs_PairCrossings=ak.from_iter(crossings))
@@ -1061,7 +1061,7 @@ def eig_jets():
 #        crossings = eventWise.JetInputs_PairCrossings
 #        # these have to be made into lists, else they don't work as masks
 #        crossings = [np.array(cross, dtype=bool) for cross in crossings.tolist()]
-#    eventWise.selected_index = None
+#    eventWise.selected_event = None
 #    num_configureations = len(jet_names)
 #    save_interval = 5
 #    print("Done with global data")
@@ -1080,12 +1080,12 @@ def eig_jets():
 #            linked_name = name + "_Linked"
 #            sparcity_name = name + "_Sparcity"
 #            if linked_name not in eventWise.columns:
-#                eventWise.selected_index = None
+#                eventWise.selected_event = None
 #                is_linked, percent_sparcity = get_linked(eventWise, params)
 #                new_content[linked_name] = ak.from_iter(is_linked)
 #                new_content[sparcity_name] = ak.from_iter(percent_sparcity)
 #            else:
-#                eventWise.selected_index = None
+#                eventWise.selected_event = None
 #                is_linked = [np.array(linked) for linked in
 #                             getattr(eventWise, linked_name).tolist()]
 #                percent_sparcity = getattr(eventWise, sparcity_name).tolist()
@@ -1093,12 +1093,12 @@ def eig_jets():
 #            isolated_name = name + "_Isolated"
 #            pisolated_name = name + "_PercentIsolated"
 #            if isolated_name not in eventWise.columns:
-#                eventWise.selected_index = None
+#                eventWise.selected_event = None
 #                isolated, percent_isolated = get_isolated(is_linked, labels)
 #                new_content[isolated_name] = ak.from_iter(isolated)
 #                new_content[pisolated_name] = ak.from_iter(percent_isolated)
 #            else:
-#                eventWise.selected_index = None
+#                eventWise.selected_event = None
 #                isolated = [np.array(isolated) for isolated in
 #                            getattr(eventWise, isolated_name).tolist()]
 #                percent_isolated = getattr(eventWise, pisolated_name).tolist()
@@ -1141,7 +1141,7 @@ def eig_jets():
 #                     if name.endswith("_CutoffDistance")]
 #        #jet_names = jet_names[::2]
 #    # get global data
-#    eventWise.selected_index = event_num
+#    eventWise.selected_event = event_num
 #    phis = eventWise.JetInputs_Phi
 #    y_lims = np.min(phis), np.max(phis)
 #    rapidities = eventWise.JetInputs_Rapidity

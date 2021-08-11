@@ -15,11 +15,11 @@ print(f"Will be saving in {hepmc_save_dir}")
 
 print("Reading hepmc")
 ew = ReadHepmc.Hepmc(hepmc_name)
-ew.selected_index = None
+ew.selected_event = None
 num_events = len(ew.X)
 print(f"Contains {num_events} events")
 ew.dir_name = hepmc_save_dir
-ew.save_name = f"{num_events}_signal_events.parquet"
+ew.file_name = f"{num_events}_signal_events.parquet"
 ew.write()
 print("Adding components")
 Components.add_all(ew)
