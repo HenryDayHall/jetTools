@@ -1095,15 +1095,16 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
 
 def combine_completed(eventWise_path, only_hyper):
     if isinstance(eventWise_path, list):
-        fragments = eventWise_path
-        fragment_path = os.path.split(fragments[0])[0]
+        fragment_path = os.path.split(eventWise_path[0])[0]
+        fragments = [os.path.split(path)[1] for path in eventWise_path]
     else:
         fragment_path = eventWise_path.replace(
             Components.EventWise.FILE_EXTENTION, "_fragment")
         fragments = [os.path.join(fragment_path, name)
                      for name in os.listdir(fragment_path)]
-    hyper_columns = Components.EventWise.from_file(
-        fragments[0]).hyperparameter_columns
+    example = Components.EventWise.from_file(
+        os.path.join(fragment_path, fragments[0]))
+    hyper_columns = example.hyper_columns
 
     if only_hyper:
         def check_wanted(name):
