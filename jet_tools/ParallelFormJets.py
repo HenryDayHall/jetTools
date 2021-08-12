@@ -1104,7 +1104,7 @@ def combine_completed(eventWise_path, only_hyper):
                      for name in os.listdir(fragment_path)]
     example = Components.EventWise.from_file(
         os.path.join(fragment_path, fragments[0]))
-    hyper_columns = example.hyper_columns
+    hyper_columns = example.hyperparameter_columns
 
     if only_hyper:
         def check_wanted(name):
