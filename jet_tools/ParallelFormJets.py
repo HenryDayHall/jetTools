@@ -903,78 +903,71 @@ def make_jet_name(jet_class, jet_id):
 
 # pileup removal ----------------------------------------------------
 
-def batch_masks(eventWise, z_cut, batch_length, jet_names=None):
+def batch_masks(eventWise, z_cuts, batch_length, jet_names=None):
     if jet_names is None:
         # excude jets that may already have come from masks
         jet_names = [name for name in FormJets.get_jet_names(eventWise)
-                     if name + "_PSExistingMask" not in eventWise.columns
-                     and name + "_PSCAMask" not in eventWise.columns]
+                     if "PS" not in name]
     num_finished = 0
     hypers = {}
     content = {}
     for jet_name in jet_names:
-        # need this at the top of the loop
-        # so that if the loop ends at the end of the batch
-        # we return true
-        if num_finished == batch_length:
-            eventWise.append_hyperparameters(**hypers)
-            eventWise.append(**content)
-            return False
-        mask_name1 = jet_name + "_PSExistingMask"
-        if mask_name1 in eventWise.columns:
-            continue
-        hypers1, content1 = RemovePileup.add_softdrop_mask(
-            eventWise, jet_name, z_cut, beta=0, existing=True, append=False)
-        assert mask_name1 in content1
-        hypers.update(hypers1)
-        content.update(content1)
-        hypers2, content2 = RemovePileup.add_softdrop_mask(
-            eventWise, jet_name, z_cut, beta=0, existing=False, append=False)
-        hypers.update(hypers2)
-        content.update(content2)
-        num_finished += 1
-    eventWise.append_hyperparameters(**hypers)
-    eventWise.append(**content)
+        for z_cut in z_cuts:
+            # need this at the top of the loop
+            # so that if the loop ends at the end of the batch
+            # we return true
+            if num_finished == batch_length:
+                eventWise.append_hyperparameters(**hypers)
+                eventWise.append(**content)
+                return False
+            mask_name = \
+                RemovePileup.get_base_name(jet_name, True, z_cut) + "Mask"
+            if mask_name in eventWise.columns:
+                continue
+            hypers1, content1 = RemovePileup.add_softdrop_mask(
+                eventWise, jet_name, z_cut, beta=0, existing=True,
+                append=False, silent=True)
+            hypers.update(hypers1)
+            content.update(content1)
+            hypers2, content2 = RemovePileup.add_softdrop_mask(
+                eventWise, jet_name, z_cut, beta=0, existing=False,
+                append=False, silent=True)
+            hypers.update(hypers2)
+            content.update(content2)
+            num_finished += 1
+        eventWise.append_hyperparameters(**hypers)
+        eventWise.append(**content)
     return True
 
 
-def batch_filter(eventWise, batch_length, jet_names=None):
-    if jet_names is None:
-        # take the jet names from the mask names
-        # remove names that already contain signs of filtering
-        jet_names = [name.split('_', 1)[0] for name in eventWise.columns
-                     if name.endswith("Mask") and "_PS" in name
-                     and "PS" not in name.split('_', 1)[0]]
-        jet_names = list(set(jet_names))
+def batch_filter(eventWise, batch_length):
+    mask_names = [name for name in eventWise.columns
+                  if name.endswith("Mask") and "_PS" in name
+                  and "PS" not in name.split('_', 1)[0]]
         
     num_finished = 0
     content = {}
-    for jet_name in jet_names:
+    for mask_name in mask_names:
         # need this at the top of the loop
         # so that if the loop ends at the end of the batch
         # we return true
         if num_finished == batch_length:
             eventWise.append(**content)
             return False
-        mask_name1 = jet_name + "_PSExistingMask"
-        filtered_name1, jet_name = RemovePileup.make_filtered_name(mask_name1)
-        if filtered_name1 + "_Label" in eventWise.columns:
+        filtered_name, jet_name = RemovePileup.make_filtered_name(mask_name)
+        if filtered_name + "_Label" in eventWise.columns:
             continue
-        content1 = RemovePileup.filter_with_mask(eventWise, mask_name1,
-                                                 append=False)
-        content.update(content1)
-        mask_name2 = jet_name + "_PSCAMask"
-        content2 = RemovePileup.filter_with_mask(eventWise, mask_name2,
-                                                 append=False)
-        content.update(content2)
+        new_content = RemovePileup.filter_with_mask(
+            eventWise, mask_name, append=False)
+        content.update(new_content)
         num_finished += 1
     eventWise.append(**content)
     return True
 
 
-def run_modified_mass_drop(eventWise_path, end_time, z_cut):
-    batch_length = 2
-    generate_pool(eventWise_path, batch_masks, [z_cut, batch_length],
+def run_modified_mass_drop(eventWise_path, end_time, z_cuts):
+    batch_length = 4
+    generate_pool(eventWise_path, batch_masks, [z_cuts, batch_length],
                   end_time=end_time)
     if time.time() > end_time:
         return False
@@ -1020,7 +1013,7 @@ def run_correct_masses(eventWise_path, end_time, jet_pt_cut):
 # control flow -----------------------------------------------------
 
 def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
-                      fix_parameters=None, z_cut=None, dijet_mass=None, 
+                      fix_parameters=None, z_cuts=None, dijet_mass=None, 
                       jet_pt_cut=None, irc_prep=False,
                       add_benchmarks=True, recombine=False):
     """
@@ -1065,8 +1058,8 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # make pileup free jets
-    if z_cut is not None:
-        run_modified_mass_drop(eventWise_path, end_time, z_cut)
+    if z_cuts is not None:
+        run_modified_mass_drop(eventWise_path, end_time, z_cuts)
     if time.time() > end_time:
         return
     # score clusterings

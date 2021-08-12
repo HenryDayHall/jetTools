@@ -138,8 +138,23 @@ def softdrop_from_tree(label, parent, pt, z_cut,
     return retain_mask
 
 
+def get_base_name(jet_name, existing, z_cut, beta=0, r0=None):
+    if existing:
+        base_name = jet_name + "_PSEx"
+    else:
+        base_name = jet_name + "_PSCA"
+    z_cut_string = f"{z_cut:.1f}".replace(".", "p")
+    base_name += z_cut_string
+    if beta != 0:
+        beta_string = f"{beta:.1f}".replace(".", "p")
+        base_name += "Beta" + beta_string
+        r_string = f"{r0:.1f}".replace(".", "p")
+        base_name += "R" + r_string
+    return base_name
+
+
 def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
-                      existing=True, append=True):
+                      existing=True, append=True, silent=False):
     """
     Make the specified softdrop mask and append it to the eventWise.
     
@@ -167,6 +182,9 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
         Write the mask, and related params straight to the eventWise,
         setting to False may be useful for batch runs.
         (Default = True)
+    silent: bool
+        Should print statemetns be suppressed?
+        (Default = False)
 
     Returns
     -------
@@ -178,6 +196,7 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
         contains the mask
 
     """
+    eventWise.selected_event = None
     if beta and r0 is None:
         if jet_name + "_DeltaR" in eventWise.hyperparameter_columns:
             r0 = getattr(eventWise, jet_name + "_DeltaR")
@@ -196,7 +215,7 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
     else:
         distance = None
     for event_n, event_label in enumerate(labels):
-        if event_n % 100 == 0:
+        if not silent and event_n % 100 == 0:
             print(f"{event_n/n_events:.0%}", end='\r', flush=True)
         event_mask = []
         mask.append(event_mask)
@@ -233,15 +252,14 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
                 new_labels = jet.Label
                 ca_mask = softdrop_from_tree(new_labels, jet.Parent, jet.PT,
                                              z_cut, beta, r0, distance)
+                old_leaves = label[jet_n][leaf_mask]
                 undropped_leaves = new_labels[ca_mask * (jet.Child1 == -1)]
+                undropped_old_leaves = old_leaves[undropped_leaves]
                 # we don't have a garantee that the order is the same
-                original_mask = np.isin(ak.to_numpy(label[jet_n]),
-                                        undropped_leaves)
+                original_mask = np.isin(ak.to_numpy(old_leaves),
+                                        ak.to_numpy(undropped_old_leaves))
                 event_mask.append(original_mask)
-    if existing:
-        base_name = jet_name + "_PSExisting"
-    else:
-        base_name = jet_name + "_PSCA"
+    base_name = get_base_name(jet_name, existing, z_cut, beta, r0)
     z_cut_name = base_name + "ZCut"
     beta_name = base_name + "Beta"
     r0_name = base_name + "R0"
@@ -255,14 +273,20 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
     return hyperparameters, content
 
 
-def make_filtered_name(mask_name):
-    jet_name, mask_type = mask_name.split('_', 1)
-    new_name = jet_name.replace('Jet', mask_type[:4] + 'Jet')
+def get_filtered_name(mask_name):
+    jet_name, suffix = mask_name.split('_', 1)
+    mask_key = suffix.replace("Mask", "")
+    new_name = jet_name.replace('Jet', mask_key + 'Jet')
     return new_name, jet_name
 
 
+def get_unfiltered_name(jet_name):
+    prefix = jet_name.split("PS", 1)[0]
+    return prefix + "Jet"
+
+
 def filter_with_mask(eventWise, mask_name, append=True):
-    new_name, jet_name = make_filtered_name(mask_name)
+    new_name, jet_name = get_filtered_name(mask_name)
     eventWise.selected_event = None
     ps_mask = getattr(eventWise, mask_name)
     jet_suffixes = ['_' + name.split('_', 1)[1] for name in eventWise.columns
@@ -271,18 +295,6 @@ def filter_with_mask(eventWise, mask_name, append=True):
     content = {new_name + suffix:
                getattr(eventWise, jet_name + suffix)[child_ps_mask]
                for suffix in jet_suffixes}
-    #TODO write for weird masks that don't f'in work.....
-    #name_map = {jet_name + suffix: new_name + suffix
-    #            for suffix in jet_suffixes}
-    #content = {name: [[] for _ in ps_mask] for name in name_map.values()}
-    ##n_events = len(ps_mask)
-    #for event_n, event_mask in enumerate(ps_mask):
-    #    eventWise.selected_event = event_n
-    #    for jet_n, jet_mask in enumerate(event_mask):
-    #        for old_name, new_name in name_map.items():
-    #            content[new_name][event_n].append(
-    #                getattr(eventWise, old_name)[jet_n][jet_mask])
-
     if append:
         eventWise.append(**content)
     return content

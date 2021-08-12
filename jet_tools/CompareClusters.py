@@ -10,7 +10,7 @@ from matplotlib import pyplot as plt
 import numpy as np
 import jet_tools
 from jet_tools import Components, TrueTag, InputTools, FormJets, Constants,\
-                      JetQuality, PlottingTools
+        JetQuality, PlottingTools, RemovePileup
 
 SCORE_COLS = ["QualityWidth", "QualityFraction",
               "AveSignalMassRatio", "AveBGMassRatio",
@@ -972,7 +972,7 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
         for name in jet_names:
             row = [name, name.split("Jet", 1)[0], eventWise_name]
             # the variables are only in the unmasked
-            unmasked_name = name.replace("PSEx", "").replace("PSCA", "")
+            unmasked_name = RemovePileup.get_unfiltered_name(name)
             for part in variable_cols:
                 value = getattr(eventWise, f"{unmasked_name}_{part}", np.nan)
                 # awkward arrays mangle the strings

@@ -3,10 +3,10 @@ import os, sys, time, shutil
 
 end_time = int(sys.argv[1])*60*60 + time.time()
 eventWise_path = sys.argv[2]
-z_cut = int(sys.argv[3])
 jet_pt_cut = float(sys.argv[4])
+z_cuts = [float(x) for x in sys.argv[3:]]
 
-def end_sequence(eventWise_path, end_time, z_cut=None, dijet_mass=None, jet_pt_cut=None):
+def end_sequence(eventWise_path, end_time, z_cuts=None, dijet_mass=None, jet_pt_cut=None):
     """
     Scan over all combinations of a range of options. then score the result
 
@@ -27,8 +27,8 @@ def end_sequence(eventWise_path, end_time, z_cut=None, dijet_mass=None, jet_pt_c
     
     """
     # make pileup free jets
-    if z_cut is not None:
-        ParallelFormJets.run_modified_mass_drop(eventWise_path, end_time, z_cut)
+    if z_cuts is not None:
+        ParallelFormJets.run_modified_mass_drop(eventWise_path, end_time, z_cuts)
     if time.time() > end_time:
         return
     # score clusterings
@@ -42,4 +42,4 @@ def end_sequence(eventWise_path, end_time, z_cut=None, dijet_mass=None, jet_pt_c
         return
 
 
-end_sequence(eventWise_path, end_time, z_cut, jet_pt_cut)
+end_sequence(eventWise_path, end_time, z_cuts, jet_pt_cut)
