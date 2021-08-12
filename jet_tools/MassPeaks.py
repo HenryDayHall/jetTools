@@ -862,10 +862,7 @@ def plt_correct_pairs(eventWise, jet_names, hard_event_pids,
                     for pid in hard_event_pids}
     num_plots = sum(max_seperate.values())
 
-    eventWise.selected_event = None
-    column_name = next(name for name in eventWise.columns
-                       if name.startswith(jet_names[0]))
-    n_events = len(getattr(eventWise, column_name))
+    n_events = len(descendants_mass)
     if hard_event_peak_masses is None:
         hard_event_peak_masses = [None for _ in hard_event_pids]
     # prepare the hist parameters

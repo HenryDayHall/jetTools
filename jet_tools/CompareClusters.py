@@ -22,6 +22,16 @@ SCORE_COLS = ["QualityWidth", "QualityFraction",
               "SeperateAveDistanceRapidity",
               "SeperateAveDistanceBG", "SeperateAveDistanceSignal"]
 
+def is_stringy(x):
+    try:
+        comparison = str(x) == x
+        if isinstance(comparison, bool):
+            return comparison
+        else:
+            return False
+    except ValueError:
+        return False
+
 
 def is_non_str_iterable(x):
     """
@@ -38,7 +48,7 @@ def is_non_str_iterable(x):
         is it a non-string iterable?
 
     """
-    return hasattr(x, '__iter__') and not isinstance(x, str)
+    return (hasattr(x, '__iter__') and not is_stringy(x))
 
 
 def soft_equality(a, b):
@@ -63,26 +73,28 @@ def soft_equality(a, b):
     """
     a_iterable = is_non_str_iterable(a)
     b_iterable = is_non_str_iterable(b)
-    try:
-        aa = np.array(list(a)) if a_iterable else a
-        bb = np.array(list(b)) if b_iterable else b
-        return np.isclose(aa, bb, equal_nan=True)
-    except TypeError:
-        if a_iterable and b_iterable:
-            if len(a) == len(b):
-                return np.fromiter((aa == bb for aa, bb in zip(a, b)),
-                                   dtype=bool)
-            else:
-                problem = f"Could not compare length {len(a)} to {len(b)}"
-                raise ValueError(problem)
-        elif a_iterable:
-            return np.fromiter((aa == b for aa in a),
-                               dtype=bool)
-        elif b_iterable:
-            return np.fromiter((bb == a for bb in b),
+    if not (is_stringy(a) or is_stringy(b)):
+        try:
+            aa = np.array(ak.to_list(a)) if a_iterable else a
+            bb = np.array(ak.to_list(b)) if b_iterable else b
+            return np.isclose(aa, bb, equal_nan=True)
+        except TypeError:
+            pass
+    if a_iterable and b_iterable:
+        if len(a) == len(b):
+            return np.fromiter((aa == bb for aa, bb in zip(a, b)),
                                dtype=bool)
         else:
-            return a == b
+            problem = f"Could not compare length {len(a)} to {len(b)}"
+            raise ValueError(problem)
+    elif a_iterable:
+        return np.fromiter((aa == b for aa in a),
+                           dtype=bool)
+    elif b_iterable:
+        return np.fromiter((bb == a for bb in b),
+                           dtype=bool)
+    else:
+        return a == b
 
 
 def get_best(eventWise, jet_class):
@@ -953,10 +965,22 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
             eventWise = path
         eventWise_name = eventWise.file_name
         jet_names = FormJets.get_jet_names(eventWise)
+        # there may be "score only" jets too;
+        jet_names += [name.split('_', 1)[0]
+                      for name in eventWise.hyperparameter_columns
+                      if "Jet_" in name and name.endswith(score_cols[0])]
         for name in jet_names:
             row = [name, name.split("Jet", 1)[0], eventWise_name]
-            row += [getattr(eventWise, name+'_'+var, np.nan) for var in variable_cols]
-            row += [getattr(eventWise, name+'_'+sco, np.nan) for sco in score_cols]
+            # the variables are only in the unmasked
+            unmasked_name = name.replace("PSEx", "").replace("PSCA", "")
+            for part in variable_cols:
+                value = getattr(eventWise, f"{unmasked_name}_{part}", np.nan)
+                # awkward arrays mangle the strings
+                if isinstance(value, ak.behaviors.string.StringBehavior):
+                    value = ''.join(value)
+                row.append(value)
+            row += [getattr(eventWise, f"{name}_{part}", np.nan)
+                    for part in score_cols]
             table.append(row)
     table = ak.from_iter(table)
     return all_cols, variable_cols, score_cols, table
@@ -1714,15 +1738,18 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     assert len(show_params) == 2
     show_indices = [all_cols.index(s) for s in show_params]
     try:
-        distinct_values = [np.array(sorted(set(table[:, i]))) for i in show_indices]
+        distinct_values = [np.array(sorted(set(table[:, i])))
+                           for i in show_indices]
     except TypeError:
-        distinct_values = [np.array(sorted(set(table[:, i]), key=str)) for i in show_indices]
+        distinct_values = [np.array(sorted(set(table[:, i]), key=str))
+                           for i in show_indices]
         
     bg_index = all_cols.index("SeperateAveDistanceBG")
     sg_index = all_cols.index("SeperateAveDistanceSignal")
     # if we are taking the best slice remove all other table rows
     if best_slice:
-        combined2 = 0.73*table[:, bg_index]**2 + table[:, sg_index]**2
+        combined2 = (0.73*np.array(ak.to_list(table[:, bg_index]))**2 +
+                     np.array(ak.to_list(table[:, sg_index]))**2)
         if isinstance(best_slice, bool):
             best_idx = np.nanargmin(combined2.tolist())
         elif isinstance(best_slice, dict):
@@ -1750,8 +1777,10 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         for i in variable_idxs:
             if i not in show_indices:
                 close_filter *= soft_equality(table[:, i], table[best_idx, i])
-            if not close_filter[best_idx]:  # the best must be close to the best...
-                raise ValueError(f"Failed to find the {all_cols[i]} that match {table[best_idx, i]}")
+            if not close_filter[best_idx]:
+                # the best must be close to the best...
+                raise ValueError(
+                    f"Failed to find the {all_cols[i]} that match {table[best_idx, i]}")
         table = table[close_filter]
     # make the images
     image_sg = np.full(tuple(len(val) for val in distinct_values), np.nan)
@@ -1851,7 +1880,7 @@ def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
     return img
 
 
-def tabulate_matching_scores(eventWise, jet_name_base):
+def tabulate_matching_scores(eventWise, jet_name_base, jet_PS_mask=None):
     """
     Make a table consisting of jet clustering configurations whose
     name starts with jet_name_base.
@@ -1862,6 +1891,9 @@ def tabulate_matching_scores(eventWise, jet_name_base):
         data file containng particle data
     jet_name_base : string
         start of the jet names to be selected
+    jet_PS_mask : string (optional)
+        name of the pileup subtraction mask,
+        None for no mask
 
     Returns
     -------
@@ -1878,7 +1910,20 @@ def tabulate_matching_scores(eventWise, jet_name_base):
     """
     all_cols, variable_cols, score_cols, table = tabulate_scores(eventWise)
     name_col = all_cols.index("jet_name")
-    matches = np.fromiter((n.startswith(jet_name_base) for n in table[:, name_col]),
+    if jet_PS_mask is None:
+        def test(name):
+            name = str(name)
+            if "PS" in name:
+                return False
+            return name.startswith(jet_name_base)
+    else:
+        def test(name):
+            name = str(name)
+            if ("PS" + jet_PS_mask) not in name:
+                return False
+            return name.startswith(jet_name_base)
+
+    matches = np.fromiter((test(n) for n in table[:, name_col]),
                           dtype=bool)
     table = table[matches]
     return all_cols, variable_cols, score_cols, table
@@ -1930,10 +1975,11 @@ def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=
     plt.colorbar(img, ax=ax_arr[1])
 
 
-def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
-                       best_slice=True, name_dict=None):
+def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
+                        show_names=None,
+                        best_slice=True, name_dict=None):
     """
-    Plot a triangle of 2d slices, displaying variation in 
+    Plot a triangle of 2d slices, displaying variation in
     pairs of input parameters.
     Includes signal mass lost, background contamination
     and combined loss.
@@ -1961,7 +2007,7 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
 
     """
     all_cols, variable_cols, score_cols, table =\
-            tabulate_matching_scores(eventWise, jet_name_base)
+            tabulate_matching_scores(eventWise, jet_name_base, jet_PS_mask)
     if show_names is None:
         show_names = []
         for name in variable_cols:
@@ -1998,7 +2044,9 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
     # bottom indent
     bottoms += vertical_space
     comb_vmin, comb_vmax = 2.3, 3.3
+    comb_vmin, comb_vmax = 0., 100.
     vmin, vmax = 1., 3.3
+    vmin, vmax = 0., 100.
     comb_min = np.inf
     comb_max = 0
     for var_index1 in range(num_vars):

@@ -1978,11 +1978,11 @@ def get_jet_names(eventWise):
 
     """
     # grab an ending from the pseudojet int columns
-    ending = '_' + Agglomerative.int_columns[0]
+    expected_ending = '_' + Agglomerative.int_columns[0]
     possibles = [name.split('_', 1)[0] for name in eventWise.columns
-                 if name.endswith(ending)]
+                 if name.endswith(expected_ending)]
     # with the word Jet put on the end
-    possibles = [name for name in possibles if 'Jet' in name]
+    possibles = [name for name in possibles if name.endswith("Jet")]
     return possibles
 
 

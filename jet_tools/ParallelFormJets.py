@@ -230,9 +230,9 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
                 finished_path, unfinished_path = \
                     ew_fragment.split_unfinished(col_name, jet_components)
                 if unfinished_path is not None:
-                    unfinished_fragments.append(os.path.split(unfinished_path)[1])
+                    unfinished_fragments.append(unfinished_path)
                 if finished_path is not None:
-                    finished_fragments.append(os.path.split(finished_path)[1])
+                    finished_fragments.append(finished_path)
             if len(unfinished_fragments) == 0:
                 print("Everthing is finished")
                 # there should nowbe finished fragments
@@ -1096,14 +1096,13 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
 def combine_completed(eventWise_path, only_hyper):
     if isinstance(eventWise_path, list):
         fragment_path = os.path.split(eventWise_path[0])[0]
-        fragments = [os.path.split(path)[1] for path in eventWise_path]
+        fragments = eventWise_path
     else:
         fragment_path = eventWise_path.replace(
             Components.EventWise.FILE_EXTENTION, "_fragment")
         fragments = [os.path.join(fragment_path, name)
                      for name in os.listdir(fragment_path)]
-    example = Components.EventWise.from_file(
-        os.path.join(fragment_path, fragments[0]))
+    example = Components.EventWise.from_file(fragments[0])
     hyper_columns = example.hyperparameter_columns
 
     if only_hyper:
@@ -1111,6 +1110,9 @@ def combine_completed(eventWise_path, only_hyper):
             if name == "Event_n":
                 return True
             if "_Correct" in name and name.endswith("bothMass"):
+                return True
+            if (name.startswith("DescendantMass") or
+                    name.startswith("DescendantTags")):
                 return True
             return name in hyper_columns
     else:

@@ -1058,7 +1058,7 @@ class EventWise:
                             pickle_strs, check_wanted,
                             check_for_dups=False):
         for name in content_here['column_order'][0]:
-            if name not in existing_columns:
+            if check_wanted(name) and name not in existing_columns:
                 existing_columns.append(name)
                 # add padding
                 contents_collected[name] = [[] for _ in range(fragment_n)]
@@ -1089,7 +1089,11 @@ class EventWise:
             start_point = [numbering[0] for numbering in contents["Event_n"]]
             order = np.argsort(start_point)
             for key in columns:
-                contents[key] = ak.flatten(contents[key][order])
+                try:
+                    contents[key] = ak.flatten(contents[key][order])
+                except Exception as e:
+                    jet_tools.st()
+                    pass
         else:
             for key in columns:
                 contents[key] = ak.flatten(contents[key])
@@ -1114,7 +1118,7 @@ class EventWise:
         file_prefix: string
             the prefix of the file names to be combined
         fragments : list of strings (optional)
-            names of the files to be combined
+            paths of the files to be combined
             if None then all files that start with the file_prefix
             are combined
             (Default value = None)
@@ -1159,14 +1163,13 @@ class EventWise:
         hyper_columns = set()
         hyper_to_average = {}
         for fragment_n, fragment in enumerate(fragments):
-            path = os.path.join(dir_name, fragment)
             try:
-                if path.endswith(cls.OLD_FILE_EXTENTION):
-                    content_here = update_awkward0_to_1(path)
+                if fragment.endswith(cls.OLD_FILE_EXTENTION):
+                    content_here = update_awkward0_to_1(fragment)
                 else:
-                    content_here = ak.from_parquet(path)
+                    content_here = ak.from_parquet(fragment)
             except Exception as e:
-                print(f"Problem in {path}, skipping,\n{e}")
+                print(f"Problem in {fragment}, skipping,\n{e}")
                 continue
             # check hyperparameters match and add as needed
             hyper_columns, hyper_to_average, contents = \
@@ -1186,12 +1189,18 @@ class EventWise:
             for key in ak.fields(content_here):
                 if key in hyper_columns or key in columns:
                     continue  # already been delt with
-                if key not in contents:
-                    contents[key] = content_here[key][0]
-                    pickle_strs[key] = pickle.dumps(content_here[key][0])
-                else:
-                    assert pickle_strs[key] == \
-                        pickle.dumps(content_here[key][0]), f"What is {key}?"
+                if "gitdict" in key:
+                    continue  # this will be updated anyway
+                if key in ["column_order", "hyperparameter_column_order"]:
+                    continue
+                if check_wanted(key):
+                    if key not in pickle_strs:
+                        contents[key] = content_here[key][0]
+                        pickle_strs[key] = pickle.dumps(content_here[key][0])
+                    else:
+                        assert pickle_strs[key] == \
+                            pickle.dumps(content_here[key][0]), \
+                            f"What's {key}?"
         # need fancy indexing
         for key in columns:
             contents[key] = ak.from_iter(contents[key])
@@ -1199,7 +1208,8 @@ class EventWise:
         contents = cls._weighed_average_hypers(hyper_to_average, contents)
         contents = cls._sort_and_flatten(columns, contents)
         new_eventWise = cls(
-            os.path.join(dir_name, "{file_prefix}_joined{cls.FILE_EXTENTION}"),
+            os.path.join(dir_name,
+                         f"{file_prefix}_joined{cls.FILE_EXTENTION}"),
             columns=columns, contents=contents,
             hyperparameter_columns=hyper_columns)
         new_eventWise.write()
