@@ -968,9 +968,10 @@ def batch_filter(eventWise, batch_length):
     return True
 
 
-def run_modified_mass_drop(eventWise_path, end_time, z_cuts):
+def run_modified_mass_drop(eventWise_path, end_time, z_cuts, jet_names=None):
     batch_length = 4
-    generate_pool(eventWise_path, batch_masks, [z_cuts, batch_length],
+    generate_pool(eventWise_path, batch_masks,
+                  [z_cuts, batch_length, jet_names],
                   end_time=end_time)
     if time.time() > end_time:
         return False
