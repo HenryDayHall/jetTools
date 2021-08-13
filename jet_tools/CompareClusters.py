@@ -971,16 +971,12 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
                       if "Jet_" in name and name.endswith(score_cols[0])]
         for name in jet_names:
             row = [name, name.split("Jet", 1)[0], eventWise_name]
-            # the variables are only in the unmasked
-            unmasked_name = RemovePileup.get_unfiltered_name(name)
-            for part in variable_cols:
-                value = getattr(eventWise, f"{unmasked_name}_{part}", np.nan)
+            for part in variable_cols + score_cols:
+                value = getattr(eventWise, f"{name}_{part}", np.nan)
                 # awkward arrays mangle the strings
                 if isinstance(value, ak.behaviors.string.StringBehavior):
                     value = ''.join(value)
                 row.append(value)
-            row += [getattr(eventWise, f"{name}_{part}", np.nan)
-                    for part in score_cols]
             table.append(row)
     table = ak.from_iter(table)
     return all_cols, variable_cols, score_cols, table
@@ -988,7 +984,7 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
 
 def filter_table(*args):
     """
-    Apply filters to table to select only SpectralMean jets and 
+    Apply filters to table to select only SpectralMean jets and
     remove jets with nan values
     
 

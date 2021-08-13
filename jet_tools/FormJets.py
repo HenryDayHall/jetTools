@@ -2144,9 +2144,24 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
 
 
 # track which classes in this module are cluster classes
-cluster_classes = {cls.__name__: cls for cls in Agglomerative.__subclasses__()}
+cluster_classes = {cls.__name__: cls for cls in Clustering.__subclasses__()}
 # track which things are valid inputs to multiapply
 multiapply_input = cluster_classes
+
+
+def get_jet_input_params():
+    if hasattr(get_jet_input_params, "_results"):
+        return get_jet_input_params._results
+    stack = Clustering.__subclasses__()
+    params = set()
+    while stack:
+        jet_class = stack.pop()
+        params.update(jet_class.permited_values.keys())
+        stack += jet_class.__subclasses__()
+    get_jet_input_params._results = params
+    return params
+
+
 
 
 def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},

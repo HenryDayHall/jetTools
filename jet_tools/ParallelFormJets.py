@@ -947,6 +947,7 @@ def batch_filter(eventWise, batch_length):
         
     num_finished = 0
     content = {}
+    hypers = {}
     for mask_name in mask_names:
         # need this at the top of the loop
         # so that if the loop ends at the end of the batch
@@ -957,10 +958,12 @@ def batch_filter(eventWise, batch_length):
         filtered_name, jet_name = RemovePileup.get_filtered_name(mask_name)
         if filtered_name + "_Label" in eventWise.columns:
             continue
-        new_content = RemovePileup.filter_with_mask(
+        new_hypers, new_content = RemovePileup.filter_with_mask(
             eventWise, mask_name, append=False)
+        hypers.update(new_hypers)
         content.update(new_content)
         num_finished += 1
+    eventWise.append_hyperparameters(**hypers)
     eventWise.append(**content)
     return True
 

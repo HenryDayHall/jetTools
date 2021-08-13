@@ -256,7 +256,7 @@ def add_softdrop_mask(eventWise, jet_name, z_cut, beta=0, r0=None,
                 undropped_leaves = new_labels[ca_mask * (jet.Child1 == -1)]
                 undropped_old_leaves = old_leaves[undropped_leaves]
                 # we don't have a garantee that the order is the same
-                original_mask = np.isin(ak.to_numpy(old_leaves),
+                original_mask = np.isin(ak.to_numpy(label[jet_n]),
                                         ak.to_numpy(undropped_old_leaves))
                 event_mask.append(original_mask)
     base_name = get_base_name(jet_name, existing, z_cut, beta, r0)
@@ -288,14 +288,26 @@ def get_unfiltered_name(jet_name):
 def filter_with_mask(eventWise, mask_name, append=True):
     new_name, jet_name = get_filtered_name(mask_name)
     eventWise.selected_event = None
+
+    hyperparameters = {}
+    # not all jets have all input parameters,
+    # so filter for what really exists
+    for suffix in FormJets.get_jet_input_params():
+        name = jet_name + '_' + suffix
+        if name in eventWise.hyperparameter_columns:
+            hyperparameters[name] = getattr(eventWise, name)
+
     ps_mask = getattr(eventWise, mask_name)
-    jet_suffixes = ['_' + name.split('_', 1)[1] for name in eventWise.columns
-                    if name.startswith(jet_name) and "Duration" not in name]
+    jet_suffixes = ['_' + name for name in
+                    FormJets.Clustering.int_columns +
+                    FormJets.Clustering.float_columns]
     child_ps_mask = ps_mask * getattr(eventWise, jet_name + "_Child1") == -1
     content = {new_name + suffix:
                getattr(eventWise, jet_name + suffix)[child_ps_mask]
                for suffix in jet_suffixes}
+
     if append:
+        eventWise.append_hyperparameters(**hyperparameters)
         eventWise.append(**content)
-    return content
+    return hyperparameters, content
 
