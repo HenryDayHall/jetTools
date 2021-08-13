@@ -295,7 +295,7 @@ def filter_with_mask(eventWise, mask_name, append=True):
     for suffix in FormJets.get_jet_input_params():
         name = jet_name + '_' + suffix
         if name in eventWise.hyperparameter_columns:
-            hyperparameters[name] = getattr(eventWise, name)
+            hyperparameters[new_name + '_' + suffix] = getattr(eventWise, name)
 
     ps_mask = getattr(eventWise, mask_name)
     jet_suffixes = ['_' + name for name in
