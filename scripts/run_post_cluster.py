@@ -3,8 +3,8 @@ import os, sys, time, shutil
 
 end_time = int(sys.argv[1])*60*60 + time.time()
 eventWise_path = sys.argv[2]
-jet_pt_cut = float(sys.argv[4])
-z_cuts = [float(x) for x in sys.argv[3:]]
+jet_pt_cut = float(sys.argv[3])
+z_cuts = [float(x) for x in sys.argv[4:]]
 
 def end_sequence(eventWise_path, end_time, z_cuts=None, dijet_mass=None, jet_pt_cut=None):
     """
@@ -28,7 +28,8 @@ def end_sequence(eventWise_path, end_time, z_cuts=None, dijet_mass=None, jet_pt_
     """
     # make pileup free jets
     if z_cuts is not None:
-        ParallelFormJets.run_modified_mass_drop(eventWise_path, end_time, z_cuts)
+        jet_names = ["AntiKTp4Jet", "AntiKTp8Jet", "CAp4Jet", "CAp8Jet", "KTp4Jet", "KTp8Jet"]
+        ParallelFormJets.run_modified_mass_drop(eventWise_path, end_time, z_cuts, jet_names)
     if time.time() > end_time:
         return
     # score clusterings

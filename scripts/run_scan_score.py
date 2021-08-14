@@ -12,8 +12,8 @@ import os, sys, time, shutil
 
 end_time = int(sys.argv[1])*60*60 + time.time()
 eventWise_path = sys.argv[2]
-z_cut = int(sys.argv[3])
-jet_pt_cut = float(sys.argv[4])
+jet_pt_cut = float(sys.argv[3])
+z_cuts = [float(x) for x in sys.argv[4:]]
 
 scan_parameters = ParallelFormJets.scan_GenKT
 fix_parameters = ParallelFormJets.fix_GenKT
@@ -22,6 +22,6 @@ jet_class = FormJets.GeneralisedKT
 ParallelFormJets.complete_sequence(eventWise_path, jet_class,
                                    end_time, scan_parameters,
                                    fix_parameters=fix_parameters,
-                                   dijet_mass=40, z_cut=z_cut,
+                                   dijet_mass=40, z_cuts=z_cuts,
                                    jet_pt_cut=jet_pt_cut,
                                    recombine=False)
