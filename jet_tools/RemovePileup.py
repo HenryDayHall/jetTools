@@ -289,6 +289,7 @@ def filter_with_mask(eventWise, mask_name, append=True):
     new_name, jet_name = get_filtered_name(mask_name)
     eventWise.selected_event = None
 
+    # copy the hyper parameters
     hyperparameters = {}
     # not all jets have all input parameters,
     # so filter for what really exists
@@ -297,14 +298,41 @@ def filter_with_mask(eventWise, mask_name, append=True):
         if name in eventWise.hyperparameter_columns:
             hyperparameters[new_name + '_' + suffix] = getattr(eventWise, name)
 
+    # not to copy the parameters
     ps_mask = getattr(eventWise, mask_name)
-    jet_suffixes = ['_' + name for name in
-                    FormJets.Clustering.int_columns +
-                    FormJets.Clustering.float_columns]
+    jet_ints = ['_' + name for name in
+                FormJets.Clustering.int_columns]
+    label_column = FormJets.Clustering.int_columns.index("Label")
+    jet_floats = ['_' + name for name in
+                  FormJets.Clustering.float_columns]
     child_ps_mask = ps_mask * getattr(eventWise, jet_name + "_Child1") == -1
-    content = {new_name + suffix:
-               getattr(eventWise, jet_name + suffix)[child_ps_mask]
-               for suffix in jet_suffixes}
+    # don't cut corners, make it using proper jets....
+    content = {new_name + suffix: [[] for _ in child_ps_mask]
+               for suffix in jet_ints + jet_floats}
+    for event_n, event_mask in enumerate(child_ps_mask):
+        eventWise.selected_event = event_n
+        # thses are only the floats that have passed the mask
+        event_floats = [ak.to_numpy(ak.flatten(getattr(
+                        eventWise, jet_name + suffix)[event_mask]))
+                        for suffix in jet_floats]
+        event_floats = np.vstack(event_floats).T
+        # the labels need to be preserved
+        event_ints = -np.ones((len(event_floats),
+                              len(FormJets.Clustering.int_columns)))
+        event_labels = getattr(eventWise, jet_name + "_Label")[event_mask]
+        event_ints[:, label_column] = ak.flatten(event_labels)
+        # now make a partitional jet of these values
+        jets = FormJets.ManualPartitional((event_ints, event_floats))
+        # and make it cluster like the real jets
+        for jet_n, labels in enumerate(event_labels):
+            jets.create_jet(ak.to_list(labels))
+        # split the partitional object, and read out the created values
+        for jet in jets.split():
+            mask = jet.Label != -1
+            for suffix in jet_ints + jet_floats:
+                new_content = getattr(jet, suffix[1:])[mask]
+                content[new_name + suffix][event_n].append(new_content)
+    eventWise.selected_event = None
 
     if append:
         eventWise.append_hyperparameters(**hyperparameters)

@@ -1740,7 +1740,7 @@ class Partitional(Clustering):
         self.Size[new_idx] = np.sum(self.Size[jet_idxs])
         # it's easier conceptually to calculate pt, phi and rapidity
         # afresh than derive them
-        self.Phi[new_idx], self.PT = \
+        self.Phi[new_idx], self.PT[new_idx] = \
             Components.pxpy_to_phipt(self.Px[new_idx], self.Py[new_idx])
         self.Rapidity[new_idx] = \
             Components.ptpze_to_rapidity(self.PT[new_idx], self.Pz[new_idx],
@@ -1775,6 +1775,16 @@ class Partitional(Clustering):
                              memory_cap=len(ints)+1)
             jet_list.append(jet)
         return jet_list
+
+
+class ManualPartitional(Partitional):
+    def _setup_clustering_functions(self):
+        """ There is no automatic clustering """
+        pass
+
+    def run(self):
+        """ There is no automatic clustering """
+        raise NotImplementedError
 
 
 class IterativeCone(Partitional):
