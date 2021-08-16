@@ -56,4 +56,4 @@ def end_sequence(eventWise_path, end_time, dijet_mass=None, jet_pt_cut=None):
         return
 
 
-end_sequence(eventWise_path, end_time, z_cuts, jet_pt_cut)
+end_sequence(eventWise_path, end_time, dijet_mass=40., jet_pt_cut=jet_pt_cut)
