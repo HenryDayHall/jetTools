@@ -2,11 +2,6 @@
 from jet_tools import ParallelFormJets, FormJets, Components, CompareClusters
 import os, sys, time, shutil
 
-end_time = int(sys.argv[1])*60*60 + time.time()
-eventWise_path = sys.argv[2]
-jet_pt_cut = float(sys.argv[3])
-
-
 def fix_phis(eventWise, jet_name):
     eventWise.selected_event = None
     px = getattr(eventWise, jet_name + "_Px")
@@ -32,7 +27,7 @@ def batch_fix(eventWise):
         eventWise.remove(name)
     new_content = {}
     for name in problem_jets:
-        new_content.update(fix_phis(eventWise, jet_name))
+        new_content.update(fix_phis(eventWise, name))
     eventWise.append(**new_content)
     return True
 
@@ -55,5 +50,9 @@ def end_sequence(eventWise_path, end_time, dijet_mass=None, jet_pt_cut=None):
     if time.time() > end_time:
         return
 
+if __name__ == "__main__":
+    end_time = int(sys.argv[1])*60*60 + time.time()
+    eventWise_path = sys.argv[2]
+    jet_pt_cut = float(sys.argv[3])
 
-end_sequence(eventWise_path, end_time, dijet_mass=40., jet_pt_cut=jet_pt_cut)
+    end_sequence(eventWise_path, end_time, dijet_mass=40., jet_pt_cut=jet_pt_cut)
