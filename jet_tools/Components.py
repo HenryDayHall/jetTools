@@ -1022,27 +1022,30 @@ class EventWise:
             for name in found_hcols:
                 if not check_wanted(name):
                     continue
+                hyper_here = content_here[name][0]
+                if isinstance(hyper_here, ak.behaviors.string.StringBehavior):
+                    hyper_here = ''.join(hyper_here)
                 if name not in existing_hyper:
                     # it is a new hyperparameter
                     existing_hyper.add(name)
                     if check_weighted_average(name):
-                        hyper_to_average[name] = ([content_here[name][0]],
+                        hyper_to_average[name] = ([hyper_here],
                                                   [segment_length])
                     else:
-                        contents_collected[name] = content_here[name][0]
+                        contents_collected[name] = hyper_here
                 elif check_weighted_average(name):
                     # it is not a new hyper parameter and take an average
-                    hyper_to_average[name][0].append(content_here[name][0])
+                    hyper_to_average[name][0].append(hyper_here)
                     hyper_to_average[name][1].append(segment_length)
                 else:  # we have seen it before, check for match
                     error_msg = f"Missmatch in hyperparameter {name}"
                     try:
-                        np.testing.assert_allclose(content_here[name][0],
+                        np.testing.assert_allclose(hyper_here,
                                                    contents_collected[name],
                                                    err_msg=error_msg)
                     except TypeError:
-                        assert content_here[name][0] == \
-                            contents_collected[name], error_msg
+                        assert hyper_here == contents_collected[name], \
+                            error_msg
         return existing_hyper, hyper_to_average, contents_collected
 
     @classmethod

@@ -1991,9 +1991,11 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
          (Default value = None)
     best_slice : bool or int
         if an int is given the 2d slice containing the table row
-        row at that index is used (other variables are fixed at values in that row).
+        row at that index is used 
+        (other variables are fixed at values in that row).
         if True is given the 2d slice containing the table row
-        with the lowest loss is used (other variables are fixed at optimum values).
+        with the lowest loss is used 
+        (other variables are fixed at optimum values).
         if False is given the 2d slice is a mean of all
         other parameter choices (the other variables are integrated out).
          (Default value = True)
@@ -2003,7 +2005,7 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
 
     """
     all_cols, variable_cols, score_cols, table =\
-            tabulate_matching_scores(eventWise, jet_name_base, jet_PS_mask)
+        tabulate_matching_scores(eventWise, jet_name_base, jet_PS_mask)
     if show_names is None:
         show_names = []
         for name in variable_cols:

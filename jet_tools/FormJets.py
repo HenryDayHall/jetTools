@@ -1740,8 +1740,10 @@ class Partitional(Clustering):
         self.Size[new_idx] = np.sum(self.Size[jet_idxs])
         # it's easier conceptually to calculate pt, phi and rapidity
         # afresh than derive them
-        self.Phi[new_idx], self.PT[new_idx] = \
-            Components.pxpy_to_phipt(self.Px[new_idx], self.Py[new_idx])
+        # for some reason this must be unpacked then assigned
+        phi, pt = Components.pxpy_to_phipt(self.Px[new_idx], self.Py[new_idx])
+        self.Phi[new_idx] = phi
+        self.PT[new_idx] = pt
         self.Rapidity[new_idx] = \
             Components.ptpze_to_rapidity(self.PT[new_idx], self.Pz[new_idx],
                                          self.Energy[new_idx])

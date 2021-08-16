@@ -353,7 +353,6 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
         if len(tags) > 0 and len(valid_jets) > 0:
             # there may not be any of the particles we wish to tag in the event
             # or there may not be any jets
-            jet_roots = getattr(eventWise, jet_name+"_Parent") == -1
             jet_phis = ak.flatten(getattr(eventWise, jet_name+"_Phi")[jet_roots])
             jet_raps = ak.flatten(getattr(eventWise, jet_name+"_Rapidity")[jet_roots])
             closest_matches = allocate(jet_phis, jet_raps, tag_phis, tag_raps,
