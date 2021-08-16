@@ -2,9 +2,9 @@
 from jet_tools import ParallelFormJets, FormJets, Components, CompareClusters
 import os, sys, time, shutil
 
-end_time = int(sys.argv[1])*60*60 + time.time()
-eventWise_path = sys.argv[2]
-jet_pt_cut = float(sys.argv[3])
+#end_time = int(sys.argv[1])*60*60 + time.time()
+#eventWise_path = sys.argv[2]
+#jet_pt_cut = float(sys.argv[3])
 
 
 def fix_phis(eventWise, jet_name):
@@ -56,4 +56,4 @@ def end_sequence(eventWise_path, end_time, dijet_mass=None, jet_pt_cut=None):
         return
 
 
-end_sequence(eventWise_path, end_time, z_cuts, jet_pt_cut)
+#end_sequence(eventWise_path, end_time, z_cuts, jet_pt_cut)
