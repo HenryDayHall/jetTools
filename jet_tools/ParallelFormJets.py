@@ -1005,7 +1005,7 @@ def batch_correct_masses(eventWise, jet_pt_cut, batch_length, jet_names=None):
                             hard_event_pids, jet_pt_cut=jet_pt_cut,
                             signal_background=sig_bg, recalculate=False,
                             silent=True)
-    return len(unfinished_jets) >= batch_length
+    return len(unfinished_jets) <= batch_length
 
 
 def run_correct_masses(eventWise_path, end_time, jet_pt_cut):
