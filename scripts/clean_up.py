@@ -23,6 +23,8 @@ def batch_fix(eventWise):
                 to_remove.append(name)
             elif suffix.startswith("Correct"):
                 to_remove.append(name)
+            elif "Tag" in suffix:
+                to_remove.append(name)
     for name in to_remove:
         eventWise.remove(name)
     new_content = {}
