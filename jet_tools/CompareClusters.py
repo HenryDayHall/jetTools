@@ -23,6 +23,8 @@ SCORE_COLS = ["QualityWidth", "QualityFraction",
               "SeperateAveDistanceBG", "SeperateAveDistanceSignal"]
 
 def is_stringy(x):
+    if isinstance(x, (str, ak.behaviors.string.StringBehavior)):
+        return True
     try:
         comparison = str(x) == x
         if isinstance(comparison, bool):
@@ -32,6 +34,11 @@ def is_stringy(x):
     except ValueError:
         return False
 
+
+def restring(x):
+    if is_stringy(x):
+        return ''.join(x)
+    return x
 
 def is_non_str_iterable(x):
     """
@@ -88,10 +95,12 @@ def soft_equality(a, b):
             problem = f"Could not compare length {len(a)} to {len(b)}"
             raise ValueError(problem)
     elif a_iterable:
-        return np.fromiter((aa == b for aa in a),
+        b = restring(b)
+        return np.fromiter((restring(aa) == b for aa in a),
                            dtype=bool)
     elif b_iterable:
-        return np.fromiter((bb == a for bb in b),
+        a = restring(a)
+        return np.fromiter((restring(bb) == a for bb in b),
                            dtype=bool)
     else:
         return a == b
@@ -974,8 +983,7 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
             for part in variable_cols + score_cols:
                 value = getattr(eventWise, f"{name}_{part}", np.nan)
                 # awkward arrays mangle the strings
-                if isinstance(value, ak.behaviors.string.StringBehavior):
-                    value = ''.join(value)
+                value = restring(value)
                 row.append(value)
             table.append(row)
     table = ak.from_iter(table)
@@ -1733,12 +1741,15 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         show_params = [first.strip(), second.strip()]
     assert len(show_params) == 2
     show_indices = [all_cols.index(s) for s in show_params]
-    try:
-        distinct_values = [np.array(sorted(set(table[:, i])))
-                           for i in show_indices]
-    except TypeError:
-        distinct_values = [np.array(sorted(set(table[:, i]), key=str))
-                           for i in show_indices]
+    distinct_values = []
+    for i in show_indices:
+        try:
+            distinct_values.append(np.array(sorted(set(table[:, i]))))
+        except TypeError:
+            string_values = [restring(row[i]) for row in table]
+            print(string_values)
+            print(type(string_values[0]))
+            distinct_values.append(np.array(sorted(set(string_values))))
         
     bg_index = all_cols.index("SeperateAveDistanceBG")
     sg_index = all_cols.index("SeperateAveDistanceSignal")
