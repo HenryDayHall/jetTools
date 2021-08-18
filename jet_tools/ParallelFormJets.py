@@ -954,6 +954,7 @@ def batch_filter(eventWise, batch_length):
         # we return true
         if num_finished == batch_length:
             eventWise.append(**content)
+            eventWise.append_hyperparameters(**hypers)
             return False
         filtered_name, jet_name = RemovePileup.get_filtered_name(mask_name)
         if filtered_name + "_Label" in eventWise.columns:
