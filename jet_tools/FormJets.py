@@ -692,9 +692,10 @@ class Clustering:
             return getattr(self, attr_name[10:])[self._avaliable_idxs]
         if attr_name in self.float_columns:
             col_num = self._col_num[attr_name]
-            values = self._floats[:, col_num]
             if attr_name == 'Phi':  # make sure it's -pi to pi
-                values = Components.confine_angle(values)
+                self._floats[:, col_num] = \
+                    Components.confine_angle(self._floats[:, col_num])
+            values = self._floats[:, col_num]
             return values
         if attr_name in self.int_columns:
             # ints return every value

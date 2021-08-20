@@ -27,15 +27,15 @@ def end_sequence(eventWise_path, end_time, z_cuts=None, dijet_mass=None, jet_pt_
     
     """
     # make pileup free jets
-    if z_cuts is not None:
-        jet_names = ["AntiKTp4Jet", "AntiKTp8Jet", "CAp4Jet", "CAp8Jet", "KTp4Jet", "KTp8Jet"]
-        ParallelFormJets.run_modified_mass_drop(eventWise_path, end_time, z_cuts, jet_names)
-    if time.time() > end_time:
-        return
-    # score clusterings
-    ParallelFormJets.run_score(eventWise_path, end_time, dijet_mass)
-    if time.time() > end_time:
-        return
+    #if z_cuts is not None:
+    #    jet_names = ["AntiKTp4Jet", "AntiKTp8Jet", "CAp4Jet", "CAp8Jet", "KTp4Jet", "KTp8Jet"]
+    #    ParallelFormJets.run_modified_mass_drop(eventWise_path, end_time, z_cuts, jet_names)
+    #if time.time() > end_time:
+    #    return
+    ## score clusterings
+    #ParallelFormJets.run_score(eventWise_path, end_time, dijet_mass)
+    #if time.time() > end_time:
+    #    return
     # calculate mass peaks
     if jet_pt_cut is not None:
         ParallelFormJets.run_correct_masses(eventWise_path, end_time, jet_pt_cut)
