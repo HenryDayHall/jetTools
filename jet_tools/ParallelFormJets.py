@@ -852,6 +852,11 @@ scan_GenKT = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
                   ExpofPTInput=np.linspace(-1, 1, 5))
 
 
+# Spectral MaxMeanDist (default 500000) vs EigenvalueLimit (default 1)
+scan_Spectral1 = dict(MaxMeanDist=np.linspace(1e5, 9e5, 5),
+                      EigenvalueLimit=np.linspace(0.6, 1.2, 4))
+fix_Spectralpt = 
+
 # autonaming jets
 def name_generator(jet_class, existing_names):
     """

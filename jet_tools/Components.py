@@ -283,12 +283,18 @@ def update_awkward0_to_1(old_path, new_path=None, delete_old=True):
                   "If you use conda install it with;\n" + \
                   "conda install -c conda-forge awkward0"
         raise ModuleNotFoundError(message)
+    print("Loading the data", flush=True)
     old_data = awkward0.load(old_path)
+    print("Data loaded", flush=True)
     if isinstance(old_data, awkward0.AwkwardArray):
+        print("Recognise old data as awkward0 array", flush=True)
         new_data = ak.from_awkward0(old_data)
     else:
+        print("Old data appears to be a dict of awkward0 arrays")
+        print("Processing key; ", flush=True)
         new_data = {}
         for key, value in old_data.items():
+            print(key, flush=True)
             if key == 'gitdict':
                 for key, value in value:
                     new_data["gitdict_" + key] = ak.from_iter([value])
@@ -298,6 +304,7 @@ def update_awkward0_to_1(old_path, new_path=None, delete_old=True):
                 except TypeError:
                     updated = ak.from_iter([value])
                 new_data[key] = ak.to_regular(updated)
+        print("All keys processed", flush=True)
         new_data = ak.zip(new_data, depth_limit=1)
     if new_path is not None:
         ak.to_parquet(new_data, new_path)

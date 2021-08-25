@@ -40,6 +40,7 @@ def restring(x):
         return ''.join(x)
     return x
 
+
 def is_non_str_iterable(x):
     """
     Check if the given object is any kind of iterable besides a string.
@@ -1755,7 +1756,9 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     sg_index = all_cols.index("SeperateAveDistanceSignal")
     # if we are taking the best slice remove all other table rows
     if best_slice:
-        combined2 = (0.73*np.array(ak.to_list(table[:, bg_index]))**2 +
+        #combined2 = (0.73*np.array(ak.to_list(table[:, bg_index]))**2 +
+        #             np.array(ak.to_list(table[:, sg_index]))**2)
+        combined2 = (0.2*np.array(ak.to_list(table[:, bg_index]))**2 +
                      np.array(ak.to_list(table[:, sg_index]))**2)
         if isinstance(best_slice, bool):
             best_idx = np.nanargmin(combined2.tolist())

@@ -751,6 +751,7 @@ def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n
     # now plot the recod values
     for i, name in enumerate(jet_names):
         mask = np.isnan(recoed_masses[i])
+        n_events = len(mask)  # TODO remove
         assert len(mask) == n_events
         percent_recod = (np.sum(~mask))/n_events
         edgecolour = colours[i]
@@ -862,7 +863,8 @@ def plt_correct_pairs(eventWise, jet_names, hard_event_pids,
                     for pid in hard_event_pids}
     num_plots = sum(max_seperate.values())
 
-    n_events = len(descendants_mass)
+    jet_tools.st()
+    n_events = len(descendants_mass[hard_event_pids[0]])
     if hard_event_peak_masses is None:
         hard_event_peak_masses = [None for _ in hard_event_pids]
     # prepare the hist parameters
