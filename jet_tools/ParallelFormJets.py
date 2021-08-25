@@ -855,7 +855,20 @@ scan_GenKT = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
 # Spectral MaxMeanDist (default 500000) vs EigenvalueLimit (default 1)
 scan_Spectral1 = dict(MaxMeanDist=np.linspace(1e5, 9e5, 5),
                       EigenvalueLimit=np.linspace(0.6, 1.2, 4))
-fix_Spectralpt = 
+fix_Spectralpt = {
+                  'ExpofPTInput': 0.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'genkt',
+                  'PhyDistance': 'angular',
+                  'EmbedDistance': 'euclidiean',
+                  'EmbedHardness': None,
+                  'Laplacian': 'pt',
+                  'ExpofPhysDistance': 2.,
+                  'Sigma': 1.,
+                  }
 
 # autonaming jets
 def name_generator(jet_class, existing_names):
