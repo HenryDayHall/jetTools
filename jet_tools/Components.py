@@ -1163,7 +1163,7 @@ class EventWise:
 
         in_dir = os.listdir(dir_name)
         if fragments is None:
-            fragments = [name for name in in_dir
+            fragments = [os.path.join(dir_name, name) for name in in_dir
                          if name.startswith(file_prefix) and
                          cls.pottential_file(name)]
         columns = []

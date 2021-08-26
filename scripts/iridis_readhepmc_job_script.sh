@@ -26,6 +26,6 @@ ulimit -c 0
 
 megaignore="/scratch/hadh1g17/jets/megaIgnore"
 
-ipython3 scripts/preprocess.py $megaignore/lightHiggs/events_10.hepmc $megaignore/10000_pileup_events.parquet
+ipython3 scripts/preprocess.py $megaignore/heavyHiggs/events_10.hepmc $megaignore/10000_pileup_events.parquet
 
 
