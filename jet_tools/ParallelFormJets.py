@@ -870,6 +870,23 @@ fix_Spectralpt = {
                   'EigenvalueLimit': 0.1,
                   }
 
+scan_Spectral2 = dict(MaxMeanDist=np.linspace(1, 1.6, 7),
+                      Sigma=np.linspace(0.2, 0.6, 5),
+                      CutoffKNN=[2, 4, 6, None])
+fix_Spectral2 = {
+                  'EigenvalueLimit': 0.4,
+                  'ExpofPTInput': 0.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'PhyDistance': 'angular',
+                  'EmbedDistance': 'euclidiean',
+                  'EmbedHardness': 'pt',
+                  'Laplacian': 'symmetric',
+                  'ExpofPhysDistance': 2.,
+                  }
 # autonaming jets
 def name_generator(jet_class, existing_names):
     """

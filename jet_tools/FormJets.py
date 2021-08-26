@@ -218,6 +218,31 @@ def ratiokt_factor(exponent, pt, pt_column=None):
     return ratio
 
 
+def suppressedkt_factor(constant, pt, pt_column=None):
+    """A suppresed kt factor, which is small when the minimum pt is small
+
+    Parameters
+    ----------
+    constant : float
+        the constant above which suppression stops
+    pt : array of float
+        Row of pt values.
+    pt_column : 2d array of float (optional)
+        Column of pt values.
+        If not given, taken as the transpose of the row.
+        
+    Returns
+    -------
+    factor : 2d array of float
+        PT factors between points in the row and the column.
+    """
+    if pt_column is None:
+        pt_column = np.expand_dims(pt, 1)
+    mins = np.minimum(pt, pt_column)
+    factor = 1 - (constant/(constant + mins))
+    return factor
+
+
 def exp_affinity(distances2, sigma=1, exponent=2, fill_diagonal=True):
     """Calculating the affinity from a_ij = exp(-d_ij^exponent/sigma)
 
@@ -402,22 +427,56 @@ def embedding_norm(embedding):
     return embedding
 
 
-def embedding_distance2(embedding):
+def embedding_distance2(embedding, embedding_column=None):
     """Distances squared in the embedding space.
 
     Parameters
     ----------
     embedding : (n, m) array of floats
         positions of the particles in the embediding space
+    embedding_column : 2d array of float (optional)
+        Column of embedding values.
+        If not given, taken as the transpose of the row.
 
     Returns
     -------
     distances2 : (n, n) array of floats
         distances between particles squared
     """
-    distances2 = scipy.spatial.distance.pdist(embedding, metric='sqeuclidean')
-    distances2 = scipy.spatial.distance.squareform(distances2)
-    np.fill_diagonal(distances2, np.inf)
+    if embedding_column is None:
+        distances2 = scipy.spatial.distance.pdist(embedding, metric='sqeuclidean')
+        distances2 = scipy.spatial.distance.squareform(distances2)
+        np.fill_diagonal(distances2, np.inf)
+    else:
+        distances2 = scipy.spatial.distance.cdist(embedding, embedding_column,
+                                                  metric='sqeuclidean')
+    return distances2
+
+
+def embedding_angular2(embedding, embedding_column=None):
+    """Angular distances squared in the embedding space.
+
+    Parameters
+    ----------
+    embedding : (n, m) array of floats
+        positions of the particles in the embediding space
+    embedding_column : 2d array of float (optional)
+        Column of embedding values.
+        If not given, taken as the transpose of the row.
+
+    Returns
+    -------
+    distances2 : (n, n) array of floats
+        distances between particles squared
+    """
+    if embedding_column is None:
+        distances2 = scipy.spatial.distance.pdist(embedding, metric='cosine')
+        distances2 = scipy.spatial.distance.squareform(distances2)
+        np.fill_diagonal(distances2, np.inf)
+    else:
+        distances2 = scipy.spatial.distance.cdist(embedding, embedding_column,
+                                                  metric='cosine')
+    distances2 = np.arccos(1 - distances2)**2
     return distances2
 
 
@@ -1298,21 +1357,26 @@ class Spectral(Agglomerative):
                       'ExpofPhysDistance': 2.,
                       'Sigma': 1.,
                       'EigenvalueLimit': 1.,
+                      'CutoffKNN': None,
                       }
     permited_values = {'MaxMeanDist': Constants.numeric_classes['pdn'],
                        'ExpofPTInput': Constants.numeric_classes['rn'],
                        'ExpofPTAffinity': Constants.numeric_classes['rn'],
                        'ExpofPTEmbedding': Constants.numeric_classes['rn'],
-                       'ExpofPTFormatInput': [None, 'genkt', 'ratiokt'],
-                       'ExpofPTFormatAffinity': [None, 'genkt', 'ratiokt'],
-                       'ExpofPTFormatEmbedding': [None, 'genkt', 'ratiokt'],
+                       'ExpofPTFormatInput': [None, 'genkt', 'ratiokt',
+                                              'suppressedkt'],
+                       'ExpofPTFormatAffinity': [None, 'genkt', 'ratiokt',
+                                                 'suppressedkt'],
+                       'ExpofPTFormatEmbedding': [None, 'genkt', 'ratiokt',
+                                                  'suppressedkt'],
                        'PhyDistance': ['angular'],
                        'ExpofPhysDistance': Constants.numeric_classes['pdn'],
                        'EmbedHardness': ['pt', None],
-                       'EmbedDistance': ['euclidiean'],
+                       'EmbedDistance': ['euclidiean', 'angular'],
                        'Laplacian': ['unnormed', 'symmetric', 'pt'],
                        'Sigma': Constants.numeric_classes['pdn'],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
+                       'CutoffKNN': [None, Constants.numeric_classes['nn']],
                        }
     debug_attributes = ["avaliable_mask", "laplacian", "eigenvalues",
                         "embedding", "balenced_embedding"]
@@ -1333,6 +1397,8 @@ class Spectral(Agglomerative):
             self._calc_input_pt = genkt_factor
         elif self.ExpofPTFormatInput == 'ratiokt':
             self._calc_input_pt = ratiokt_factor
+        elif self.ExpofPTFormatInput == 'suppressedkt':
+            self._calc_input_pt = suppressedkt_factor
         else:
             raise NotImplementedError
         
@@ -1342,6 +1408,8 @@ class Spectral(Agglomerative):
             self._calc_affinity_pt = genkt_factor
         elif self.ExpofPTFormatAffinity == 'ratiokt':
             self._calc_affinity_pt = ratiokt_factor
+        elif self.ExpofPTFormatAffinity == 'suppressedkt':
+            self._calc_affinity_pt = suppressedkt_factor
         else:
             raise NotImplementedError
 
@@ -1351,6 +1419,8 @@ class Spectral(Agglomerative):
             self._calc_embedding_pt = genkt_factor
         elif self.ExpofPTFormatEmbedding == 'ratiokt':
             self._calc_embedding_pt = ratiokt_factor
+        elif self.ExpofPTFormatEmbedding == 'suppressedkt':
+            self._calc_embedding_pt = suppressedkt_factor
         else:
             raise NotImplementedError
 
@@ -1372,6 +1442,8 @@ class Spectral(Agglomerative):
 
         if self.EmbedDistance == 'euclidiean':
             self._calc_emb_distance2 = embedding_distance2
+        elif self.EmbedDistance == 'angular':
+            self._calc_emb_distance2 = embedding_angular2
         else:
             raise NotImplementedError
 
@@ -1443,6 +1515,9 @@ class Spectral(Agglomerative):
         """
         # laplacian
         affinity = self._affinity[self._2d_avaliable_indices]
+        knn_mask = ([] if self.CutoffKNN is None 
+                    else ~knn(affinity, self.CutoffKNN))
+        affinity[knn_mask] = 0.
         laplacian = self._calc_laplacian(affinity, self.Available_PT)
         self._laplacian = laplacian
 
@@ -1463,7 +1538,10 @@ class Spectral(Agglomerative):
 
         hardness = self._calc_hardness(embedding, self.Available_PT)
         balenced = hardness * embedding_norm(embedding)
-        self._balenced_embedding = balenced
+        self._balenced_embedding = np.empty((self._ints.shape[0],
+                                             balenced.shape[1]),
+                                            dtype=float)
+        self._balenced_embedding[self._avaliable_idxs] = balenced
 
         # distance in embedding space
         self._distances2[self._2d_avaliable_indices] = \
@@ -1550,7 +1628,7 @@ class Spectral(Agglomerative):
         recalculating"""
         balenced = self.debug_data["balenced_embedding"][step]
         mask = self.debug_data["avaliable_mask"][step]
-        distances2 = self._embedding_distance2(balenced, self.PT[mask])
+        distances2 = self._embedding_distance2(balenced[mask], self.PT[mask])
         ax = self.setup_matrix_plt(ax)
         distances = np.sqrt(distances2)
         image = ax.imshow(distances)
@@ -1591,7 +1669,8 @@ class Spectral(Agglomerative):
         ax.set_ylabel("Eigenvector element")
 
     def plt_balenced(self, step, ax=None):
-        balenced = self.debug_data["balenced_embedding"][step]
+        mask = self.debug_data["avaliable_mask"][step]
+        balenced = self.debug_data["balenced_embedding"][step][mask]
         ax = self.setup_matrix_plt(ax)
         image = ax.imshow(balenced, origin='upper')
         plt.colorbar(image, ax=ax)
@@ -1618,8 +1697,8 @@ class Spectral(Agglomerative):
         ax.set_ylim(-embedding_size, embedding_size)
 
     def plt_balenced_space(self, step, dim1=0, dim2=1, ax=None):
-        embedding = self.debug_data["balenced_embedding"][step]
         mask = self.debug_data["avaliable_mask"][step]
+        embedding = self.debug_data["balenced_embedding"][step][mask]
         colours = self.make_leaf_colours()
         if ax is None:
             ax = plt.gca()
@@ -1645,6 +1724,31 @@ class Spectral(Agglomerative):
         self.plt_embedding_space(step, ax=ax_arr[0, 3])
         self.plt_distances(step, ax=ax_arr[1, 3])
         fig.set_tight_layout(True)
+
+
+class SpectralMean(Agglomerative):
+    def update_after_join(self, idx1, idx2, idx_parent):
+        """Peform updates to internal data, after combining two particles.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first input particle
+        idx2 : int
+            index of second input particle
+        idx_parent : int
+            index of the new particle created
+        """
+        new_balenced = 0.5*(self._balenced_embedding[idx1] +
+                            self._balenced_embedding[idx2])
+        self._balenced_embedding[idx_parent] = new_balenced
+
+        # distance in embedding space
+        new_distances2 = self._calc_emb_distance2(
+                self._balenced_embedding[self._avaliable_idxs],
+                new_balenced[np.newaxis])
+        self._distances2[idx_parent, :] = new_distances2
+        self._distances2[:, idx_parent] = new_distances2
 
 
 class Partitional(Clustering):
