@@ -352,12 +352,12 @@ def embedding_space(laplacian, num_dims=None, max_eigval=None):
         raise ValueError
     if max_eigval is not None:
         values, vectors = scipy.linalg.eigh(laplacian,
-                                            eigvals=(1, len(laplacian)-1))
-        mask = values < max_eigval
-        return values[mask], vectors[:, mask]
+                                            subset_by_value=(0, max_eigval))
+        values = values[1:]
+        vectors = vectors[:, 1:]
     else:
         values, vectors = scipy.linalg.eigh(laplacian, eigvals=(1, num_dims))
-        return values, vectors
+    return values, vectors
 
     
 def dimension_hardness(embedding, pt):
