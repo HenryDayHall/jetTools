@@ -2261,7 +2261,13 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
 
 
 # track which classes in this module are cluster classes
-cluster_classes = {cls.__name__: cls for cls in Clustering.__subclasses__()}
+def get_all_subclasses(cls):
+    direct = {child.__name__: child for child in cls.__subclasses__()}
+    further = {name: decendant for child in direct.values()
+               for name, decendant in get_all_subclasses(child).items()}
+    return {**direct, **further}
+
+cluster_classes = get_all_subclasses(Clustering)
 # track which things are valid inputs to multiapply
 multiapply_input = cluster_classes
 
