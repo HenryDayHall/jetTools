@@ -9,6 +9,7 @@ import sklearn.preprocessing
 from matplotlib import pyplot as plt
 import numpy as np
 import jet_tools
+import functools
 from jet_tools import Components, TrueTag, InputTools, FormJets, Constants,\
         JetQuality, PlottingTools, RemovePileup
 
@@ -105,6 +106,52 @@ def soft_equality(a, b):
                            dtype=bool)
     else:
         return a == b
+
+
+def generic_sort(iterable):
+    generic_key = functools.cmp_to_key(generic_compare)
+    return sorted(iterable, key=generic_key)
+
+
+def generic_compare(a, b):
+    a_iterable = is_non_str_iterable(a)
+    b_iterable = is_non_str_iterable(b)
+    if a_iterable != b_iterable:  # only one is iterable
+        return a_iterable
+    if a_iterable:  # both are iterable
+        for aa, bb in zip(a, b):
+            comparison = generic_compare(aa, bb)
+            if comparison != 0:
+                # the first non matching element breaks the tie
+                return comparison
+        # there were no non matching elements
+        if len(a) == len(b):
+            return 0
+        return float(len(a) > len(b)) - 0.5
+    return generic_non_iterable_compare(a, b)
+
+
+def generic_non_iterable_compare(a, b):
+    string_comp = False
+    if is_stringy(a):
+        a = restring(a)
+        string_comp = True
+    if is_stringy(b):
+        b = restring(b)
+        string_comp = True
+    if not string_comp:
+        # some things we should try to compare
+        # without converting to strings
+        try:
+            inequality = float(a > b) - 0.5
+        except TypeError:
+            string_comp = True
+    if string_comp:
+        inequality = float(str(a) > str(b)) - 0.5
+    if a == b:
+        return 0
+    else:
+        return inequality
 
 
 def get_best(eventWise, jet_class):
@@ -1744,13 +1791,7 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     show_indices = [all_cols.index(s) for s in show_params]
     distinct_values = []
     for i in show_indices:
-        try:
-            distinct_values.append(np.array(sorted(set(table[:, i]))))
-        except TypeError:
-            string_values = [restring(row[i]) for row in table]
-            print(string_values)
-            print(type(string_values[0]))
-            distinct_values.append(np.array(sorted(set(string_values))))
+        distinct_values.append(np.array(generic_sort(set(table[:, i]))))
         
     bg_index = all_cols.index("SeperateAveDistanceBG")
     sg_index = all_cols.index("SeperateAveDistanceSignal")
