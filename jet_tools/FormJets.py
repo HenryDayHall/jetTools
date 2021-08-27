@@ -1998,7 +1998,21 @@ class IterativeCone(Partitional):
         return jet_list
 
 
-def create_jet_contents(jet_list, existing_contents=None):
+def read_jet_contents(eventWise, jet_name):
+    eventWise.selected_event = None
+    contents = {}
+    lengths = set()
+    for name in Clustering.int_columns + Clustering.float_columns:
+        col_name = f"{jet_name}_{name}"
+        values = ak.to_list(getattr(eventWise, col_name, []))
+        lengths.add(len(values))
+        contents[col_name] = values
+    assert len(lengths) == 1, \
+        f"Some attributes of {jet_name} have differing length"
+    return contents
+
+
+def create_jet_contents(jet_list, existing_contents):
     """Process the unsplit jets in jet_list to from a content dict for an
     eventWise.
 
@@ -2029,9 +2043,8 @@ def create_jet_contents(jet_list, existing_contents=None):
                 contents[name][event_n].append(values[valid_rows])
             for name, values in zip(float_names, jet._floats.T):
                 contents[name][event_n].append(values[valid_rows])
-    if existing_contents is not None:
-        contents = {name: existing_contents[name] + contents[name]
-                    for name in existing_contents}
+    contents = {name: existing_contents[name] + contents[name]
+                for name in existing_contents}
     return contents
 
 
@@ -2343,7 +2356,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
         print(f" Starting at {start_point/n_events:.1%}")
         print(f" Will stop at {end_point/n_events:.1%}")
     checked = False
-    content = None
+    content = read_jet_contents(eventWise, jet_name)
     additonal_content = {}
     duration_name = jet_name + "_Duration"
     duration = ak.to_list(getattr(eventWise, duration_name, []))
