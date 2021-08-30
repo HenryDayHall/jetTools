@@ -2097,9 +2097,9 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     # bottom indent
     bottoms += vertical_space
     comb_vmin, comb_vmax = 2.3, 3.3
-    comb_vmin, comb_vmax = 0., 100.
+    comb_vmin, comb_vmax = 5., 20.
     vmin, vmax = 1., 3.3
-    vmin, vmax = 0., 100.
+    vmin, vmax = 0., 20.
     comb_min = np.inf
     comb_max = 0
     for var_index1 in range(num_vars):

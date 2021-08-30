@@ -423,6 +423,8 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
     pairs = [list(pair) for pair in itertools.combinations(range(4), 2)]
     pair_masses = np.zeros(len(pairs))
     chosen_pairs = np.zeros((n_events, 2))
+    chosen_tags = []
+    tags_here = []
     all_masses = np.zeros(n_events)
     for event_n in range(n_events):
         if event_n % 100 == 0:
@@ -432,30 +434,40 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
         tagged_jets = np.fromiter((i for i, t in enumerate(tags) if len(t)),
                                   dtype=int)
         child1 = getattr(eventWise, jet_name + "_Child1")
-        jet_size = np.fromiter((np.sum(child1[i] == -1) for i in tagged_jets), dtype=int)
+        jet_size = np.fromiter((np.sum(child1[i] == -1) for i in tagged_jets),
+                               dtype=int)
         tagged_jets = tagged_jets[jet_size >= track_cut]
         parent = getattr(eventWise, jet_name + "_Parent")
         pt = getattr(eventWise, jet_name + "_PT")
-        jet_pt = np.fromiter((ak.flatten(pt[i][parent[i] == -1]) for i in tagged_jets),
-                               dtype=float)
+        jet_pt = ak.flatten(pt[tagged_jets][parent[tagged_jets] == -1])
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
         n_jets = len(tagged_jets)
         # check if all 4 tags are present
         if n_jets == 4:
-            all_masses[event_n] = combined_jet_mass(eventWise, jet_name, tagged_jets)
-        if not require_all or n_jets == 4:
-            pair_masses[:] = 0
+            all_masses[event_n] = combined_jet_mass(eventWise, jet_name,
+                                                    tagged_jets)
+        if (not require_all and n_jets >= 2) or n_jets == 4:
+            pair_masses[:] = -1
             for i, pair in enumerate(pairs):
                 if max(pair) < n_jets:
                     pair_masses[i] = combined_jet_mass(eventWise, jet_name, tagged_jets[pair])
-            best_pair = np.argmin(np.abs(pair_masses - dijet_mass))
+            idxs = np.where(pair_masses > 0)[0]
+            best_pair = idxs[np.argmin(np.abs(pair_masses[idxs] - dijet_mass))]
             chosen_pairs[event_n][0] = pair_masses[best_pair]
             if n_jets > 3:
                 jet_a, jet_b = pairs[best_pair]
                 other_pair = next(i for i, p in enumerate(pairs)
                                   if jet_a not in p and jet_b not in p)
                 chosen_pairs[event_n][1] = pair_masses[other_pair]
-    return all_masses, chosen_pairs
+            # now work out which tags the best pair was
+            jet_pair = tagged_jets[pairs[best_pair]]
+            tags_here = [ak.flatten(tags[jet_pair])]
+            if n_jets > 3:
+                jet_pair = tagged_jets[pairs[other_pair]]
+                tags_here += [ak.flatten(tags[jet_pair])]
+        chosen_tags.append(tags_here)
+    chosen_tags = ak.from_iter(chosen_tags)
+    return all_masses, chosen_pairs, chosen_tags
 
 
 def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
@@ -1153,7 +1165,7 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
     all_masses = []
     all_pair_masses = [[], []]
     for name in jet_names:
-        masses, pairs = all_best_mass(eventWise, name, jet_pt_cut, max_tag_angle=max_tag_angle)
+        masses, pairs, _ = all_best_mass(eventWise, name, jet_pt_cut, max_tag_angle=max_tag_angle)
         masses = masses[masses>0]
         pairs0 = pairs[:, 0][pairs[:, 0]>0]
         pairs1 = pairs[:, 1][pairs[:, 1]>0]

@@ -873,6 +873,9 @@ fix_Spectralpt = {
 scan_Spectral2 = dict(MaxMeanDist=np.linspace(1, 1.6, 7),
                       Sigma=np.linspace(0.2, 0.6, 5),
                       CutoffKNN=[2, 4, 6, None])
+scan_Spectral2b = dict(MaxMeanDist=np.linspace(0.6, 1.2, 7),
+                       Sigma=np.linspace(0.4, 0.8, 5),
+                       CutoffKNN=[10, 20, None])
 fix_Spectral2 = {
                   'EigenvalueLimit': 0.4,
                   'ExpofPTInput': 0.,
