@@ -623,7 +623,7 @@ def create_scan_lists(eventWise_path, jet_class,
     else:
         jet_class_name = jet_class.__name__
     all_cols, var_cols, table = tabulate_fragments(eventWise_path)
-    existing_names = table[:, all_cols.index("jet_names")]
+    existing_names = table[:, all_cols.index("jet_name")]
     name_gen = name_generator(jet_class_name, existing_names)
     for params in full_param_list:
         matches = CompareClusters.filter_matching(all_cols, table, params)
@@ -872,7 +872,7 @@ scan_Spectral2 = dict(MaxMeanDist=np.linspace(1, 1.6, 7),
 scan_Spectral2b = dict(MaxMeanDist=np.linspace(0.6, 1.2, 7),
                        Sigma=np.linspace(0.4, 0.8, 5),
                        CutoffKNN=[10, 20, None])
-scan_Spectral2b = dict(MaxMeanDist=np.linspace(0.2, 0.8, 7),
+scan_Spectral2c = dict(MaxMeanDist=np.linspace(0.2, 0.8, 7),
                        Sigma=np.linspace(0.4, 0.8, 5),
                        CutoffKNN=[2, 40, None])
 fix_Spectral2 = {
