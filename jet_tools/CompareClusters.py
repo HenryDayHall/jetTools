@@ -1034,8 +1034,13 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
         # there may be "score only" jets too;
         jet_names += [name.split('_', 1)[0]
                       for name in eventWise.hyperparameter_columns
+<<<<<<< HEAD
                       if "Jet_" in name and name.endswith(SCORE_COLS[0])]
         for name in jet_names:
+=======
+                      if "Jet_" in name and name.endswith(score_cols[0])]
+        for name in sorted(set(jet_names)):
+>>>>>>> 272e3173933beb687ad37b258e6d1b1899d93ffe
             row = [name, name.split("Jet", 1)[0], eventWise_name]
             for part in variable_cols + score_cols:
                 value = getattr(eventWise, f"{name}_{part}", np.nan)
