@@ -117,7 +117,7 @@ def soft_equality(a, b):
         return np.fromiter((restring(bb) == a for bb in b),
                            dtype=bool)
     else:
-        return a == b
+        return restring(a) == restring(b)
 
 
 def generic_sort(iterable):
@@ -1273,7 +1273,9 @@ def filter_matching(all_cols, table, exact=None, approx=None):
     mask = np.full(len(table), True, dtype=bool)
     if exact is not None:
         for name in exact:
-            column = [row[all_cols.index(name)] == exact[name] for row in table]
+            column = [restring(row[all_cols.index(name)]) ==
+                      restring(exact[name])
+                      for row in table]
             mask *= column
     if approx is not None:
         for name in approx:
