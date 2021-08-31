@@ -610,16 +610,28 @@ def list_scan_parameters(scan_parameters, fix_parameters=None):
     return scan_list
 
 
-def scan_inputs(jet_class, scan_parameters, fix_parameters=None):
-    param_list = list_scan_parameters(scan_parameters, fix_parameters)
-    num_combinations = len(param_list)
-    # make a list of names
+def create_scan_lists(eventWise_path, jet_class,
+                      scan_parameters, fix_parameters=None):
+    # get a full list
+    full_param_list = list_scan_parameters(scan_parameters, fix_parameters)
+    param_list = []
+    name_list = []
+    # go through checking which items of that list are not yet done
+    # retain and name them
     if isinstance(jet_class, str):
         jet_class_name = jet_class
     else:
         jet_class_name = jet_class.__name__
-    name_gen = name_generator(jet_class_name, existing_names=[])
-    name_list = [next(name_gen) for _ in range(num_combinations)]
+    all_cols, var_cols, table = tabulate_fragments(eventWise_path)
+    existing_names = table[:, all_cols.index("jet_names")]
+    name_gen = name_generator(jet_class_name, existing_names)
+    for params in full_param_list:
+        matches = CompareClusters.filter_matching(all_cols, table, params)
+        if not np.any(matches):
+            param_list.append(params)
+            name_list.append(next(name_gen))
+    # the class is all the same
+    num_combinations = len(param_list)
     class_list = [jet_class]*num_combinations
     return name_list, class_list, param_list
 
@@ -786,9 +798,9 @@ def monte_carlo(eventWise_path, end_time, jet_class=None, fixed_parameters=None)
     if jet_class == '':
         jet_class = None
     change_class = jet_class is None
-    eventWise = Components.EventWise.from_file(eventWise_path)
-    existing_jets = FormJets.get_jet_names(eventWise)
-    name_gen = name_generator(jet_class, existing_jets)
+    all_cols, var_cols, table = tabulate_fragments([eventWise_path])
+    existing_names = table[:, all_cols.index("jet_names")]
+    name_gen = name_generator(jet_class, existing_names)
     if fixed_parameters is None:
         fixed_parameters = {}
     while time.time() < end_time:
@@ -801,30 +813,14 @@ def monte_carlo(eventWise_path, end_time, jet_class=None, fixed_parameters=None)
         generate_pool(eventWise_path, jet_class, next_try, jet_name, True, end_time=end_time)
 
 
+
 def run_list(eventWise_path, end_time, class_list, param_list, name_list):
     start_time = time.time()
     batch_size = 200
-    if isinstance(eventWise_path, str):
-        eventWise = Components.EventWise.from_file(eventWise_path)
-    else:
-        eventWise = Components.EventWise.from_file(eventWise_path[0])
     num_combinations = len(param_list)
-    existing_names = FormJets.get_jet_names(eventWise)
     finished = 0
     for i, jet_name in enumerate(name_list):
-        # check if it's been done
         parameters = param_list[i]
-        if jet_name in existing_names:
-            if FormJets.check_params((jet_name, parameters),
-                                     eventWise, allow_write=False):
-                print(f"Already done {jet_name}\n")
-                continue
-            else:
-                found = FormJets.get_jet_params(eventWise, jet_name)
-                print(f"Problem with {jet_name},\n" +
-                      "already in eventWise, but params don't match\n" +
-                      f"instructed to use {parameters}\n" +
-                      f"found {found}\n")
         # getting here means it hasn't been done
         print(f"{i/num_combinations:.1%} {jet_name}", flush=True)
         cluster_args = [class_list[i], jet_name, batch_size]
@@ -891,6 +887,22 @@ fix_Spectral2 = {
                   'ExpofPhysDistance': 2.,
                   }
 # autonaming jets
+
+
+def tabulate_fragments(eventWise_paths):
+    """ Makes the assumption that jets with the same name are the same jet"""
+    if isinstance(eventWise_paths, Components.EventWise):
+        eventWise_paths = eventWise_paths.file_path
+    if isinstance(eventWise_paths, str):
+        eventWise_paths = find_fragments(eventWise_paths)
+    all_cols, var_cols, _, table = \
+        CompareClusters.tabulate_scores(eventWise_paths, score_cols=[])
+    jet_names = table[:, all_cols.index('jet_name')]
+    single_mask = [name not in jet_names[:i]
+                   for i, name in enumerate(jet_names)]
+    return all_cols, var_cols, table[single_mask]
+
+
 def name_generator(jet_class, existing_names):
     """
     Returns a generator object that can make jet names that are not found in the existing names.
@@ -1088,7 +1100,8 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
         eventWise_to_copy = scan_parameters
         name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
     else:
-        name_list, class_list, param_list = scan_inputs(jet_class, scan_parameters, fix_parameters)
+        name_list, class_list, param_list = \
+            create_scan_lists(eventWise_path, jet_class, scan_parameters, fix_parameters)
     if add_benchmarks:
         b_name, b_class, b_param = benchmark_inputs()
         name_list += b_name
@@ -1134,11 +1147,7 @@ def combine_completed(eventWise_path, only_hyper):
         fragment_path = os.path.split(eventWise_path[0])[0]
         fragments = eventWise_path
     else:
-        fragment_path = eventWise_path.replace(
-            Components.EventWise.FILE_EXTENTION, "_fragment")
-        fragments = [os.path.join(fragment_path, name)
-                     for name in os.listdir(fragment_path)
-                     if name.endswith(Components.EventWise.FILE_EXTENTION)]
+        fragments = find_fragments(eventWise_path)
     example = Components.EventWise.from_file(fragments[0])
     hyper_columns = example.hyperparameter_columns
 

@@ -440,8 +440,10 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
         parent = getattr(eventWise, jet_name + "_Parent")
         pt = getattr(eventWise, jet_name + "_PT")
         jet_pt = ak.flatten(pt[tagged_jets][parent[tagged_jets] == -1])
+        # this should happen after the tagging
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
         n_jets = len(tagged_jets)
+        tags_here = []
         # check if all 4 tags are present
         if n_jets == 4:
             all_masses[event_n] = combined_jet_mass(eventWise, jet_name,

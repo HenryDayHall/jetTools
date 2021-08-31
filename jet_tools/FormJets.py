@@ -2284,7 +2284,6 @@ cluster_classes = get_all_subclasses(Clustering)
 # track which things are valid inputs to multiapply
 multiapply_input = cluster_classes
 
-
 def get_jet_input_params():
     if hasattr(get_jet_input_params, "_results"):
         return get_jet_input_params._results
@@ -2296,8 +2295,6 @@ def get_jet_input_params():
         stack += jet_class.__subclasses__()
     get_jet_input_params._results = params
     return params
-
-
 
 
 def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},

@@ -42,6 +42,18 @@ def restring(x):
     return x
 
 
+class StringyArray(ak.awkward.Array):
+    """Variation on awkward arrays which respects strings"""
+    def __getitem__(self, key):
+        item = super().__getitem__(key)
+        if is_stringy(item):
+            return restring(item)
+        try:
+            return type(self)(item)
+        except TypeError:
+            return item
+
+
 def is_non_str_iterable(x):
     """
     Check if the given object is any kind of iterable besides a string.
@@ -973,6 +985,7 @@ def multiprocess_append_scores(eventWise_paths, dijet_mass, end_time, overwrite=
 
 # plotting code
 
+
 def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
     """
     Make an awkward array of the hyperparameters assocated with each jet,
@@ -1004,14 +1017,10 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
     """
     if not isinstance(eventWise_paths, list):
         eventWise_paths = [eventWise_paths]
+    if variable_cols is None:
+        variable_cols = sorted(FormJets.get_jet_input_params())
     if score_cols is None:
         score_cols = SCORE_COLS
-    if variable_cols is None:
-        classes = ["GeneralisedKT", "Spectral", "IterativeCone"]
-        variable_cols = set()
-        for name in classes:
-            variable_cols.update(getattr(FormJets, name).default_params.keys())
-        variable_cols = sorted(variable_cols)
     # also record jet class, eventWise.svae_name and jet_name
     all_cols = ["jet_name", "jet_class", "eventWise_name"] + variable_cols + score_cols
     table = []
@@ -1030,11 +1039,9 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
             row = [name, name.split("Jet", 1)[0], eventWise_name]
             for part in variable_cols + score_cols:
                 value = getattr(eventWise, f"{name}_{part}", np.nan)
-                # awkward arrays mangle the strings
-                value = restring(value)
                 row.append(value)
             table.append(row)
-    table = ak.from_iter(table)
+    table = StringyArray(table)
     return all_cols, variable_cols, score_cols, table
 
 
