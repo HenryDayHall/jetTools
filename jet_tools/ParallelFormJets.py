@@ -623,7 +623,8 @@ def create_scan_lists(eventWise_path, jet_class,
     else:
         jet_class_name = jet_class.__name__
     all_cols, var_cols, table = tabulate_fragments(eventWise_path)
-    existing_names = table[:, all_cols.index("jet_name")]
+    existing_names = [CompareClusters.restring(name)
+                      for name in table[:, all_cols.index("jet_name")]]
     name_gen = name_generator(jet_class_name, existing_names)
     for params in full_param_list:
         matches = CompareClusters.filter_matching(all_cols, table, params)
@@ -866,7 +867,7 @@ fix_Spectralpt = {
                   'EigenvalueLimit': 0.1,
                   }
 
-scan_Spectral2 = dict(MaxMeanDist=np.linspace(1, 1.6, 7),
+scan_Spectral2a = dict(MaxMeanDist=np.linspace(1, 1.6, 7),
                       Sigma=np.linspace(0.2, 0.6, 5),
                       CutoffKNN=[2, 4, 6, None])
 scan_Spectral2b = dict(MaxMeanDist=np.linspace(0.6, 1.2, 7),
@@ -889,15 +890,37 @@ fix_Spectral2 = {
                   'Laplacian': 'symmetric',
                   'ExpofPhysDistance': 2.,
                   }
+
+scan_Spectral3a = dict(MaxMeanDist=np.linspace(0.3, 0.4, 2),
+                       Sigma=np.linspace(0.3, 0.7, 5),
+                       EigenvalueLimit=np.linspace(0.2, 0.6, 5))
+fix_Spectral3 = {
+                  'CutoffKNN': None,
+                  'ExpofPTInput': 0.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'PhyDistance': 'angular',
+                  'EmbedDistance': 'euclidiean',
+                  'EmbedHardness': 'pt',
+                  'Laplacian': 'symmetric',
+                  'ExpofPhysDistance': 2.,
+                  }
 # autonaming jets
 
 
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
     if isinstance(eventWise_paths, Components.EventWise):
-        eventWise_paths = eventWise_paths.file_path
+        eventWise_paths = eventWise_paths.path_name
     if isinstance(eventWise_paths, str):
-        eventWise_paths = find_fragments(eventWise_paths)
+        fragments = find_fragments(eventWise_paths)
+        if fragments:
+            eventWise_paths = fragments
+        else:
+            eventWise_paths = [eventWise_paths]
     all_cols, var_cols, _, table = \
         CompareClusters.tabulate_scores(eventWise_paths, score_cols=[])
     jet_names = table[:, all_cols.index('jet_name')]
