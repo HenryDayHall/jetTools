@@ -1,8 +1,8 @@
 #!/bin/bash
 # Set job requirements
 
-#SBATCH -J Cluster04
-#SBATCH -t 16:00:00
+#SBATCH -J Cluster01
+#SBATCH -t 20:00:00
 #SBATCH -o o_%j.%x
 #SBATCH -e e_%j.%x
 #SBATCH -p batch
@@ -29,6 +29,6 @@ megaignore="/scratch/hadh1g17/jets/megaIgnore"
 
 #ipython3 scripts/preprocess.py $megaignore/heavyHiggs/events_07.hepmc $megaignore/10000_pileup_events.parquet
 #ipython3 scripts/run_scan_score.py 19 $megaignore/lightHiggs/00_01_signal_pileup.parquet 15 0.2
-ipython3 scripts/run_scan_score.py 15 $megaignore/lightHiggs/00_04_signal.parquet 15
+ipython3 scripts/run_scan_score.py 19 $megaignore/lightHiggs/00_01_signal.parquet 15
 
 

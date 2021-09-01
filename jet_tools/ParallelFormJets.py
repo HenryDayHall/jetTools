@@ -623,7 +623,8 @@ def create_scan_lists(eventWise_path, jet_class,
     else:
         jet_class_name = jet_class.__name__
     all_cols, var_cols, table = tabulate_fragments(eventWise_path)
-    existing_names = table[:, all_cols.index("jet_name")]
+    existing_names = [CompareClusters.restring(name)
+                      for name in table[:, all_cols.index("jet_name")]]
     name_gen = name_generator(jet_class_name, existing_names)
     for params in full_param_list:
         matches = CompareClusters.filter_matching(all_cols, table, params)
