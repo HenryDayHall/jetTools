@@ -893,9 +893,26 @@ fix_Spectral2 = {
 
 scan_Spectral3a = dict(MaxMeanDist=np.linspace(0.3, 0.4, 2),
                        Sigma=np.linspace(0.3, 0.7, 5),
-                       EigenvalueLimit=np.linspace(0.2, 0.6, 5))
+                       CutoffKNN=[2, 4, 6, None])
 fix_Spectral3 = {
-                  'CutoffKNN': None,
+                  'EigenvalueLimit': 0.4,
+                  'ExpofPTInput': 0.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'PhyDistance': 'angular',
+                  'EmbedDistance': 'euclidiean',
+                  'EmbedHardness': 'pt',
+                  'Laplacian': 'symmetric',
+                  'ExpofPhysDistance': 2.,
+                  }
+scan_Spectral4a = dict(MaxMeanDist=np.linspace(0.3, 0.4, 2),
+                       Sigma=np.linspace(0.3, 0.7, 5),
+                       EigenvalueLimit=np.linspace(0.2, 0.6, 5),
+                       CutoffKNN=[2, 4, 6, None])
+fix_Spectral4 = {
                   'ExpofPTInput': 0.,
                   'ExpofPTAffinity': 0.,
                   'ExpofPTEmbedding': 2.,

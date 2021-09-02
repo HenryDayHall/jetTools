@@ -770,7 +770,7 @@ def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n
         percent_recod = (np.sum(~mask))/n_events
         edgecolour = colours[i]
         facecolour = list(colours[i])[:3] + [0.2]
-        ax.hist(recoed_masses[i][~mask], label=f"{name}", #, {percent_recod:.0%} reconstructed",
+        ax.hist(recoed_masses[i][~mask], label=f"{name}, {np.sum(~mask)}", #{percent_recod:.0%} reconstructed",
                 edgecolor=edgecolour, facecolor=facecolour, ls=linestyles[i],
                 **hist_params)
     ax.set_xlabel("Mass (GeV)")
@@ -877,7 +877,6 @@ def plt_correct_pairs(eventWise, jet_names, hard_event_pids,
                     for pid in hard_event_pids}
     num_plots = sum(max_seperate.values())
 
-    jet_tools.st()
     n_events = len(descendants_mass[hard_event_pids[0]])
     if hard_event_peak_masses is None:
         hard_event_peak_masses = [None for _ in hard_event_pids]

@@ -1515,8 +1515,9 @@ class Spectral(Agglomerative):
         """
         # laplacian
         affinity = self._affinity[self._2d_avaliable_indices]
-        knn_mask = ([] if self.CutoffKNN is None 
-                    else ~knn(affinity, self.CutoffKNN))
+        distance2 = self._physical_distance2[self._2d_avaliable_indices]
+        knn_mask = ([] if self.CutoffKNN is None
+                    else ~knn(distance2, self.CutoffKNN))
         affinity[knn_mask] = 0.
         laplacian = self._calc_laplacian(affinity, self.Available_PT)
         self._laplacian = laplacian
