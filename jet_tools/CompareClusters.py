@@ -1854,7 +1854,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
             matches = matches_x*matches_y
             image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
-    combined = np.sqrt(0.73*image_bg**2 + image_sg**2)
+    #combined = np.sqrt(0.73*image_bg**2 + image_sg**2)
+    combined = np.sqrt(1.*image_bg**2 + image_sg**2)
     show_mappings = [{v:i for i, v in enumerate(dis)}
                      for dis in distinct_values]
     return image_sg, image_bg, combined, show_params, show_mappings

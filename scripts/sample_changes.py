@@ -109,11 +109,13 @@ def ring_jet(ax, eventWise, jet_name, jet_index, ring_radius, ring_colour, _, la
                
 def ring_series(ax, eventWise, jet_names, jet_indices, labels, colormap='brg'):
     cm = plt.get_cmap(colormap)
-    colours = cm(np.linspace(0, 1, len(jet_names)))
+    colours = cm(np.linspace(0, 1, len(jet_names)), alpha=0.5)
     widths = np.linspace(20, 100, len(jet_names))
     hatches = ['/', '\\', '|', '-', '+', 'x', 'o', 'O', '.', '*']
     for i, name in enumerate(jet_names):
         hull_jet(ax, eventWise, name, jet_indices[i], widths[i], colours[i],
+                 hatches[i], labels[i])
+        ring_jet(ax, eventWise, name, jet_indices[i], widths[i], colours[i],
                  hatches[i], labels[i])
         
 def get_series(eventWise, fixed_params, vary_param, tag_index, name_start=""):
@@ -197,10 +199,43 @@ if has_pileup:
 else:
     ew = signal
 
-ew.selected_event = 0
+ew.selected_event = 2
 
-scan_variable = "MaxMeanDist"
-params = {'CutoffKNN': None, 'EigenvalueLimit': 0.4, 'EmbedDistance': 'euclidiean', 'EmbedHardness': 'pt', 'ExpofPTAffinity': 0.0, 'ExpofPTEmbedding': 2.0, 'ExpofPTFormatAffinity': None, 'ExpofPTFormatEmbedding': 'suppressedkt', 'ExpofPTFormatInput': None, 'ExpofPTInput': 0.0, 'ExpofPhysDistance': 2.0, 'Laplacian': 'symmetric', 'MaxMeanDist': 0.2, 'PhyDistance': 'angular', 'Sigma': 0.4}
+scan_variable = "EigenvalueLimit"
+#params = {'CutoffKNN': None,
+#          'EigenvalueLimit': 0.4,
+#          'EmbedDistance': 'euclidiean',
+#          'EmbedHardness': 'pt',
+#          'ExpofPTAffinity': 0.0,
+#          'ExpofPTEmbedding': 2.0,
+#          'ExpofPTFormatAffinity': None,
+#          'ExpofPTFormatEmbedding': 'suppressedkt',
+#          'ExpofPTFormatInput': None,
+#          'ExpofPTInput': 0.0,
+#          'ExpofPhysDistance': 2.0,
+#          'Laplacian': 'symmetric',
+#          'MaxMeanDist': 0.2,
+#          'PhyDistance': 'angular',
+#          'Sigma': 0.4}
+params = {
+          'ExpofPTInput': 0.,
+          'ExpofPTAffinity': 0.,
+          'ExpofPTEmbedding': 2.,
+          'ExpofPTFormatInput': None,
+          'ExpofPTFormatAffinity': None,
+          'ExpofPTFormatEmbedding': 'suppressedkt',
+          'PhyDistance': 'angular',
+          'EmbedDistance': 'euclidiean',
+          'EmbedHardness': 'pt',
+          'Laplacian': 'symmetric',
+          'ExpofPhysDistance': 2.,
+          'CutoffKNN': 6,
+          'Sigma': 0.7,
+          'EigenvalueLimit': 0.4,
+          'MaxMeanDist': 0.3,
+          }
+#from best_scan4 import best_params
+#params = best_params
 del params[scan_variable]
 
 def event_pannel(eventWise, has_pileup, scan_variable, fixed_params):
