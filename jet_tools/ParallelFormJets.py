@@ -615,7 +615,6 @@ def create_scan_lists(eventWise_path, jet_class,
     # get a full list
     full_param_list = list_scan_parameters(scan_parameters, fix_parameters)
     param_list = []
-    name_list = []
     # go through checking which items of that list are not yet done
     # retain and name them
     if isinstance(jet_class, str):
@@ -623,14 +622,18 @@ def create_scan_lists(eventWise_path, jet_class,
     else:
         jet_class_name = jet_class.__name__
     all_cols, var_cols, table = tabulate_fragments(eventWise_path)
-    existing_names = [CompareClusters.restring(name)
-                      for name in table[:, all_cols.index("jet_name")]]
-    name_gen = name_generator(jet_class_name, existing_names)
-    for params in full_param_list:
-        matches = CompareClusters.filter_matching(all_cols, table, params)
-        if not np.any(matches):
-            param_list.append(params)
-            name_list.append(next(name_gen))
+    if len(table):
+        existing_names = [CompareClusters.restring(name)
+                          for name in table[:, all_cols.index("jet_name")]]
+        for params in full_param_list:
+            matches = CompareClusters.filter_matching(all_cols, table, params)
+            if not np.any(matches):
+                param_list.append(params)
+        name_gen = name_generator(jet_class_name, existing_names)
+    else:
+        param_list = full_param_list
+        name_gen = name_generator(jet_class_name, [])
+    name_list = [next(name_gen) for _ in param_list]
     # the class is all the same
     num_combinations = len(param_list)
     class_list = [jet_class]*num_combinations
