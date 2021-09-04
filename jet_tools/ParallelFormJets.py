@@ -963,10 +963,12 @@ def tabulate_fragments(eventWise_paths):
             eventWise_paths = [eventWise_paths]
     all_cols, var_cols, _, table = \
         CompareClusters.tabulate_scores(eventWise_paths, score_cols=[])
-    jet_names = table[:, all_cols.index('jet_name')]
-    single_mask = [name not in jet_names[:i]
-                   for i, name in enumerate(jet_names)]
-    return all_cols, var_cols, table[single_mask]
+    if len(table):
+        jet_names = table[:, all_cols.index('jet_name')]
+        single_mask = [name not in jet_names[:i]
+                       for i, name in enumerate(jet_names)]
+        table = table[single_mask]
+    return all_cols, var_cols, table
 
 
 def name_generator(jet_class, existing_names):
