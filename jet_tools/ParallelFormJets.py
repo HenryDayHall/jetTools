@@ -932,7 +932,7 @@ scan_Spectral5a = dict(MaxMeanDist=np.linspace(0.3, 0.6, 4),
                        CutoffKNN=[2, 4, 8, None],
                        )
 
-fix_spectral5 =  {
+fix_Spectral5 =  {
                   'EigenvalueLimit': 0.4,
                   'EmbedDistance': 'euclidiean',
                   'EmbedHardness': 'pt',
