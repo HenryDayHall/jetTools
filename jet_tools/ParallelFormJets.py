@@ -927,6 +927,26 @@ fix_Spectral4 = {
                   }
 # autonaming jets
 
+scan_Spectral5a = dict(MaxMeanDist=np.linspace(0.3, 0.6, 4),
+                       Sigma=np.linspace(0.4, 0.8, 5),
+                       CutoffKNN=[2, 4, 8, None],
+                       )
+
+fix_spectral5 =  {
+                  'EigenvalueLimit': 0.4,
+                  'EmbedDistance': 'euclidiean',
+                  'EmbedHardness': 'pt',
+                  'ExpofPTAffinity': 0.0,
+                  'ExpofPTEmbedding': 2.0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0.0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
 
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
