@@ -931,15 +931,15 @@ fix_Spectral4 = {
 # autonaming jets
 
 scan_Spectral5a = dict(EigenvalueLimit=np.linspace(0.3, 0.6, 4),
-                       Sigma=np.linspace(0.4, 0.8, 5),
-                       CutoffKNN=[2, 4, 6, 8, None],
+                       MaxMeanDist=np.linspace(0.3, 1., 7),
                        )
 
 
 fix_Spectral5b =  {
-                  'MaxMeanDist': 0.3,
+                  'CutoffKNN':4,
+                  'Sigma':0.4,
                   'EmbedDistance': 'euclidiean',
-                  'EmbedHardness': 'pt',
+                  'EmbedHardness': None,
                   'ExpofPTAffinity': 0.0,
                   'ExpofPTEmbedding': 2.0,
                   'ExpofPTFormatAffinity': None,
