@@ -951,6 +951,50 @@ fix_Spectral5 =  {
                   }
 
 
+scan_Spectral6a = dict(
+                       Sigma=np.linspace(0.4, 0.8, 5),
+                       CutoffKNN=[2, 4, 8, None],
+                       )
+
+fix_Spectral6 =  {
+                  'MaxMeanDist': 0.3,
+                  'EigenvalueLimit': 0.4,
+                  'EmbedDistance': 'euclidiean',
+                  'EmbedHardness': 'pt',
+                  'ExpofPTAffinity': 0.0,
+                  'ExpofPTEmbedding': 2.0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0.0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_Spectral7 = dict(
+                        MaxMeanDist=np.linspace(0.5, 0.8, 4),
+                        Sigma=np.linspace(0.5, 1., 6),
+                        CutoffKNN=[2, 4, 6, 8],
+                       )
+
+fix_Spectral7 =  {
+                  'EigenvalueLimit': 0.5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTAffinity': 0.0,
+                  'ExpofPTEmbedding': 2.0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0.0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
     if isinstance(eventWise_paths, Components.EventWise):
@@ -1216,6 +1260,7 @@ def combine_completed(eventWise_path, only_hyper):
         fragments = eventWise_path
     else:
         fragments = find_fragments(eventWise_path)
+        fragment_path = os.path.split(fragments[0])[0]
     example = Components.EventWise.from_file(fragments[0])
     hyper_columns = example.hyperparameter_columns
 

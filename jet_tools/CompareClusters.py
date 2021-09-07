@@ -1800,7 +1800,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     show_indices = [all_cols.index(s) for s in show_params]
     distinct_values = []
     for i in show_indices:
-        distinct_values.append(np.array(generic_sort(set(table[:, i]))))
+        values = [restring(x) for x in table[:, i]]
+        distinct_values.append(np.array(generic_sort(set(values))))
         
     bg_index = all_cols.index("SeperateAveDistanceBG")
     sg_index = all_cols.index("SeperateAveDistanceSignal")
@@ -1808,7 +1809,7 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     if best_slice:
         #combined2 = (0.73*np.array(ak.to_list(table[:, bg_index]))**2 +
         #             np.array(ak.to_list(table[:, sg_index]))**2)
-        combined2 = (0.2*np.array(ak.to_list(table[:, bg_index]))**2 +
+        combined2 = (1.*np.array(ak.to_list(table[:, bg_index]))**2 +
                      np.array(ak.to_list(table[:, sg_index]))**2)
         if isinstance(best_slice, bool):
             best_idx = np.nanargmin(combined2.tolist())
@@ -1830,7 +1831,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         if print_best:
             print(f"best score; {np.sqrt(combined2[best_idx])}")
             print(f"best row={best_idx};", end=' ')
-            print({v: table[best_idx, all_cols.index(v)] for v in variable_cols})
+            print({v: table[best_idx, all_cols.index(v)] for v in
+                   ["jet_name", "eventWise_name"] + variable_cols})
             print()
             print_best = False
         close_filter = np.ones(num_configurations, dtype=bool)
