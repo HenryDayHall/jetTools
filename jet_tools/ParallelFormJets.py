@@ -996,6 +996,28 @@ fix_Spectral7 =  {
                   }
 
 
+scan_Spectral8 = dict(
+                        MaxMeanDist=np.linspace(0.5, 0.8, 4),
+                        EigenvalueLimit=np.linspace(0.3, 0.6, 4),
+                        ExpofPTInput=[-2, 0, 2],
+                       )
+
+fix_Spectral8 =  {
+                  'CutoffKNN': 4,
+                  'Sigma': 0.6,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTAffinity': 0.0,
+                  'ExpofPTEmbedding': 2.0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
     if isinstance(eventWise_paths, Components.EventWise):

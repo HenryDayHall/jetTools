@@ -895,7 +895,7 @@ class EventWise:
         if not isinstance(per_event_component, str):
             # if a list of per event compoenents are given
             # it should eb verified that they are all the same length
-            to_check = set([c.capitalize() for c in per_event_component[1:]])
+            to_check = set(per_event_component[1:])
             per_event_component = per_event_component[0]
         else:
             to_check = set()
@@ -1001,7 +1001,7 @@ class EventWise:
                                                     check_for_dups,
                                                     del_fragments)
                 os.rename(merged_name, subdir_name + cls.FILE_EXTENTION)
-        fragments = [n for n in os.listdir(dir_name) if
+        fragments = [os.path.join(dir_name, n) for n in os.listdir(dir_name) if
                      cls.pottential_file(n)]
         combined_eventWise = cls.combine(dir_name, save_base, fragments,
                                          check_for_dups, del_fragments=True)
@@ -1211,6 +1211,8 @@ class EventWise:
                         assert pickle_strs[key] == \
                             pickle.dumps(content_here[key][0]), \
                             f"What's {key}?"
+        if len(contents) == 0:
+            raise RuntimeError(f"Didn't find any contents in {fragments}")
         # need fancy indexing
         for key in columns:
             contents[key] = ak.from_iter(contents[key])
@@ -1225,7 +1227,7 @@ class EventWise:
         new_eventWise.write()
         if del_fragments:
             for fragment in fragments:
-                os.remove(os.path.join(dir_name, fragment))
+                os.remove(fragment)
         return new_eventWise
 
 

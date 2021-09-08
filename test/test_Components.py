@@ -235,11 +235,11 @@ def test_EventWise():
         # eq
         assert blank_ew == blank_ew_clone
         # append
-        blank_ew.append(**{"a": AwkdArrays.empty})
-        blank_ew.append(b=AwkdArrays.one_one)
-        assert list(blank_ew.a) == []
+        blank_ew.append(**{"A": AwkdArrays.empty})
+        blank_ew.append(B=AwkdArrays.one_one)
+        assert list(blank_ew.A) == []
         assert "A" in blank_ew.columns
-        assert list(blank_ew.b) == [1]
+        assert list(blank_ew.B) == [1]
         assert "B" in blank_ew.columns
         # remove
         current_cols = list(blank_ew.columns)
@@ -623,7 +623,7 @@ def test_recursive_combine():
         del ew
         os.remove(os.path.join(dir_name, file_name))  # so it isn't added twice
         resplit = Components.EventWise.from_file(paths[0])
-        resplit.fragment("C1", n_fragments=3)
+        resplit.fragment("c1", n_fragments=3)
         os.remove(paths[0])  # so it isn't added twice
         dir_name = os.path.split(paths[0])[0]
         recombined = Components.EventWise.recursive_combine(dir_name)
@@ -936,7 +936,7 @@ def test_add_phi():
                                       columns=list(contents.keys()),
                                       contents=contents)
             Components.add_phi(ew, '')
-            tst.assert_allclose(ew.phi[0], out)
+            tst.assert_allclose(ew.Phi[0], out)
         # try letting the function idetify valid columns
         contents = {"Px": ak.from_iter([[0]]), "Py": ak.from_iter([[1]]),
                     "Dog_Px": ak.from_iter([[1]]), "Dog_Py": ak.from_iter([[0]])}

@@ -74,6 +74,9 @@ def match_ints_floats(ints1, floats1, ints2, floats2, compare_distance=True, com
     ints_order = match_ints(ints1, ints2)
     floats1 = np.array(floats1)[ints_order]
     floats2 = np.array(floats2)
+    # make sure the phi coordinates are -np.pi to pi
+    floats1[:, 2] = Components.confine_angle(floats1[:, 2])
+    floats2[:, 2] = Components.confine_angle(floats2[:, 2])
     if compare_size:
         tst.assert_allclose(floats1[:, -1], floats2[:, -1],
                             atol=0.0005, err_msg="Sizes don't match")
@@ -1049,7 +1052,7 @@ def test_create_jet_contents():
     floats = np.empty((0, len(FormJets.Agglomerative.float_columns)))
     agg3 = FormJets.GeneralisedKT((ints, floats), jet_name="DogJet", memory_cap=10)
     jet_list = [agg1, agg2, agg3]
-    contents = FormJets.create_jet_contents(jet_list, None)
+    contents = FormJets.create_jet_contents(jet_list, {})
     assert len(contents["DogJet_Label"]) == 3
     assert len(contents["DogJet_Label"][0]) == 1
     assert len(contents["DogJet_Label"][1]) == 2
@@ -1079,7 +1082,7 @@ def test_get_jet_names_params():
                              run=True, jet_name="AAJet")
             FormJets.check_params(jets, eventWise)
             jet_list = [jets]
-            content = FormJets.create_jet_contents(jet_list, None)
+            content = FormJets.create_jet_contents(jet_list, {})
             eventWise.append(**content)
             jet_paramsB = {k: v for k, v in jet_paramsA.items()}
             jet_paramsB['ExpofPTFormatEmbedding'] = None
@@ -1087,7 +1090,7 @@ def test_get_jet_names_params():
             jets = jet_class(eventWise, dict_jet_params=jet_paramsB,
                              run=True, jet_name="BBJet")
             jet_list = [jets]
-            content = FormJets.create_jet_contents(jet_list, None)
+            content = FormJets.create_jet_contents(jet_list, {})
             eventWise.append(**content)
             FormJets.check_params(jets, eventWise)
         jet_names = FormJets.get_jet_names(eventWise)

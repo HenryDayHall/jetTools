@@ -191,6 +191,7 @@ def plot_info(ax, has_pileup, event_n, scan_param, fixed_params):
 
 
 signal = Components.EventWise.from_file("../megaIgnore/lightHiggs/mini_signal.parquet")
+signal = Components.EventWise.from_file("../megaIgnore/lightHiggs/00_01_signal_fragment/00_01_signal_fragment0.parquet")
 pileup = Components.EventWise.from_file("../megaIgnore/lightHiggs/mini_signal_pileup.parquet")
 
 has_pileup = False
@@ -199,9 +200,9 @@ if has_pileup:
 else:
     ew = signal
 
-ew.selected_event = 2
+ew.selected_event = 0
 
-scan_variable = "EigenvalueLimit"
+scan_variable = "Sigma"
 #params = {'CutoffKNN': None,
 #          'EigenvalueLimit': 0.4,
 #          'EmbedDistance': 'euclidiean',
@@ -217,22 +218,28 @@ scan_variable = "EigenvalueLimit"
 #          'MaxMeanDist': 0.2,
 #          'PhyDistance': 'angular',
 #          'Sigma': 0.4}
+scan_Spectral7 = dict(
+                        MaxMeanDist=np.linspace(0.5, 0.8, 4),
+                        Sigma=np.linspace(0.5, 1., 6),
+                        CutoffKNN=[2, 4, 6, 8],
+                       )
+
 params = {
-          'ExpofPTInput': 0.,
-          'ExpofPTAffinity': 0.,
-          'ExpofPTEmbedding': 2.,
-          'ExpofPTFormatInput': None,
+          'Sigma': 0.6,
+          'CutoffKNN': 4,
+          'MaxMeanDist': 0.7,
+          'EigenvalueLimit': 0.5,
+          'EmbedDistance': 'angular',
+          'EmbedHardness': None,
+          'ExpofPTAffinity': 0.0,
+          'ExpofPTEmbedding': 2.0,
           'ExpofPTFormatAffinity': None,
           'ExpofPTFormatEmbedding': 'suppressedkt',
-          'PhyDistance': 'angular',
-          'EmbedDistance': 'euclidiean',
-          'EmbedHardness': 'pt',
+          'ExpofPTFormatInput': None,
+          'ExpofPTInput': 0.0,
+          'ExpofPhysDistance': 2.0,
           'Laplacian': 'symmetric',
-          'ExpofPhysDistance': 2.,
-          'CutoffKNN': 6,
-          'Sigma': 0.7,
-          'EigenvalueLimit': 0.4,
-          'MaxMeanDist': 0.3,
+          'PhyDistance': 'angular',
           }
 #from best_scan4 import best_params
 #params = best_params
