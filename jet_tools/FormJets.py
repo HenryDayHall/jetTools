@@ -2044,8 +2044,9 @@ def create_jet_contents(jet_list, existing_contents):
                 contents[name][event_n].append(values[valid_rows])
             for name, values in zip(float_names, jet._floats.T):
                 contents[name][event_n].append(values[valid_rows])
-    contents = {name: existing_contents[name] + contents[name]
-                for name in existing_contents}
+    if existing_contents:
+        contents = {name: existing_contents[name] + contents[name]
+                    for name in existing_contents}
     return contents
 
 
