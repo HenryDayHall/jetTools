@@ -373,11 +373,13 @@ def embedding_space(laplacian, num_dims=None, max_eigval=None):
     vectors : 2d array of float
         Eigenvectors of the dimensions
     """
+    if len(laplacian) == 0:
+        return np.empty(0), np.empty((0, 0))
     if num_dims is None and max_eigval is None:
         raise ValueError
     if max_eigval is not None:
         values, vectors = scipy.linalg.eigh(laplacian,
-                                            subset_by_value=(0, max_eigval))
+                                            subset_by_value=(-np.inf, max_eigval))
         values = values[1:]
         vectors = vectors[:, 1:]
     else:

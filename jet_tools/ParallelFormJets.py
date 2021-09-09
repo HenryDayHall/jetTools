@@ -359,6 +359,9 @@ def generate_pool(eventWise_path, function, function_args,
     # be sure to start with a state of nothing finished
     unfinished = np.ones(len(all_paths), dtype=bool)
     eraise_finished_marks(all_paths, function.__name__)
+    if end_time is None:
+        wait_time = 60*60*12  # over ambitious....
+        # no specified end time, means wait half a day
     while (np.any(unfinished) and attempt <= max_attempts
            and may_continue_running(run_condition)):
         # now each segment makes a worker
@@ -369,7 +372,8 @@ def generate_pool(eventWise_path, function, function_args,
             job.start()
             job_list.append(job)
         for job in job_list:
-            wait_time = end_time - time.time()
+            if end_time is not None:
+                wait_time = end_time - time.time()
             job.join(wait_time)
         unfinished = ~check_finished(all_paths, function.__name__)
         if np.any(unfinished):
