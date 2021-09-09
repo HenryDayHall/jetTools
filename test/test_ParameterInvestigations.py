@@ -54,8 +54,8 @@ def test_create_eigenvectors():
         assert len(values[0]) == 0
         assert len(vectors[0]) == 0
         # second event only had one object
-        assert len(values[1]) == 1
-        assert len(vectors[1]) == 1
+        assert len(values[1]) == 0
+        tst.assert_allclose(vectors[1].shape, [1, 0])
         # third event should be totaly seperated
         assert len(values[2]) == 1
         tst.assert_allclose(vectors[2].shape, [2, 1])

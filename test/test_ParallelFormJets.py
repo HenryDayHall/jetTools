@@ -36,7 +36,8 @@ fake_clusters = []
 return_required = False
 time_delay = 1
 def fake_cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
-                            jet_name=None, batch_length=100, silent=False):
+                            jet_name=None, batch_length=100, silent=False,
+                            save_frequency=30):
     time.sleep(time_delay)
     total_dict = {'eventWise': eventWise, 'cluster_algorithm': cluster_algorithm,
                   'dict_jet_params': dict_jet_params, 'jet_name': jet_name,
@@ -61,18 +62,18 @@ def test_worker():
                 pass
             # running with the continue condition should resutl in instant shutdown
             ParallelFormJets._worker(eventWise_path, 'continue', 
-                                     ParallelFormJets.batched_cluster,
+                                     ParallelFormJets.batch_cluster,
                                      FormJets.Spectral, jet_name, 13)
             assert len(fake_clusters) == 0
             # running with progfiling should strill resilt in a profile being made
             ParallelFormJets.worker(eventWise_path, 'continue',
-                                    ParallelFormJets.batched_cluster,
+                                    ParallelFormJets.batch_cluster,
                                     FormJets.Spectral, jet_name, 13)
             assert len(fake_clusters) == 0
             assert os.path.exists(eventWise_path.replace('.parquet', '.prof'))
             # now if we run for 10 seconds we expect less that 11 but more than 7
             ParallelFormJets._worker(eventWise_path, time.time()+10,
-                                     ParallelFormJets.batched_cluster,
+                                     ParallelFormJets.batch_cluster,
                                      FormJets.Spectral, jet_name, 13)
             assert len(fake_clusters) > 7
             assert len(fake_clusters) < 11
@@ -81,8 +82,6 @@ def test_worker():
                 assert fake['cluster_algorithm'] == FormJets.Spectral
                 assert fake['batch_length'] == 13
                 assert len(fake['dict_jet_params']) == 0
-            with pytest.raises(ValueError):
-                ParallelFormJets._worker(eventWise_path, None, FormJets.Spectral, jet_name, {}, 10)
 
     
 
@@ -92,10 +91,10 @@ def test_make_n_working_fragments():
         # should raise a file not found erroj
         with pytest.raises(FileNotFoundError):
             ParallelFormJets.make_n_working_fragments(dir_name, 3, "squibble")
-        # trying to split something that isn't an eventwise shoudl raise a FileNotFoundError
+        # trying to split something that isn't an eventwise shoudl raise a NotADirectoryError
         wrong_path = os.path.join(dir_name, "wrong.ods")
         open(wrong_path, 'w').close()  # equivalent of touch
-        with pytest.raises(FileNotFoundError):
+        with pytest.raises(NotADirectoryError):
             ParallelFormJets.make_n_working_fragments(wrong_path, 3, "flob")
         os.remove(wrong_path)
         # now make a real eventWise to play with
@@ -199,6 +198,7 @@ def fake_worker(eventWise_path, run_condition, function,
                                      Jet_class=jet_class.__name__,
                                      Cluster_parameters=cluster_parameters,
                                      Batch_size=batch_size)
+    ParallelFormJets.mark_finished(eventWise_path, function.__name__)
 
 
 def test_generate_pool():
@@ -226,16 +226,17 @@ def test_generate_pool():
             # now we expect to find a subdirectory containing n_cores - 1 eventWise
             subdir = next(os.path.join(temp_dir, name) for name in os.listdir(temp_dir)
                           if ".parquet" not in name)
-            paths = [os.path.join(subdir, name) for name in os.listdir(subdir)]
+            paths = [os.path.join(subdir, name) for name in os.listdir(subdir)
+                     if Components.EventWise.pottential_file(name)]
             assert len(paths) == n_cores - 1
             # check the ake worker has been run on all of them
             for path in paths:
                 ew = Components.EventWise.from_file(path)
                 tst.assert_allclose(ew.Catto, [2, 3])
-                assert ew.run_condition == end_time
-                assert ew.jet_class == jet_class.__name__
-                assert ew.cluster_parameters["Bark"] == 3
-                assert ew.batch_size == 500
+                assert ew.Run_condition == end_time
+                assert ew.Jet_class == jet_class.__name__
+                assert ew.Cluster_parameters["Bark"] == 3
+                assert ew.Batch_size == 500
             # tidy up
             shutil.rmtree(os.path.split(path)[0])
             # it should work fine with a continue file too
@@ -248,7 +249,8 @@ def test_generate_pool():
             # now we expect to find a subdirectory containing n_cores eventWise
             subdir = next(os.path.join(temp_dir, name) for name in os.listdir(temp_dir)
                           if ".parquet" not in name)
-            paths = [os.path.join(subdir, name) for name in os.listdir(subdir)]
+            paths = [os.path.join(subdir, name) for name in os.listdir(subdir)
+                     if Components.EventWise.pottential_file(name)]
             assert len(paths) == n_cores, \
                 f"paths = {len(paths)}, cores = {n_cores}"
             # check the ake worker has been run on all of them
