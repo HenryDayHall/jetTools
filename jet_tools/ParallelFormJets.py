@@ -1002,8 +1002,8 @@ fix_Spectral7 =  {
 
 scan_Spectral8 = dict(
                         MaxMeanDist=np.linspace(0.5, 0.8, 4),
-                        EigenvalueLimit=np.linspace(0.5, 0.9, 5),
-                        CutoffKNN=[3, 4, 5, 6, 7, 8],
+                        EigenvalueLimit=np.linspace(0.3, 0.7, 5),
+                        CutoffKNN=[3, 4, 5, 6, 7],
                        )
 
 fix_Spectral8 =  {
