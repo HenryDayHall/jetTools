@@ -998,19 +998,19 @@ fix_Spectral7 =  {
 
 scan_Spectral8 = dict(
                         MaxMeanDist=np.linspace(0.5, 0.8, 4),
-                        EigenvalueLimit=np.linspace(0.3, 0.6, 4),
-                        ExpofPTInput=[-2, 0, 2],
+                        EigenvalueLimit=np.linspace(0.5, 0.9, 5),
+                        CutoffKNN=[3, 4, 5, 6, 7, 8],
                        )
 
 fix_Spectral8 =  {
-                  'CutoffKNN': 4,
                   'Sigma': 0.6,
                   'EmbedDistance': 'angular',
                   'EmbedHardness': None,
-                  'ExpofPTAffinity': 0.0,
-                  'ExpofPTEmbedding': 2.0,
-                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTInput': 0.0,
+                  'ExpofPTFormatAffinity': 'genkt',
                   'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
                   'ExpofPTFormatInput': None,
                   'ExpofPhysDistance': 2.0,
                   'Laplacian': 'symmetric',
