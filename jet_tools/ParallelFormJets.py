@@ -1007,11 +1007,37 @@ scan_Spectral8 = dict(
                        )
 
 fix_Spectral8 =  {
+                  'Beta': 0.,
+                  'ClipBeta': 0.1,
                   'Sigma': 0.6,
                   'EmbedDistance': 'angular',
                   'EmbedHardness': None,
                   'ExpofPTInput': 0.0,
-                  'ExpofPTFormatAffinity': 'genkt',
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_Spectral9 = dict(
+                        Beta=[0, 1],
+                        ClipBeta=[1e-5, 1e-2, 0.1, 0.5],
+                       )
+
+fix_Spectral9 =  {
+                  'Sigma': 0.6,
+                  'MaxMeanDist': 0.6,
+                  'EigenvalueLimit': 0.7,
+                  'CutoffKNN': 5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTInput': 0.0,
+                  'ExpofPTFormatAffinity': None,
                   'ExpofPTFormatEmbedding': 'suppressedkt',
                   'ExpofPTEmbedding': 2.,
                   'ExpofPTAffinity': 0.,

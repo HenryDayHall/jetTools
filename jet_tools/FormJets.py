@@ -408,6 +408,28 @@ def dimension_hardness(embedding, pt):
     return np.expand_dims(hardness, -2)
 
 
+def dimension_scaling(eigenvalues, beta, clip_beta):
+    """Calculate the scaling factors of each dimensions of the embedding space.
+    Used to ensure dimensions with lower eigenvalues are larger.
+
+    Parameters
+    ----------
+    eigenvalues : array of floats
+        eigenvalues of the embedding space
+    beta : float
+        power to raise the eigenvectors to
+    clip_beta: float
+        lowest value to clip the eigenvalues to
+
+    Returns
+    -------
+    scale : array of floats
+        the scaling for each dimension
+    """
+    scale = np.clip(eigenvalues, clip_beta, None)**(-beta)
+    return np.expand_dims(scale, -2)
+
+
 def embedding_norm(embedding):
     """Normalise all points in the embedding to length 1.
     Paper that also does this version of distance in embedding space
@@ -474,11 +496,12 @@ def embedding_angular2(embedding, embedding_column=None):
     if embedding_column is None:
         distances2 = scipy.spatial.distance.pdist(embedding, metric='cosine')
         distances2 = scipy.spatial.distance.squareform(distances2)
-        np.fill_diagonal(distances2, np.inf)
     else:
         distances2 = scipy.spatial.distance.cdist(embedding, embedding_column,
                                                   metric='cosine')
     distances2 = np.arccos(1 - distances2)**2
+    if embedding_column is None:
+        np.fill_diagonal(distances2, np.inf)
     return distances2
 
 
@@ -1360,6 +1383,8 @@ class Spectral(Agglomerative):
                       'Sigma': 1.,
                       'EigenvalueLimit': 1.,
                       'CutoffKNN': None,
+                      'Beta': 0.,
+                      'ClipBeta': 1e-5,
                       }
     permited_values = {'MaxMeanDist': Constants.numeric_classes['pdn'],
                        'ExpofPTInput': Constants.numeric_classes['rn'],
@@ -1379,6 +1404,8 @@ class Spectral(Agglomerative):
                        'Sigma': Constants.numeric_classes['pdn'],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'CutoffKNN': [None, Constants.numeric_classes['nn']],
+                       'Beta': Constants.numeric_classes['rn'],
+                       'ClipBeta': Constants.numeric_classes['pdn'],
                        }
     debug_attributes = ["avaliable_mask", "laplacian", "eigenvalues",
                         "embedding", "balenced_embedding"]
@@ -1441,6 +1468,11 @@ class Spectral(Agglomerative):
             self._calc_hardness = dimension_hardness
         else:
             raise NotImplementedError
+
+        if self.Beta == 0:
+            self._calc_scale = return_one
+        else:
+            self._calc_scale = dimension_scaling
 
         if self.EmbedDistance == 'euclidiean':
             self._calc_emb_distance2 = embedding_distance2
@@ -1540,7 +1572,8 @@ class Spectral(Agglomerative):
         self._eigenvalues, self._embedding = eigenvalues, embedding
 
         hardness = self._calc_hardness(embedding, self.Available_PT)
-        balenced = hardness * embedding_norm(embedding)
+        scale = self._calc_scale(eigenvalues, self.Beta, self.ClipBeta)
+        balenced = scale * hardness * embedding_norm(embedding)
         self._balenced_embedding = np.empty((self._ints.shape[0],
                                              balenced.shape[1]),
                                             dtype=float)
