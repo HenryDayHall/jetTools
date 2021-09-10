@@ -1048,7 +1048,7 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
         for name in sorted(set(jet_names)):
             row = [name, name.split("Jet", 1)[0], eventWise_name]
             for part in variable_cols + score_cols:
-                value = getattr(eventWise, f"{name}_{part}", np.nan)
+                value = getattr(eventWise, f"{name}_{part}", "Undefined")
                 row.append(value)
             table.append(row)
     table = StringyArray(table)
@@ -1792,6 +1792,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         signal mass lost values in the slice
     image_bg : array of floats
         background contamination values in the slice
+    image_mult : array of floats
+        signal jet multiplicity values in the slice
     combined : array of floats
         combined loss value sin the slice
     show_params : list of 2 strings
@@ -1857,6 +1859,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     # make the images
     image_sg = np.full(tuple(len(val) for val in distinct_values), np.nan)
     image_bg = np.full(tuple(len(val) for val in distinct_values), np.nan)
+    mult_index = all_cols.index("AveSeperateJets")
+    image_mult = np.full(tuple(len(val) for val in distinct_values), np.nan)
     x_values = np.array(table[:, show_indices[0]].tolist())
     y_values = np.array(table[:, show_indices[1]].tolist())
     for x, x_val in enumerate(distinct_values[0]):
@@ -1866,11 +1870,12 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
             matches = matches_x*matches_y
             image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
+            image_mult[x, y] = np.nanmean(table[matches, mult_index].tolist())
     #combined = np.sqrt(0.73*image_bg**2 + image_sg**2)
     combined = np.sqrt(1.*image_bg**2 + image_sg**2)
     show_mappings = [{v:i for i, v in enumerate(dis)}
                      for dis in distinct_values]
-    return image_sg, image_bg, combined, show_params, show_mappings
+    return image_sg, image_bg, image_mult, combined, show_params, show_mappings
 
 
 def make_label(content):
@@ -1897,8 +1902,8 @@ def make_label(content):
     return f"{content:.3g}"
         
 
-def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
-                 x_mapping=None, y_mapping=None):
+def plot_heatmap(ax, image, x_name=None, y_name=None,
+                 x_mapping=None, y_mapping=None, **kwargs):
     """
     Plot a 2d slice of loss.
 
@@ -1908,10 +1913,6 @@ def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
         axis on which to plot
     image : array of floats
         values to plot
-    vmin : float
-        minimum for colourbar
-    vmax : float
-        maximum for colourbar
     x_name : string
         label for the x axis
          (Default value = None)
@@ -1924,6 +1925,8 @@ def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
     y_mapping : dict
         tick labels for the y axis
          (Default value = None)
+    **kwargs : dict,
+        all passed to imshow
 
     Returns
     -------
@@ -1931,7 +1934,7 @@ def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
         the plotted heatmap for constructing colourbars
 
     """
-    img = ax.imshow(image.T, aspect='auto', origin='lower', vmin=vmin, vmax=vmax)
+    img = ax.imshow(image.T, aspect='auto', origin='lower', **kwargs)
     if x_mapping is not None:
         ax.set_xticks(sorted(x_mapping.values()))
         try:
@@ -2030,7 +2033,7 @@ def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=
     """
     all_cols, variable_cols, score_cols, table =\
             tabulate_matching_scores(eventWise, jet_name_base)
-    image_sg, image_bg, combined, show_names, show_mappings = project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table)
+    image_sg, image_bg, _, combined, show_names, show_mappings = project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table)
     images = [image_sg, combined, image_bg]
     titles = ["Signal lost", "Euclidien combination", "Background loss"]
 
@@ -2043,7 +2046,8 @@ def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=
     x_mapping, y_mapping = show_mappings
     x_name, y_name = show_names
     for ax, img, title in zip(ax_arr, images, titles):
-        img = plot_heatmap(ax, img, vmin, vmax, x_name, y_name, x_mapping, y_mapping)
+        img = plot_heatmap(ax, img, x_name, y_name, x_mapping, y_mapping,
+                           vmin=vmin, vmax=vmax)
         ax.set_title(title)
     plt.colorbar(img, ax=ax_arr[1])
 
@@ -2096,7 +2100,7 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     
     single_width = 2
     single_height = 2
-    spacing = 0.5
+    spacing = 1.5
     fig_width = single_width*num_vars*2 + spacing*3
     fig_height = single_height*num_vars + spacing*2
     single_width /= fig_width
@@ -2107,6 +2111,7 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     bg_axes = []
     sig_axes = []
     combined_axes = []
+    multiplicity_axes = []
 
     # get left hand coordinates
     lefts = np.arange(0, single_width*num_vars*2+0.1, single_width)
@@ -2118,10 +2123,9 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
     bottoms += vertical_space
-    comb_vmin, comb_vmax = 2.3, 3.3
-    comb_vmin, comb_vmax = 0., 10.
-    vmin, vmax = 1., 3.3
-    vmin, vmax = 0., 10.
+    sig_bg_kwargs = {'vmin': 0., 'vmax': 10., 'cmap':'spring'}
+    combined_kwargs = {'vmin': 0., 'vmax': 10., 'cmap': 'summer'}
+    multiplicity_kwargs = {'vmin': 0., 'vmax': 4., 'cmap': 'autumn'}
     comb_min = np.inf
     comb_max = 0
     for var_index1 in range(num_vars):
@@ -2129,6 +2133,7 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
         bg_axes.append([])
         sig_axes.append([])
         combined_axes.append([])
+        multiplicity_axes.append([])
         for var_index2 in range(var_index1):
             print(f"\t{show_names[var_index2]} ({var_index1}/{num_vars}), ({var_index2}/{var_index1})")
             # background axis
@@ -2162,6 +2167,13 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
             sig_ax = fig.add_axes([sig_left, sig_bottom, single_width, single_height],
                                  sharex=sg_share_x_with, sharey=sg_share_y_with)
             sig_axes[-1].append(sig_ax)
+            # multiplicity axis
+            multiplicity_left = lefts[num_vars + var_index2]
+            multiplicity_bottom = bottoms[num_vars - 1 - var_index1]
+            multiplicity_ax = fig.add_axes([multiplicity_left, multiplicity_bottom,
+                                            single_width, single_height],
+                                           sharex=bg_ax, sharey=bg_ax)
+            multiplicity_axes[-1].append(multiplicity_ax)
 
             # combined axis
             combined_left = lefts[num_vars + var_index1]
@@ -2173,25 +2185,38 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
             # generate and fill data
             show_here = show_names[var_index1], show_names[var_index2]
             print_best = (var_index1 == 1) * (var_index2 == 0)
-            (image_sg, image_bg, combined,
+            (image_sg, image_bg, image_mult, combined,
              show_here, show_mappings) =\
                      project_2d(show_here, best_slice,
                                 all_cols, variable_cols, score_cols, table,
                                 print_best=print_best)
             comb_min = min(comb_min, np.nanmin(combined))
             comb_max = max(comb_max, np.nanmax(combined))
-            for img in [image_sg, image_bg, combined]:
-                np.clip(img, vmin, vmax, out=img)
+            np.clip(image_sg, sig_bg_kwargs['vmin'], sig_bg_kwargs['vmax'],
+                    out=image_sg)
+            np.clip(image_bg, sig_bg_kwargs['vmin'], sig_bg_kwargs['vmax'],
+                    out=image_bg)
+            np.clip(image_mult, multiplicity_kwargs['vmin'],
+                    multiplicity_kwargs['vmax'],
+                    out=image_mult)
+            np.clip(combined, combined_kwargs['vmin'], combined_kwargs['vmax'],
+                    out=combined)
             # only give ticks/labels on the diagonals
             v1_mapping, v2_mapping = show_mappings
             #v1_name, v2_name = show_here
             v1_name, v2_name = None, None
-            plot_heatmap(sig_ax, image_sg, vmin, vmax,
-                         v1_name, v2_name, v1_mapping, v2_mapping)
-            bg_img = plot_heatmap(bg_ax, image_bg.T, vmin, vmax,
-                         v2_name, v1_name, v2_mapping, v1_mapping)
-            comb_img = plot_heatmap(combined_ax, combined, comb_vmin, comb_vmax,
-                               v1_name, v2_name, v1_mapping, v2_mapping)
+            plot_heatmap(sig_ax, image_sg,
+                         v1_name, v2_name, v1_mapping, v2_mapping,
+                         **sig_bg_kwargs)
+            bg_img = plot_heatmap(bg_ax, image_bg.T, 
+                         v2_name, v1_name, v2_mapping, v1_mapping,
+                         **sig_bg_kwargs)
+            mult_img = plot_heatmap(multiplicity_ax, image_mult.T, 
+                         v2_name, v1_name, v2_mapping, v1_mapping,
+                         **multiplicity_kwargs)
+            comb_img = plot_heatmap(combined_ax, combined,
+                               v1_name, v2_name, v1_mapping, v2_mapping,
+                               **combined_kwargs)
             
             # which ticks should each axis have
             diagonal = abs(var_index1 - var_index2) == 1
@@ -2206,6 +2231,11 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
                                left=diagonal, right=var_index1==num_vars-1,
                                labeltop=var_index2==0, labelbottom=diagonal,
                                labelleft=diagonal, labelright=var_index1==num_vars-1)
+            multiplicity_ax.tick_params(**common_params,
+                              top=diagonal, bottom=var_index1==num_vars-1,
+                              left=var_index2==0, right=diagonal,
+                              labeltop=diagonal, labelbottom=var_index1==num_vars-1,
+                              labelleft=var_index2==0, labelright=diagonal)
             combined_ax.tick_params(**common_params,
                                top=var_index2==0, bottom=diagonal,
                                left=diagonal, right=var_index1==num_vars-1,
@@ -2230,8 +2260,15 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
         ax.text(0.5, 0.5, name, **text_params)
     # finally add a colourbar for the signal
     cbar_height = min(3, num_vars-1)*single_height
-    colourbar_ax = fig.add_axes([lefts[num_vars], bottoms[0], single_width/5, cbar_height])
-    cbar = plt.colorbar(comb_img, cax=colourbar_ax)
+    cbar_width = horizonal_space/4
+    sig_bg_colourbar_ax = fig.add_axes([0.5*cbar_width, bottoms[0], cbar_width, cbar_height])
+    cbar = plt.colorbar(bg_img, cax=sig_bg_colourbar_ax)
+    mult_colourbar_ax = fig.add_axes([lefts[num_vars]-cbar_width*3,
+                                      bottoms[0], cbar_width, cbar_height])
+    cbar = plt.colorbar(mult_img, cax=mult_colourbar_ax)
+    comb_colourbar_ax = fig.add_axes([lefts[num_vars*2]+1.5*cbar_width,
+                                      bottoms[0], cbar_width, cbar_height])
+    cbar = plt.colorbar(comb_img, cax=comb_colourbar_ax)
     #cbar.set_label('Loss (GeV)', rotation=270)
     print(f"Combined minimum = {comb_min}, Combined maximum = {comb_max}")
 
@@ -2326,7 +2363,7 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None,
             # generate and fill data
             show_here = show_names[var_index1], show_names[var_index2]
             print_best = (var_index1 == 1) * (var_index2 == 0)
-            (image_sg, image_bg, combined,
+            (image_sg, image_bg, image_mult, combined,
              show_here, show_mappings) =\
                      project_2d(show_here, best_slice,
                                 all_cols, variable_cols, score_cols, table,

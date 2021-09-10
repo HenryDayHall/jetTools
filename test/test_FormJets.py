@@ -431,6 +431,19 @@ def test_embedding_space():
     tst.assert_allclose(rhs, lhs)
     vals, vectors = FormJets.embedding_space(laplacian, max_eigval=0.1)
     assert np.all(vals < 0.1)
+    # if the laplacien is two disconnected subgraphs,
+    # then there shoudl be two 0 eigenvalues
+    laplacian = np.zeros((4, 4))
+    np.fill_diagonal(laplacian, 1)
+    laplacian[[0, 1, 2, 3], [1, 0, 3, 2]] = -1
+    vals, vectors = FormJets.embedding_space(laplacian, max_eigval=0.1)
+    tst.assert_allclose(vals[0], 0., atol=1e-4)
+    tst.assert_allclose(vectors[[0, 2], 0], vectors[[1, 3], 0])
+    vals, vectors = FormJets.embedding_space(laplacian, num_dims=1)
+    tst.assert_allclose(vals[0], 0., atol=1e-4)
+    tst.assert_allclose(vectors[[0, 2], 0], vectors[[1, 3], 0])
+
+
 
     
 def test_dimension_hardness():
@@ -502,7 +515,22 @@ def test_embedding_distance2():
                         np.array([[np.inf, 9+16, 25+1],
                                   [9+16, np.inf, 4+1],
                                   [25+1, 4+1, np.inf]]))
-    
+
+
+def test_embedding_angular2():
+    embedding = np.array([[0., 1.],
+                          [0., 2.],
+                          [1., 0.],
+                          [0., -1]])
+    out = FormJets.embedding_angular2(embedding)
+    tst.assert_allclose(out, 
+                        np.array([[np.inf, 0., np.pi/2, np.pi],
+                                  [0., np.inf, np.pi/2, np.pi],
+                                  [np.pi/2, np.pi/2, np.inf, np.pi/2],
+                                  [np.pi, np.pi, np.pi/2, np.inf]])**2)
+
+
+
 
 # class Agglomerative
 
