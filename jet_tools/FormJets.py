@@ -311,6 +311,9 @@ def normalised_laplacian(affinities, norm_by):
         norm_by_invhalf = np.linalg.inv(np.sqrt(norm_by))
     laplacian = np.matmul(norm_by_invhalf, np.matmul(laplacian,
                                                      norm_by_invhalf))
+    # if the affinity contians disconeccted particles,
+    # there will be nan in the laplacian
+    np.nan_to_num(laplacian, copy=False)
     return laplacian
 
 
