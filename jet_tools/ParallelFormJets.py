@@ -1027,12 +1027,12 @@ fix_Spectral8 =  {
 scan_Spectral9 = dict(
                         Sigma=np.linspace(0.5, 1., 6),
                         ExpofPTInput=[-1, 0, 1],
+                        MaxMeanDist=[0.7, 0.8],
                        )
 
 fix_Spectral9 =  {
                   'Beta': 0.,
                   'ClipBeta': 0.1,
-                  'MaxMeanDist': 0.6,
                   'EigenvalueLimit': 0.7,
                   'CutoffKNN': 5,
                   'EmbedDistance': 'angular',
