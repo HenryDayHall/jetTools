@@ -605,7 +605,7 @@ def list_scan_parameters(scan_parameters, fix_parameters=None):
         fix_parameters = {}
     else:
         for name in fix_parameters:
-            assert name not in scan_parameters
+            assert name not in scan_parameters, name
     scan_list = []
     for values in itertools.product(*ordered_values):
         scan = dict(zip(key_order, values))
@@ -1025,23 +1025,23 @@ fix_Spectral8 =  {
 
 
 scan_Spectral9 = dict(
-                        Beta=[0, 1],
-                        ClipBeta=[1e-5, 1e-2, 0.1, 0.5],
+                        Sigma=np.linspace(0.5, 1., 6),
+                        ExpofPTInput=[-1, 0, 1],
+                        MaxMeanDist=[0.7, 0.8],
                        )
 
 fix_Spectral9 =  {
-                  'Sigma': 0.6,
-                  'MaxMeanDist': 0.6,
+                  'Beta': 0.,
+                  'ClipBeta': 0.1,
                   'EigenvalueLimit': 0.7,
                   'CutoffKNN': 5,
                   'EmbedDistance': 'angular',
                   'EmbedHardness': None,
-                  'ExpofPTInput': 0.0,
                   'ExpofPTFormatAffinity': None,
                   'ExpofPTFormatEmbedding': 'suppressedkt',
                   'ExpofPTEmbedding': 2.,
                   'ExpofPTAffinity': 0.,
-                  'ExpofPTFormatInput': None,
+                  'ExpofPTFormatInput': 'genkt',
                   'ExpofPhysDistance': 2.0,
                   'Laplacian': 'symmetric',
                   'PhyDistance': 'angular',
@@ -1061,7 +1061,7 @@ def tabulate_fragments(eventWise_paths):
     all_cols, var_cols, _, table = \
         CompareClusters.tabulate_scores(eventWise_paths, score_cols=[])
     if len(table):
-        jet_names = table[:, all_cols.index('jet_name')]
+        jet_names = list(table[:, all_cols.index('jet_name')])
         single_mask = [name not in jet_names[:i]
                        for i, name in enumerate(jet_names)]
         table = table[single_mask]
