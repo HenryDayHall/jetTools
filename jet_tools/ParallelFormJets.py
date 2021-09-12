@@ -1,4 +1,5 @@
 from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets, FormJetInputs, RemovePileup, MassPeaks
+import traceback
 import jet_tools
 import time
 import csv
@@ -101,6 +102,7 @@ def _worker(eventWise_path, run_condition, function,
         except Exception as e:
             print(f"Error when calling {function.__name__} " +
                   f"with {eventWise_path} message;\n {e}")
+            print(traceback.format_exc())
             return False
     if not finished:
         message = f"Didn't finish calls to {function.__name__} "
@@ -1042,6 +1044,53 @@ fix_Spectral9 =  {
                   'ExpofPTEmbedding': 2.,
                   'ExpofPTAffinity': 0.,
                   'ExpofPTFormatInput': 'genkt',
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_Spectral10 = dict(
+                        Sigma=np.linspace(0.7, 1.2, 6),
+                        MaxMeanDist=[0.6, 0.7, 0.8],
+                        CutoffKNN=[4, 5, 6],
+                       )
+
+fix_Spectral10 =  {
+                  'Beta': 0.,
+                  'ClipBeta': 0.1,
+                  'EigenvalueLimit': 0.7,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+scan_Spectral11 = dict(
+                        Sigma=np.linspace(0.7, 1.2, 6),
+                        CutoffKNN=[4, 5, 6],
+                        EigenvalueLimit=[0.6, 0.7, 0.8],
+                       )
+
+fix_Spectral11 =  {
+                'MaxMeanDist': 0.7,
+                  'Beta': 0.,
+                  'ClipBeta': 0.1,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
                   'ExpofPhysDistance': 2.0,
                   'Laplacian': 'symmetric',
                   'PhyDistance': 'angular',
