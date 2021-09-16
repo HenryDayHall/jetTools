@@ -1817,12 +1817,14 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         
     bg_index = all_cols.index("SeperateAveDistanceBG")
     sg_index = all_cols.index("SeperateAveDistanceSignal")
+    mult_index = all_cols.index("AveSeperateJets")
     # if we are taking the best slice remove all other table rows
     if best_slice:
         #combined2 = (0.73*np.array(ak.to_list(table[:, bg_index]))**2 +
         #             np.array(ak.to_list(table[:, sg_index]))**2)
-        combined2 = (1.*np.array(ak.to_list(table[:, bg_index]))**2 +
-                     np.array(ak.to_list(table[:, sg_index]))**2)
+        combined2 = ((1.*np.array(ak.to_list(table[:, bg_index]))**2 +
+                     np.array(ak.to_list(table[:, sg_index]))**2)/
+                     np.array(ak.to_list(table[:, mult_index])))
         if isinstance(best_slice, bool):
             best_idx = np.nanargmin(combined2.tolist())
         elif isinstance(best_slice, dict):
@@ -1859,7 +1861,6 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
     # make the images
     image_sg = np.full(tuple(len(val) for val in distinct_values), np.nan)
     image_bg = np.full(tuple(len(val) for val in distinct_values), np.nan)
-    mult_index = all_cols.index("AveSeperateJets")
     image_mult = np.full(tuple(len(val) for val in distinct_values), np.nan)
     x_values = np.array(table[:, show_indices[0]].tolist())
     y_values = np.array(table[:, show_indices[1]].tolist())
@@ -1872,7 +1873,7 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
             image_mult[x, y] = np.nanmean(table[matches, mult_index].tolist())
     #combined = np.sqrt(0.73*image_bg**2 + image_sg**2)
-    combined = np.sqrt(1.*image_bg**2 + image_sg**2)
+    combined = np.sqrt(1.*image_bg**2 + image_sg**2)/image_mult
     show_mappings = [{v:i for i, v in enumerate(dis)}
                      for dis in distinct_values]
     return image_sg, image_bg, image_mult, combined, show_params, show_mappings
