@@ -133,9 +133,7 @@ def get_series(eventWise, fixed_params, vary_param, tag_index, name_start=""):
     sorted_values = CompareClusters.generic_sort(vary_values)
     order = [values_dict[v] for v in sorted_values]
     jet_names = table[order, all_cols.index("jet_name")]
-    jet_indices = [next((i for i, t in enumerate(getattr(eventWise, name + "_Tags"))
-                         if tag_index in t), None)
-                   for name in jet_names]
+    jet_indices = get_jet_index(eventWise, jet_names, tag_index)
     labels = []
     for value in sorted_values:
         if isinstance(value, float):
@@ -143,6 +141,13 @@ def get_series(eventWise, fixed_params, vary_param, tag_index, name_start=""):
         else:
             labels.append(f"{vary_param}={value}")
     return jet_names, jet_indices, labels
+
+
+def get_jet_index(eventWise, jet_names, tag_index):
+    jet_indices = [next((i for i, t in enumerate(getattr(eventWise, name + "_Tags"))
+                         if tag_index in t), None)
+                   for name in jet_names]
+    return jet_indices
 
 
 def get_eigenvalues(eventWise, jet_name):
@@ -181,71 +186,18 @@ def plot_decendants(ax, eventWise, tag_idx, marker):
                edgecolor='r', marker=marker, color=(0, 0, 0, 0))
 
 
-def plot_info(ax, has_pileup, event_n, scan_param, fixed_params):
+def plot_info(ax, has_pileup, event_n, scan_param=None, fixed_params=None):
     PlottingTools.hide_axis(ax)
     text_string = ("With " if has_pileup else "Without ") + "pileup\n"
-    text_string += f"Event number {event_n}, scanning {scan_param}\n\n"
-    for name, value in fixed_params.items():
-        text_string += f"{name:25}= {value}\n"
+    text_string += f"Event number {event_n},"
+    if scan_param is not None:
+        text_string += f"scanning {scan_param}\n\n"
+        for name, value in fixed_params.items():
+            text_string += f"{name:25}= {value}\n"
     ax.text(0, 0, text_string, fontdict={"family": 'monospace'})
 
 
-signal = Components.EventWise.from_file("../megaIgnore/lightHiggs/mini_signal.parquet")
-signal = Components.EventWise.from_file("../megaIgnore/lightHiggs/00_01_signal_fragment/00_01_signal_fragment0.parquet")
-pileup = Components.EventWise.from_file("../megaIgnore/lightHiggs/mini_signal_pileup.parquet")
-
-has_pileup = False
-if has_pileup:
-    ew = pileup
-else:
-    ew = signal
-
-ew.selected_event = 0
-
-scan_variable = "Sigma"
-#params = {'CutoffKNN': None,
-#          'EigenvalueLimit': 0.4,
-#          'EmbedDistance': 'euclidiean',
-#          'EmbedHardness': 'pt',
-#          'ExpofPTAffinity': 0.0,
-#          'ExpofPTEmbedding': 2.0,
-#          'ExpofPTFormatAffinity': None,
-#          'ExpofPTFormatEmbedding': 'suppressedkt',
-#          'ExpofPTFormatInput': None,
-#          'ExpofPTInput': 0.0,
-#          'ExpofPhysDistance': 2.0,
-#          'Laplacian': 'symmetric',
-#          'MaxMeanDist': 0.2,
-#          'PhyDistance': 'angular',
-#          'Sigma': 0.4}
-scan_Spectral7 = dict(
-                        MaxMeanDist=np.linspace(0.5, 0.8, 4),
-                        Sigma=np.linspace(0.5, 1., 6),
-                        CutoffKNN=[2, 4, 6, 8],
-                       )
-
-params = {
-          'Sigma': 0.6,
-          'CutoffKNN': 4,
-          'MaxMeanDist': 0.7,
-          'EigenvalueLimit': 0.5,
-          'EmbedDistance': 'angular',
-          'EmbedHardness': None,
-          'ExpofPTAffinity': 0.0,
-          'ExpofPTEmbedding': 2.0,
-          'ExpofPTFormatAffinity': None,
-          'ExpofPTFormatEmbedding': 'suppressedkt',
-          'ExpofPTFormatInput': None,
-          'ExpofPTInput': 0.0,
-          'ExpofPhysDistance': 2.0,
-          'Laplacian': 'symmetric',
-          'PhyDistance': 'angular',
-          }
-#from best_scan4 import best_params
-#params = best_params
-del params[scan_variable]
-
-def event_pannel(eventWise, has_pileup, scan_variable, fixed_params):
+def event_pannel(eventWise, has_pileup, scan_variable=None, fixed_params=None, jet_names=None):
     n_tags = 4
     fig, rows = plt.subplots(2, n_tags, figsize=(16, 8))
     row = rows[0]
@@ -264,8 +216,12 @@ def event_pannel(eventWise, has_pileup, scan_variable, fixed_params):
     for i in range(n_tags):
         ax = row[i]
         tag_index = eventWise.TagIndex[i]
-        jet_names, jet_indices, labels = get_series(eventWise, fixed_params,
-                                                    scan_variable, tag_index, "Spe")
+        if scan_variable is None:
+            jet_indices = get_jet_index(eventWise, jet_names, tag_index)
+            labels = jet_names
+        else:
+            jet_names, jet_indices, labels = get_series(eventWise, fixed_params,
+                                                        scan_variable, tag_index, "Spe")
         plot_background(ax, eventWise)
         ring_series(ax, eventWise, jet_names, jet_indices, labels)
     leg = ax.legend()
@@ -275,4 +231,60 @@ def event_pannel(eventWise, has_pileup, scan_variable, fixed_params):
     plt.subplots_adjust(top=0.95, bottom=0.07, left=0.05,
                         right=0.97, hspace=0.2, wspace=0.2)
 
-event_pannel(ew, has_pileup, scan_variable, params)
+
+if __name__ == "__main__":
+    signal = Components.EventWise.from_file("../megaIgnore/lightHiggs/mini_signal.parquet")
+    signal = Components.EventWise.from_file("../megaIgnore/lightHiggs/00_01_signal_fragment/00_01_signal_fragment0.parquet")
+    pileup = Components.EventWise.from_file("../megaIgnore/lightHiggs/mini_signal_pileup.parquet")
+
+    has_pileup = False
+    if has_pileup:
+        ew = pileup
+    else:
+        ew = signal
+
+    ew.selected_event = 0
+
+    scan_variable = "Sigma"
+    #params = {'CutoffKNN': None,
+    #          'EigenvalueLimit': 0.4,
+    #          'EmbedDistance': 'euclidiean',
+    #          'EmbedHardness': 'pt',
+    #          'ExpofPTAffinity': 0.0,
+    #          'ExpofPTEmbedding': 2.0,
+    #          'ExpofPTFormatAffinity': None,
+    #          'ExpofPTFormatEmbedding': 'suppressedkt',
+    #          'ExpofPTFormatInput': None,
+    #          'ExpofPTInput': 0.0,
+    #          'ExpofPhysDistance': 2.0,
+    #          'Laplacian': 'symmetric',
+    #          'MaxMeanDist': 0.2,
+    #          'PhyDistance': 'angular',
+    #          'Sigma': 0.4}
+    scan_Spectral7 = dict(
+                            MaxMeanDist=np.linspace(0.5, 0.8, 4),
+                            Sigma=np.linspace(0.5, 1., 6),
+                            CutoffKNN=[2, 4, 6, 8],
+                           )
+
+    params = {
+              'Sigma': 0.6,
+              'CutoffKNN': 4,
+              'MaxMeanDist': 0.7,
+              'EigenvalueLimit': 0.5,
+              'EmbedDistance': 'angular',
+              'EmbedHardness': None,
+              'ExpofPTAffinity': 0.0,
+              'ExpofPTEmbedding': 2.0,
+              'ExpofPTFormatAffinity': None,
+              'ExpofPTFormatEmbedding': 'suppressedkt',
+              'ExpofPTFormatInput': None,
+              'ExpofPTInput': 0.0,
+              'ExpofPhysDistance': 2.0,
+              'Laplacian': 'symmetric',
+              'PhyDistance': 'angular',
+              }
+    #from best_scan4 import best_params
+    #params = best_params
+    del params[scan_variable]
+    event_pannel(ew, has_pileup, scan_variable, params)
