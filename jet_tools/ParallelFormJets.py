@@ -341,8 +341,8 @@ def generate_pool(eventWise_path, function, function_args,
         else:
             return
     # work out how many threads
-    # cap this out at 20, more seems to create a performance hit
-    n_threads = min(multiprocessing.cpu_count()-leave_one_free, 10)
+    # cap this out at 9, you can't have more than 9 tasks on the serial parition
+    n_threads = min(multiprocessing.cpu_count()-leave_one_free, 9)
     if n_threads < 1:
         n_threads = 1
     if isinstance(eventWise_path, list):
@@ -629,8 +629,7 @@ def create_scan_lists(eventWise_path, jet_class,
         jet_class_name = jet_class.__name__
     all_cols, var_cols, table = tabulate_fragments(eventWise_path)
     if len(table):
-        existing_names = [CompareClusters.restring(name)
-                          for name in table[:, all_cols.index("jet_name")]]
+        existing_names = table[:, all_cols.index("jet_name")]
         for params in full_param_list:
             matches = CompareClusters.filter_matching(all_cols, table, params)
             if not np.any(matches):
