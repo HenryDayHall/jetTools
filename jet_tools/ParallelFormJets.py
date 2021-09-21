@@ -1003,8 +1003,8 @@ fix_Spectral7 =  {
 
 
 scan_Spectral8 = dict(
-                        MaxMeanDist=np.linspace(0.5, 0.8, 4),
-                        EigenvalueLimit=np.linspace(0.3, 0.7, 5),
+                        MaxMeanDist=np.linspace(0.1, 0.4, 4),
+                        EigenvalueLimit=np.linspace(0.4, 0.7, 4),
                         CutoffKNN=[3, 4, 5, 6, 7],
                        )
 
@@ -1017,7 +1017,7 @@ fix_Spectral8 =  {
                   'ExpofPTInput': 0.0,
                   'ExpofPTFormatAffinity': None,
                   'ExpofPTFormatEmbedding': 'suppressedkt',
-                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTEmbedding': 10,
                   'ExpofPTAffinity': 0.,
                   'ExpofPTFormatInput': None,
                   'ExpofPhysDistance': 2.0,
@@ -1096,6 +1096,168 @@ fix_Spectral11 =  {
                   'PhyDistance': 'angular',
                   }
 
+
+scan_Spectral12 = dict(
+                        Sigma=np.linspace(0.7, 1.2, 6),
+                        Beta=np.linspace(0., 2., 5),
+                        ClipBeta=[1e-5, 0.01, 0.1, 0.5]
+                       )
+
+fix_Spectral12 =  {
+                  'CutoffKNN': 5.,
+                  'EigenvalueLimit': 0.6,
+                  'MaxMeanDist': 0.7,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+scan_Spectral13 = dict(
+                        Sigma=np.linspace(0.9, 1.2, 6),
+                        CutoffKNN=[5, 6, 7],
+                        EigenvalueLimit=[0.8, 0.9, 1.],
+                       )
+
+fix_Spectral13 =  {
+                  'Beta': 0.5,
+                  'ClipBeta': 1e-5,
+                  'MaxMeanDist': 0.8,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+scan_Spectral14 = dict(
+                        Beta=np.linspace(0.1, 0.8, 8),
+                        MaxMeanDist=np.linspace(0.5, 0.9, 5)
+                       )
+
+fix_Spectral14 =  {
+                  'Sigma': 1.,
+                  'CutoffKNN': 9,
+                  'EigenvalueLimit': 1.,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+scan_Spectral15 = dict(
+                        MaxMeanDist=np.linspace(0.5, 1.2, 5),
+                        CutoffKNN=[7,8,9,10],
+                       )
+
+fix_Spectral15 =  {
+                  'Beta': 0,
+                  'Sigma': 1.,
+                  'EigenvalueLimit': 1.,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_Spectral16a = dict(
+                        MaxMeanDist=np.linspace(0.9, 1.2, 5),
+                        Sigma=np.linspace(0.6, 1., 5),
+                       )
+
+fix_Spectral16a =  {
+                  'CutoffKNN': 5,
+                  'Beta': 0,
+                  'EigenvalueLimit': 0.2,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_Spectral16b = dict(
+                        MaxMeanDist=np.linspace(0.9, 1.2, 5),
+                        CutoffKNN=[4, 5, 6, 7],
+                        EigenvalueLimit=[0.1, 0.2, 0.3, 0.4]
+                       )
+
+fix_Spectral16b =  {
+                  'Sigma': 0.9,
+                  'Beta': 0,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+scan_Spectral16c = dict(
+                        MaxMeanDist=np.linspace(1., 1.6, 4),
+                        CutoffKNN=[4, 5, 6, 7],
+                        Sigma=[0.7, 0.8, 0.9, 1.]
+                       )
+
+fix_Spectral16c =  {
+                  'Beta': 0,
+                  'ClipBeta': 1e-5,
+                  'EigenvalueLimit': 0.2,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTEmbedding': 2.,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
 
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""

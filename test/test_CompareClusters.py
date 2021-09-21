@@ -6,30 +6,8 @@ import pytest
 import numpy as np
 from numpy import testing as tst
 from test.tools import TempTestDir
-from jet_tools import Components, CompareClusters, Constants, JetQuality, TrueTag
+from jet_tools import Components, CompareClusters, Constants, JetQuality, TrueTag, TypeTools
 import unittest.mock
-
-
-def test_is_non_str_iterable():
-    assert CompareClusters.is_non_str_iterable([])
-    assert CompareClusters.is_non_str_iterable([2])
-    assert CompareClusters.is_non_str_iterable(np.ones(3))
-    assert CompareClusters.is_non_str_iterable({4, 5})
-    assert not CompareClusters.is_non_str_iterable("{4, 5}")
-    assert not CompareClusters.is_non_str_iterable(4)
-
-
-def test_soft_equality():
-    assert CompareClusters.soft_equality(1, 1.)
-    assert CompareClusters.soft_equality("dog", "dog")
-    assert not CompareClusters.soft_equality("apples", "oranges")
-    assert not CompareClusters.soft_equality(1., 2.)
-    assert np.all(CompareClusters.soft_equality([1, 2], [1, 2]))
-    assert np.all(CompareClusters.soft_equality(np.array([1., 2.]), [1, 2]))
-    tst.assert_allclose(CompareClusters.soft_equality([1, 2], 1),
-                        [True, False])
-    tst.assert_allclose(CompareClusters.soft_equality(1, [1, 2]),
-                        [True, False])
 
 
 def test_get_best():
@@ -388,8 +366,10 @@ def test_tabulate_scores():
         cat_row = next(i for i, name in enumerate(table[:, all_cols.index("jet_name")])
                        if name == "CatJet")
         use_cols = [all_cols.index("QualityWidth"), all_cols.index("DeltaR"), all_cols.index("AveBGMassRatio")]
-        tst.assert_allclose(table[dog_row, use_cols], [4, .5, np.nan])
-        tst.assert_allclose(table[cat_row, use_cols], [np.inf, np.nan, np.nan])
+        assert np.all(TypeTools.soft_equality(table[dog_row, use_cols],
+                                              [4, .5, "Undefined"]))
+        assert np.all(TypeTools.soft_equality(table[cat_row, use_cols],
+                                              [np.inf, "Undefined", "Undefined"]))
 
 
 def test_make_scale():

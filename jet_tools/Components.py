@@ -7,7 +7,7 @@ import os
 import awkward as ak
 import uproot
 import numpy as np
-from jet_tools import Constants, InputTools
+from jet_tools import Constants, InputTools, TypeTools
 import jet_tools
 import pygit2
 
@@ -460,7 +460,7 @@ class EventWise:
                 return self._column_contents[attr_name][0]
             return self._column_contents[attr_name][0][self.selected_event]
         if attr_name in self.hyperparameter_columns:
-            return self._column_contents[attr_name][0]
+            return TypeTools.restring(self._column_contents[attr_name][0])
         raise AttributeError(f"{self.__class__.__name__} does not have {attr_name}")
 
     def __dir__(self):
