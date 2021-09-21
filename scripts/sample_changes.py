@@ -183,11 +183,11 @@ def plot_eigenvalues_series(ax, eventWise, jet_names, labels, colormap='brg'):
     leg.set_draggable(state=True)
 
 
-def plot_decendants(ax, eventWise, tag_idx, marker):
+def plot_decendants(ax, eventWise, tag_idx, marker, colour='r'):
     all_decendants = FormShower.descendant_idxs(eventWise, tag_idx)
     decendants = sorted(all_decendants.intersection(eventWise.JetInputs_SourceIdx))
     ax.scatter(eventWise.Rapidity[decendants], eventWise.Phi[decendants], 100,
-               edgecolor='r', marker=marker, color=(0, 0, 0, 0))
+               edgecolor=colour, marker=marker, color=(0, 0, 0, 0), label=f"Index={tag_idx}")
 
 
 def plot_info(ax, has_pileup, event_n, scan_param=None, fixed_params=None):

@@ -508,6 +508,47 @@ def embedding_angular2(embedding, embedding_column=None):
     return distances2
 
 
+def mean_distance(distance2_matrix, limit):
+    """ Compare the mean of a symmetric matrix of distances
+    against a specified limit,
+    ignores diagonal entries
+
+    Parameters
+    ----------
+    distance2_matrix : array like
+        square matrix of distances squared
+    limit : float
+        value to compare with
+
+    Returns
+    -------
+    mean_distance : float
+        mean of the distances
+    """
+    distance2 = distance2_matrix[np.tril_indices_from(distance2_matrix, -1)]
+    return np.mean(np.sqrt(distance2)) < limit
+
+
+def min_distance(distance2_matrix, limit):
+    """ Compare the min of a symmetric matrix of distances
+    against a specified limit, ignores diagonal entries
+
+    Parameters
+    ----------
+    distance2_matrix : array like
+        square matrix of distances squared
+    limit : float
+        value to compare with
+
+    Returns
+    -------
+    mean_distance : float
+        mean of the distances
+    """
+    distance2 = distance2_matrix[np.tril_indices_from(distance2_matrix, -1)]
+    return np.sqrt(np.min(distance2)) < limit
+
+
 class Clustering:
     int_columns = ["Label",
                    "Parent", "Child1", "Child2",
@@ -1372,6 +1413,7 @@ class GeneralisedKT(Agglomerative):
 
 class Spectral(Agglomerative):
     default_params = {'MaxMeanDist': 500000.,
+                      'MaxMinDist': None,
                       'ExpofPTInput': 0.,
                       'ExpofPTAffinity': 0.,
                       'ExpofPTEmbedding': 2.,
@@ -1389,7 +1431,8 @@ class Spectral(Agglomerative):
                       'Beta': 0.,
                       'ClipBeta': 1e-5,
                       }
-    permited_values = {'MaxMeanDist': Constants.numeric_classes['pdn'],
+    permited_values = {'MaxMeanDist': [None, Constants.numeric_classes['pdn']],
+                       'MaxMinDist': [None, Constants.numeric_classes['pdn']],
                        'ExpofPTInput': Constants.numeric_classes['rn'],
                        'ExpofPTAffinity': Constants.numeric_classes['rn'],
                        'ExpofPTEmbedding': Constants.numeric_classes['rn'],
@@ -1483,6 +1526,16 @@ class Spectral(Agglomerative):
             self._calc_emb_distance2 = embedding_angular2
         else:
             raise NotImplementedError
+
+        if self.MaxMeanDist is None:
+            self._check_mean_distance = return_one
+        else:
+            self._check_mean_distance = mean_distance
+
+        if self.MaxMinDist is None:
+            self._check_min_distance = return_one
+        else:
+            self._check_min_distance = min_distance
 
     def setup_internal(self):
         """Setup needed for a particular clustering calculation.
@@ -1604,8 +1657,9 @@ class Spectral(Agglomerative):
         if np.sum(self._avaliable_mask) < 2:
             return True
         distances2 = self._distances2[self._2d_avaliable_indices]
-        distances2 = distances2[np.tril_indices_from(distances2, -1)]
-        return np.mean(np.sqrt(distances2)) > self.MaxMeanDist
+        min_result = self._check_min_distance(distances2, self.MaxMinDist)
+        mean_result = self._check_mean_distance(distances2, self.MaxMeanDist)
+        return not (min_result * mean_result)
 
     def update_after_join(self, idx1, idx2, idx_parent):
         """Peform updates to internal data, after combining two particles.
