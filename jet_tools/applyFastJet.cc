@@ -206,7 +206,7 @@ void output_ints(std::ostream& int_file, vector<vector<int>> ints, double R,
                      << algorithm_name << sep
                      << "Columns;" << sep
                      << "pseudojet_id" << sep
-                     << "InputIdx" << sep
+                     << "Label" << sep
                      << "parent_id" << sep
                      << "child1_id" << sep
                      << "child2_id"

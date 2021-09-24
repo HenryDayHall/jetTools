@@ -9,6 +9,7 @@ import numpy as np
 from numpy import testing as tst
 from jet_tools import FormJets
 from jet_tools import Components
+from jet_tools import FastJetPython
 
 
 class SimpleClusterSamples:
@@ -70,7 +71,8 @@ def match_ints(ints1, ints2):
     return order
 
 
-def match_ints_floats(ints1, floats1, ints2, floats2, compare_distance=True, compare_size=True, distance_modifier=1.):
+def match_ints_floats(ints1, floats1, ints2, floats2, compare_distance=True,
+                      compare_size=True, distance_modifier=1.):
     ints_order = match_ints(ints1, ints2)
     floats1 = np.array(floats1)[ints_order]
     floats2 = np.array(floats2)
@@ -1217,4 +1219,61 @@ def test_filter_jets():
         assert 1 in jet_idxs[1]
         assert len(jet_idxs[2]) == 1
         assert 1 in jet_idxs[2]
+
+
+def compare_FastJet_FormJets(floats, deltaR, expofPTInput):
+    """Helper function, that checks that clustering produced
+    by fastjet match the GeneralisedKT answers"""
+    # set distance to 0
+    floats[:, -1] = 0.
+    for i in range(len(floats)):
+        fill_angular(floats[i])
+    # need to keep the eventwise file around
+    with TempTestDir("tst") as dir_name:
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+        set_JetInputs(eventWise, floats)
+        eventWise.selected_event = 0
+        dict_jet_params = {"DeltaR": deltaR, "ExpofPTInput": expofPTInput}
+        genkt = FormJets.GeneralisedKT(eventWise,
+                                       dict_jet_params=dict_jet_params,
+                                       run=True)
+        genkt_labels = [set(jet.Leaf_Label) for jet in genkt.split()]
+        fastjet = FastJetPython.run_applyfastjet(eventWise, deltaR,
+                                                 expofPTInput, "Jet")
+        for jet in fastjet.split():
+            labels = set(jet.Leaf_Label)
+            assert labels in genkt_labels, f"{labels}, not in {genkt_labels}"
+
+
+def test_compare_FastJet_FormJets():
+    floats = SimpleClusterSamples.two_degenerate["floats"]
+    compare_FastJet_FormJets(floats, 0.4, -1)
+    compare_FastJet_FormJets(floats, 0.4, 0)
+    compare_FastJet_FormJets(floats, 0.4, 1)
+
+    floats = SimpleClusterSamples.two_close["floats"]
+    compare_FastJet_FormJets(floats, 0.4, -1)
+    compare_FastJet_FormJets(floats, 0.4, 0)
+    compare_FastJet_FormJets(floats, 0.4, 1)
+
+    floats = SimpleClusterSamples.two_oposite["floats"]
+    compare_FastJet_FormJets(floats, 0.4, -1)
+    compare_FastJet_FormJets(floats, 0.4, 0)
+    compare_FastJet_FormJets(floats, 0.4, 1)
+
+    num_random_trials = 100
+    permitted_mistakes = 2
+    found_mistakes = 0
+    num_particles = 10
+    for i in range(num_random_trials):
+        floats = np.random.rand(num_particles,
+            len(FormJets.GeneralisedKT.float_columns))*10
+        for exp in [-1, 0, 1]:
+            try:
+                compare_FastJet_FormJets(floats, 0.4, exp)
+            except AssertionError as e:
+                print(f"Missmatch with fastjet;\n{floats}")
+                found_mistakes += 1
+                if found_mistakes > permitted_mistakes:
+                    raise e
 
