@@ -1023,9 +1023,10 @@ class Agglomerative(Clustering):
         if not self._avaliable_idxs:
             return
         self.setup_internal()
-        idx1, idx2 = self.chose_pair()
-        while not self.stopping_condition(idx1, idx2):
+        while self._avaliable_idxs:
             idx1, idx2 = self.chose_pair()
+            if self.stopping_condition(idx1, idx2):
+                break
             self.step(idx1, idx2)
 
     def debug_run(self):
@@ -1033,11 +1034,10 @@ class Agglomerative(Clustering):
         self.setup_internal()
         self.debug_data = {name: [np.copy(getattr(self, '_' + name))]
                            for name in self.debug_attributes}
-        if not self._avaliable_idxs:
-            return
-        idx1, idx2 = self.chose_pair()
-        while not self.stopping_condition(idx1, idx2):
+        while self._avaliable_idxs:
             idx1, idx2 = self.chose_pair()
+            if self.stopping_condition(idx1, idx2):
+                break
             self.step(idx1, idx2)
             for name in self.debug_data:
                 self.debug_data[name].append(
@@ -1360,7 +1360,7 @@ class GeneralisedKT(Agglomerative):
         angular_distances2 = self._calc_distances2(self.Available_Rapidity,
                                                    self.Available_Phi)
         self._DeltaR2 = self.DeltaR**2
-        np.fill_diagonal(angular_distances2, self._DeltaR2)
+        np.fill_diagonal(angular_distances2, np.inf)
         # the distances2 array should be large enough to
         # evenually take all nodes
         self._distances2 = np.empty((self._ints.shape[0], self._ints.shape[0]),
@@ -1382,7 +1382,7 @@ class GeneralisedKT(Agglomerative):
         : bool
             True if the clustering should stop now, else False.
         """
-        return not self._avaliable_idxs
+        return self._distances2[idx1, idx2] >= self._DeltaR2
 
     def update_after_join(self, idx1, idx2, idx_parent):
         """Peform updates to internal data, after combining two particles.
@@ -1402,7 +1402,7 @@ class GeneralisedKT(Agglomerative):
             self.Available_Rapidity, self.Available_Phi,
             new_rapidity, new_phi)
         masked_idx_parent = self._avaliable_idxs.index(idx_parent)
-        new_angular_distance2[masked_idx_parent] = self._DeltaR2
+        new_angular_distance2[masked_idx_parent] = np.inf
         new_pt = self.PT[[idx_parent]]
         new_kt_factor2 = self._calc_input_pt(
             self.ExpofPTInput, self.Available_PT, new_pt)**2

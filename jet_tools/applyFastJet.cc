@@ -257,7 +257,7 @@ int main(int argc, char * argv[]) {
     }
    double R = atof(argv[1]);
    int algorithm = atoi(argv[2]);
-   string algorithm_name = algorithm == 0 ? "kt_algorithm" : (algorithm == 1 ? "antikt_algorithm" : "cambridge_algorithm");
+   string algorithm_name = algorithm == 1 ? "kt_algorithm" : (algorithm == -1 ? "antikt_algorithm" : "cambridge_algorithm");
     vector<double> a;  // store the inputs
 
     std::string dir_name;  // needed for file output too
