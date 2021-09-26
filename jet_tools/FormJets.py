@@ -814,7 +814,8 @@ class Clustering:
         The integer columns are simply returned as numpy arrays.
         """
         if attr_name.startswith("Leaf_"):
-            mask = self._ints[:, self._col_num["Child1"]] == -1
+            mask = ((self._ints[:, self._col_num["Child1"]] == -1) *
+                    (self._ints[:, self._col_num["Label"]] != -1))
             return getattr(self, attr_name[5:])[mask]
         if attr_name.startswith("Available_"):
             return getattr(self, attr_name[10:])[self._avaliable_idxs]
@@ -1023,9 +1024,10 @@ class Agglomerative(Clustering):
         if not self._avaliable_idxs:
             return
         self.setup_internal()
-        idx1, idx2 = self.chose_pair()
-        while not self.stopping_condition(idx1, idx2):
+        while True:
             idx1, idx2 = self.chose_pair()
+            if self.stopping_condition(idx1, idx2):
+                break
             self.step(idx1, idx2)
 
     def debug_run(self):
@@ -1033,11 +1035,10 @@ class Agglomerative(Clustering):
         self.setup_internal()
         self.debug_data = {name: [np.copy(getattr(self, '_' + name))]
                            for name in self.debug_attributes}
-        if not self._avaliable_idxs:
-            return
-        idx1, idx2 = self.chose_pair()
-        while not self.stopping_condition(idx1, idx2):
+        while self._avaliable_idxs:
             idx1, idx2 = self.chose_pair()
+            if self.stopping_condition(idx1, idx2):
+                break
             self.step(idx1, idx2)
             for name in self.debug_data:
                 self.debug_data[name].append(
@@ -1382,7 +1383,7 @@ class GeneralisedKT(Agglomerative):
         : bool
             True if the clustering should stop now, else False.
         """
-        return not self._avaliable_idxs
+        return len(self._avaliable_idxs) < 2
 
     def update_after_join(self, idx1, idx2, idx_parent):
         """Peform updates to internal data, after combining two particles.

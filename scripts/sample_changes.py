@@ -1,7 +1,7 @@
 import numpy as np
 from matplotlib.ticker import MaxNLocator
 from matplotlib import pyplot as plt
-from jet_tools import Components, CompareClusters, FormJets, PlottingTools, FormShower
+from jet_tools import Components, CompareClusters, FormJets, PlottingTools, FormShower, TypeTools
 import shapely
 import alphashape
 import descartes
@@ -122,7 +122,7 @@ def ring_series(ax, eventWise, jet_names, jet_indices, labels, colormap='brg'):
 
 def get_series(eventWise, fixed_params, vary_param, tag_index, name_start=""):
     all_cols, var_cols, score_cols, table = CompareClusters.tabulate_scores(eventWise)
-    name_mask = [CompareClusters.restring(name).startswith(name_start)
+    name_mask = [TypeTools.restring(name).startswith(name_start)
                  for name in table[:, all_cols.index("jet_name")]]
     table = table[name_mask]
     mask = CompareClusters.filter_matching(all_cols, table, approx=fixed_params)
@@ -169,7 +169,7 @@ def plot_eigenvalues_series(ax, eventWise, jet_names, labels, colormap='brg'):
     colours = cm(np.linspace(0, 1, len(jet_names)))
     widths = np.linspace(20, 100, len(jet_names))
     for i, name in enumerate(jet_names):
-        name = CompareClusters.restring(name)
+        name = TypeTools.restring(name)
         if "Spectral" not in name:
             continue
         eigenvalues = get_eigenvalues(eventWise, name)

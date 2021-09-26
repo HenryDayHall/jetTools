@@ -1635,8 +1635,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
         #combined2 = (0.73*np.array(ak.to_list(table[:, bg_index]))**2 +
         #             np.array(ak.to_list(table[:, sg_index]))**2)
         combined = (np.sqrt(1.*np.array(ak.to_list(table[:, bg_index]))**2 +
-                     np.array(ak.to_list(table[:, sg_index]))**2)/
-                     np.sqrt(np.array(ak.to_list(table[:, mult_index]))))
+                     np.array(ak.to_list(table[:, sg_index]))**2))#/
+                     #np.sqrt(np.array(ak.to_list(table[:, mult_index]))))
         if isinstance(best_slice, bool):
             best_idx = np.nanargmin(combined.tolist())
         elif isinstance(best_slice, dict):
@@ -1686,7 +1686,7 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
             image_mult[x, y] = np.nanmean(table[matches, mult_index].tolist())
     #combined = np.sqrt(0.73*image_bg**2 + image_sg**2)
-    combined = np.sqrt(1.*image_bg**2 + image_sg**2)/np.sqrt(image_mult)
+    combined = np.sqrt(1.*image_bg**2 + image_sg**2)#/np.sqrt(image_mult)
     show_mappings = [{v:i for i, v in enumerate(dis)}
                      for dis in distinct_values]
     return image_sg, image_bg, image_mult, combined, show_params, show_mappings
@@ -1937,8 +1937,8 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
     bottoms += vertical_space
-    sig_bg_kwargs = {'vmin': 0., 'vmax': 7., 'cmap': 'spring'}
-    combined_kwargs = {'vmin': 0., 'vmax': 7., 'cmap': 'summer'}
+    sig_bg_kwargs = {'vmin': 0., 'vmax': 10., 'cmap': 'spring'}
+    combined_kwargs = {'vmin': 0., 'vmax': 10, 'cmap': 'summer'}
     multiplicity_kwargs = {'vmin': 0., 'vmax': 4., 'cmap': 'autumn'}
     comb_min = np.inf
     comb_max = 0

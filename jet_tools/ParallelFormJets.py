@@ -1258,6 +1258,150 @@ fix_Spectral16c =  {
                   'PhyDistance': 'angular',
                   }
 
+scan_Spectral16d = dict(
+                        MaxMeanDist=np.linspace(1., 1.4, 3),
+                        Beta=[0, 0.5, 1., 2.],
+                        ExpofPTEmbedding=[0.5, 1., 2., 4.],
+                       )
+
+fix_Spectral16d = {
+                  'CutoffKNN': 6,
+                  'Sigma': 0.7,
+                  'ClipBeta': 1e-5,
+                  'EigenvalueLimit': 0.2,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+scan_Spectral16e = dict(
+                        MaxMeanDist=np.linspace(1.2, 1.8, 4),
+                        ExpofPTEmbedding=[0.1, 0.3, 0.5, 0.7, 0.9],
+                       )
+
+fix_Spectral16e = {
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'Sigma': 0.7,
+                  'ClipBeta': 1e-5,
+                  'EigenvalueLimit': 0.2,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+scan_Spectral16f = dict(
+                        MaxMeanDist=np.linspace(1.2, 1.6, 3),
+                        ExpofPTEmbedding=[0.3, 0.5, 0.7],
+                        Sigma=np.linspace(0.5, 0.9, 5)
+                       )
+
+fix_Spectral16f = {
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'ClipBeta': 1e-5,
+                  'EigenvalueLimit': 0.2,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_Spectral16g = dict(
+                        MaxMeanDist=np.linspace(1., 1.6, 4),
+                        ExpofPTEmbedding=[0.4, 0.6, 0.8, 1.],
+                        EigenvalueLimit=[0.05, 0.1, 0.2, 0.3]
+                       )
+
+fix_Spectral16g = {
+                  'Sigma': 0.6,
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+
+
+scan_SpectralBest1 = dict(
+                        MaxMeanDist=[1.2],
+                        ExpofPTEmbedding=[0.6],
+                        EigenvalueLimit=[0.1]
+                       )
+
+fix_SpectralBest1 = {
+                  'Sigma': 0.6,
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+
+
+
+scan_Spectral17 = dict(
+                        MaxMeanDist=np.linspace(0.8, 1.6, 5),
+                        ExpofPTEmbedding=[0.5, 1., 2., 4.],
+                       )
+
+fix_Spectral17 = {
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'Sigma': 0.7,
+                  'ClipBeta': 1e-5,
+                  'EigenvalueLimit': 0.2,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'genkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
     if isinstance(eventWise_paths, Components.EventWise):
@@ -1532,6 +1676,8 @@ def combine_completed(eventWise_path, only_hyper):
             if name == "Event_n":
                 return True
             if "_Correct" in name and name.endswith("bothMass"):
+                return True
+            if name.endswith("_SeperateJets"):
                 return True
             if (name.startswith("DescendantMass") or
                     name.startswith("DescendantTags")):
