@@ -814,7 +814,8 @@ class Clustering:
         The integer columns are simply returned as numpy arrays.
         """
         if attr_name.startswith("Leaf_"):
-            mask = self._ints[:, self._col_num["Child1"]] == -1
+            mask = ((self._ints[:, self._col_num["Child1"]] == -1) *
+                    (self._ints[:, self._col_num["Label"]] != -1))
             return getattr(self, attr_name[5:])[mask]
         if attr_name.startswith("Available_"):
             return getattr(self, attr_name[10:])[self._avaliable_idxs]
@@ -1023,7 +1024,7 @@ class Agglomerative(Clustering):
         if not self._avaliable_idxs:
             return
         self.setup_internal()
-        while self._avaliable_idxs:
+        while True:
             idx1, idx2 = self.chose_pair()
             if self.stopping_condition(idx1, idx2):
                 break
@@ -1360,7 +1361,7 @@ class GeneralisedKT(Agglomerative):
         angular_distances2 = self._calc_distances2(self.Available_Rapidity,
                                                    self.Available_Phi)
         self._DeltaR2 = self.DeltaR**2
-        np.fill_diagonal(angular_distances2, np.inf)
+        np.fill_diagonal(angular_distances2, self._DeltaR2)
         # the distances2 array should be large enough to
         # evenually take all nodes
         self._distances2 = np.empty((self._ints.shape[0], self._ints.shape[0]),
@@ -1382,7 +1383,7 @@ class GeneralisedKT(Agglomerative):
         : bool
             True if the clustering should stop now, else False.
         """
-        return self._distances2[idx1, idx2] >= self._DeltaR2
+        return len(self._avaliable_idxs) < 2
 
     def update_after_join(self, idx1, idx2, idx_parent):
         """Peform updates to internal data, after combining two particles.
@@ -1402,7 +1403,7 @@ class GeneralisedKT(Agglomerative):
             self.Available_Rapidity, self.Available_Phi,
             new_rapidity, new_phi)
         masked_idx_parent = self._avaliable_idxs.index(idx_parent)
-        new_angular_distance2[masked_idx_parent] = np.inf
+        new_angular_distance2[masked_idx_parent] = self._DeltaR2
         new_pt = self.PT[[idx_parent]]
         new_kt_factor2 = self._calc_input_pt(
             self.ExpofPTInput, self.Available_PT, new_pt)**2

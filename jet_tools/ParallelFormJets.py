@@ -1328,6 +1328,56 @@ fix_Spectral16f = {
                   }
 
 
+scan_Spectral16g = dict(
+                        MaxMeanDist=np.linspace(1., 1.6, 4),
+                        ExpofPTEmbedding=[0.4, 0.6, 0.8, 1.],
+                        EigenvalueLimit=[0.05, 0.1, 0.2, 0.3]
+                       )
+
+fix_Spectral16g = {
+                  'Sigma': 0.6,
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+
+
+scan_SpectralBest1 = dict(
+                        MaxMeanDist=[1.2],
+                        ExpofPTEmbedding=[0.6],
+                        EigenvalueLimit=[0.1]
+                       )
+
+fix_SpectralBest1 = {
+                  'Sigma': 0.6,
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+
+
 
 scan_Spectral17 = dict(
                         MaxMeanDist=np.linspace(0.8, 1.6, 5),

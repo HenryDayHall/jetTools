@@ -657,6 +657,7 @@ class EventWise:
         """
         Delete all columns and hyperparameter_columns that begin with the 
         given prefix. Does not write.
+        PŘEDNÁŠEJÍCÍ NA UNIVERZITĚ
 
         Parameters
         ----------

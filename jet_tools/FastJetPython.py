@@ -10,6 +10,7 @@ def compile_fastjet():
                             shell=True,
                             capture_output=True)
     os.chdir("..")
+    output.check_returncode()
     return output
 
 
@@ -166,13 +167,13 @@ def read_fastjet(arg, jet_name="FastJet", do_checks=False):
         assert fast_ints.shape[1] == n_fastjet_int_cols
     next_free = np.max(fast_ints[:, icolumns["Label"]], initial=-1) + 1
     fast_idx_dict = {}
-    for line_idx, i in fast_ints[:, [icolumns["pseudojet_id"],
+    for line_idx, label in fast_ints[:, [icolumns["pseudojet_id"],
                                      icolumns["Label"]]]:
-        if i == -1:
+        if label == -1:
             fast_idx_dict[line_idx] = next_free
             next_free += 1
         else:
-            fast_idx_dict[line_idx] = i
+            fast_idx_dict[line_idx] = label
     fast_idx_dict[-1] = -1
     fast_ints = np.vectorize(fast_idx_dict.__getitem__,
                              otypes=[np.float])(

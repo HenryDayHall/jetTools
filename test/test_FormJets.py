@@ -849,11 +849,12 @@ def test_Agglomerative_split():
 
 #class GeneralisedKT(Agglomerative):
 
-def fill_angular(floats, change_energy=True):
+def fill_angular(floats, change_energy=True, energy_boost_factor=1):
     """ given floast that contain px py pz calculate the other values"""
     px, py, pz = floats[4:7]
     if change_energy is True:
-        energy = (1 + np.random.rand())*np.linalg.norm([px, py, pz], 2)
+        energy = ((1 + energy_boost_factor*np.random.rand()) *
+                  np.linalg.norm([px, py, pz], 2))
     else:
         energy = floats[3]
     floats[0] = np.linalg.norm([px, py], 2)
@@ -1227,13 +1228,14 @@ def compare_FastJet_FormJets(floats, deltaR, expofPTInput):
     # set distance to 0
     floats[:, -1] = 0.
     for i in range(len(floats)):
-        fill_angular(floats[i])
+        fill_angular(floats[i], energy_boost_factor=10)
     # need to keep the eventwise file around
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(eventWise, floats)
         eventWise.selected_event = 0
-        dict_jet_params = {"DeltaR": deltaR, "ExpofPTInput": expofPTInput}
+        dict_jet_params = {"DeltaR": deltaR, "ExpofPTInput": expofPTInput,
+                           "ExpofPTFormatInput": "genkt"}
         genkt = FormJets.GeneralisedKT(eventWise,
                                        dict_jet_params=dict_jet_params,
                                        run=True)
