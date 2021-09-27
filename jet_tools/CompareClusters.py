@@ -1932,13 +1932,13 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     # left indent 
     lefts += horizonal_space
     # seperate the two grids
-    lefts[-num_vars-1:] += horizonal_space
+    lefts[-num_vars-2:] += horizonal_space
     # get bottom coordinates (haha)
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
     bottoms += vertical_space
-    sig_bg_kwargs = {'vmin': 0., 'vmax': 10., 'cmap': 'spring'}
-    combined_kwargs = {'vmin': 0., 'vmax': 10, 'cmap': 'summer'}
+    sig_bg_kwargs = {'vmin': 0., 'vmax': 20, 'cmap': 'spring'}
+    combined_kwargs = {'vmin': 0., 'vmax': 20, 'cmap': 'viridis'}
     multiplicity_kwargs = {'vmin': 0., 'vmax': 4., 'cmap': 'autumn'}
     comb_min = np.inf
     comb_max = 0
