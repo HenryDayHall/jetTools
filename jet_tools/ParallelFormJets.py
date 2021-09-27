@@ -1335,7 +1335,32 @@ scan_Spectral16g = dict(
                        )
 
 fix_Spectral16g = {
-                  'Sigma': 0.6,
+                  'Sigma': 0.2,
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_Spectral16h = dict(
+                        MaxMeanDist=np.linspace(1., 1.6, 4),
+                        ExpofPTEmbedding=[0.6],
+                        EigenvalueLimit=[0.1],
+                        Sigma=[0.4, 0.5, 0.6, 0.7, 0.8],
+                       )
+
+
+fix_Spectral16h = {
                   'Beta': 0,
                   'CutoffKNN': 6,
                   'ClipBeta': 1e-5,
@@ -1376,6 +1401,30 @@ fix_SpectralBest1 = {
                   'PhyDistance': 'angular',
                   }
 
+
+
+scan_SpectralBest2 = dict(
+                        MaxMeanDist=[1.2],
+                        ExpofPTEmbedding=[0.6],
+                        EigenvalueLimit=[0.1]
+                       )
+
+fix_SpectralBest2 = {
+                  'Sigma': 0.2,
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
 
 
 
