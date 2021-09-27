@@ -490,7 +490,7 @@ def batch_jetInputs(eventWise, batch_size):
 
 
 def run_jetInputs(eventWise_path, end_time):
-    batch_size = 200  # takes loooong
+    batch_size = 200
     generate_pool(eventWise_path, batch_jetInputs, [batch_size],
                   end_time=end_time)
     
