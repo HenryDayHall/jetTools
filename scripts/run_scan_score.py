@@ -15,8 +15,8 @@ eventWise_path = sys.argv[2]
 jet_pt_cut = float(sys.argv[3])
 z_cuts = [float(x) for x in sys.argv[4:]]
 
-scan_parameters = ParallelFormJets.scan_SpectralBest1
-fix_parameters = ParallelFormJets.fix_SpectralBest1
+scan_parameters = ParallelFormJets.scan_oldSpectralarxiv
+fix_parameters = ParallelFormJets.fix_oldSpectralarxiv
 
 jet_class = FormJets.Spectral
 ParallelFormJets.complete_sequence(eventWise_path, jet_class,

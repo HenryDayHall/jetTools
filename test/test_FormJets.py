@@ -49,7 +49,7 @@ class SimpleClusterSamples:
                    'floats': np.array([[1., 0., 0., 1., 1., 0., 0., 0., 0.],
                                        [1., 0., np.pi, 1., -1., 0., 0., 0., 0.]])}
 
-                
+
 def match_ints(ints1, ints2):
     """ find out if one array of ints in infact a reshuffle of the other
     get shuffle order. Is independent of the order of child 1 and 2"""
@@ -371,35 +371,6 @@ def test_symmetric_laplacian():
                                        [-2/3, 2/3]]))
 
 
-def test_pt_laplacian():
-    """Construct a laplacian with pt norm,
-    Z_ii=pt_i, L = Z^-1/2(D-A)Z^-1/2
-
-    Parameters
-    -------
-    affinities : 2d array of float
-        Square grid of affinities between points.
-    pt : 1d array of floats
-        pt of the points.
-        
-    Returns
-    -------
-    laplacian : 2d array of float
-        Laplacian of the graph.
-    """
-    # shouldn't choke on empty input
-    out = FormJets.pt_laplacian(np.zeros((0, 0)), np.ones(0))
-    assert len(out) == 0
-    # or input lenght 1
-    out = FormJets.pt_laplacian(np.ones((1, 1)), np.ones(1))
-    tst.assert_allclose(out, np.zeros((1, 1)))
-    # should give good ansers otherwise
-    out = FormJets.pt_laplacian(np.array([[1, 2], [2, 1]]),
-                                        np.array([1, 2]))
-    tst.assert_allclose(out, np.array([[2, -2/np.sqrt(2)],
-                                       [-2/np.sqrt(2), 1]]))
-
-
 def test_embedding_space():
     """Calculate eigenvectors of the laplacian to make the embedding space
 
@@ -444,8 +415,6 @@ def test_embedding_space():
     vals, vectors = FormJets.embedding_space(laplacian, num_dims=1)
     tst.assert_allclose(vals[0], 0., atol=1e-4)
     tst.assert_allclose(vectors[[0, 2], 0], vectors[[1, 3], 0])
-
-
 
     
 def test_dimension_hardness():
@@ -723,7 +692,7 @@ def test_Agglomerative_chose_pair():
     assert {0, 2} == {idx1, idx2}
 
     floats = SimpleClusterSamples.two_oposite["floats"]
-    params = {"DeltaR": 0.1}
+    params = {"DeltaR": 100}
     ints = -np.ones((2, len(FormJets.Agglomerative.int_columns)))
     ints[:, 0] = [0, 1]
     agg = FormJets.GeneralisedKT((ints, floats), memory_cap=10,
@@ -845,7 +814,6 @@ def test_Agglomerative_split():
     jet_list = agg.split()
     assert len(jet_list) == 2
     assert {len(j.Label) for j in jet_list} == {1, 3}
-
 
 #class GeneralisedKT(Agglomerative):
 
@@ -1014,6 +982,21 @@ def test_Spectral_embedding_distance2():
                          [1., np.inf, 16.],
                          [4., 16., np.inf]])
     tst.assert_allclose(expected, distances)
+
+
+def test_Spectral_size():
+    ints = np.array([[0, -1, -1, -1, -1],
+                     [2, -1, -1, -1, -1]])
+    floats = np.zeros((2, len(FormJets.Agglomerative.float_columns)))
+    params = {"ExpofPTFormatEmbedding": "genkt", "ExpofPTEmbedding": 2}
+    spect = FormJets.Spectral((ints, floats), memory_cap=10,
+                              dict_jet_params=params)
+    spect.setup_internal()
+    expected_inital_size = spect._affinity[spect._2d_avaliable_indices][0, 1]
+    tst.assert_allclose(spect.Available_Size, expected_inital_size)
+    new_ints, new_floats = spect.combine_ints_floats(0, 1, 0.)
+    tst.assert_allclose(new_floats[spect._col_num["Size"]],
+                        expected_inital_size*2)
 
 
 def test_Spectral_stopping_condition():

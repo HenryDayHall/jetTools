@@ -334,25 +334,6 @@ def symmetric_laplacian(affinities, _=None):
     return normalised_laplacian(affinities, norm_by)
 
 
-def pt_laplacian(affinities, pt):
-    """Construct a laplacian with pt norm,
-    Z_ii=pt_i, L = Z^-1/2(D-A)Z^-1/2
-
-    Parameters
-    -------
-    affinities : 2d array of float
-        Square grid of affinities between points.
-    pt : 1d array of floats
-        pt of the points.
-        
-    Returns
-    -------
-    laplacian : 2d array of float
-        Laplacian of the graph.
-    """
-    return normalised_laplacian(affinities, pt)
-
-
 def embedding_space(laplacian, num_dims=None, max_eigval=None):
     """Calculate eigenvectors of the laplacian to make the embedding space
 
@@ -506,6 +487,11 @@ def embedding_angular2(embedding, embedding_column=None):
     if embedding_column is None:
         np.fill_diagonal(distances2, np.inf)
     return distances2
+
+
+def embedding_root_angular2(embedding, embedding_column=None):
+    distances2 = embedding_angular2(embedding, embedding_column)
+    return np.sqrt(distances2)
 
 
 def mean_distance(distance2_matrix, limit):
@@ -1446,8 +1432,10 @@ class Spectral(Agglomerative):
                        'PhyDistance': ['angular'],
                        'ExpofPhysDistance': Constants.numeric_classes['pdn'],
                        'EmbedHardness': ['pt', None],
-                       'EmbedDistance': ['euclidiean', 'angular'],
-                       'Laplacian': ['unnormed', 'symmetric', 'pt'],
+                       'EmbedDistance': ['euclidiean', 'angular', 'root_angular'],
+                       'Laplacian': ['unnormed', 'symmetric', 'pt',
+                                     'symmetric_carried',
+                                     ],
                        'Sigma': Constants.numeric_classes['pdn'],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'CutoffKNN': [None, Constants.numeric_classes['nn']],
@@ -1501,11 +1489,17 @@ class Spectral(Agglomerative):
             raise NotImplementedError
 
         if self.Laplacian == 'pt':
-            self._calc_laplacian = pt_laplacian
+            self._calc_laplacian = normalised_laplacian
+            self._laplacian_norm = "PT"
         elif self.Laplacian == 'unnormed':
             self._calc_laplacian = unnormed_laplacian
+            self._laplacian_norm = "Size"
         elif self.Laplacian == 'symmetric':
             self._calc_laplacian = symmetric_laplacian
+            self._laplacian_norm = "Size"
+        elif self.Laplacian == 'symmetric_carried':
+            self._calc_laplacian = normalised_laplacian
+            self._laplacian_norm = "Size"
         else:
             raise NotImplementedError
         
@@ -1525,6 +1519,8 @@ class Spectral(Agglomerative):
             self._calc_emb_distance2 = embedding_distance2
         elif self.EmbedDistance == 'angular':
             self._calc_emb_distance2 = embedding_angular2
+        elif self.EmbedDistance == 'root_angular':
+            self._calc_emb_distance2 = embedding_root_angular2
         else:
             raise NotImplementedError
 
@@ -1584,6 +1580,9 @@ class Spectral(Agglomerative):
         affinity *= self._calc_affinity_pt(
             self.ExpofPTAffinity, self.Available_PT)**2
         self._affinity[self._2d_avaliable_indices] = affinity
+        # symmetric size
+        self._floats[self._avaliable_idxs, self._col_num["Size"]] =\
+            np.sum(affinity, axis=1)
 
     def _embedding_distance2(self, balenced, pt=None):
         if pt is None:
@@ -1610,7 +1609,8 @@ class Spectral(Agglomerative):
         knn_mask = ([] if self.CutoffKNN is None
                     else ~knn(distance2, self.CutoffKNN))
         affinity[knn_mask] = 0.
-        laplacian = self._calc_laplacian(affinity, self.Available_PT)
+        laplacian_norm = getattr(self, "Available_" + self._laplacian_norm)
+        laplacian = self._calc_laplacian(affinity, laplacian_norm)
         self._laplacian = laplacian
 
         try:
