@@ -38,11 +38,11 @@ ew.write()
 print("Adding components")
 Components.add_all(ew)
 
-print(f"Taking pileup from {pileup_name}")
-pileup = Components.EventWise.from_file(pileup_name)
-average_count = 50
-print(f"Adding an average of {average_count} pileup events")
-noised = AddPileup.add_pileup(ew, pileup, average_count)
-noised.write()
-print("done")
+#print(f"Taking pileup from {pileup_name}")
+#pileup = Components.EventWise.from_file(pileup_name)
+#average_count = 50
+#print(f"Adding an average of {average_count} pileup events")
+#noised = AddPileup.add_pileup(ew, pileup, average_count)
+#noised.write()
+#print("done")
 

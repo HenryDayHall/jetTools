@@ -908,12 +908,12 @@ fix_ptSpectralBest2 = {
 
 
 scan_oldSpectral1a = dict(
-                        MaxMeanDist=[0.8, 1., 1.2, 1.4, 1.6],
-                        Beta=[0., 0.6, 1., 1.4],
+                        MaxMeanDist=[1.1, 1.2, 1.3],
+                        Beta=[1., 1.25, 1.5, 1.75,  2.],
+                        ExpofPTEmbedding=[0.1, 1., 10., 100.],
                        )
 
 fix_oldSpectral1a = {
-                  'ExpofPTEmbedding': 0.0,
                   'EigenvalueLimit': 0.4,
                   'Sigma': 0.15,
                   'CutoffKNN': 5,
@@ -921,15 +921,40 @@ fix_oldSpectral1a = {
                   'EmbedDistance': 'root_angular',
                   'EmbedHardness': None,
                   'ExpofPTFormatAffinity': None,
-                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
                   'ExpofPTAffinity': 0.,
                   'ExpofPTInput': 0,
                   'ExpofPTFormatInput': None,
                   'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'symmetric_carried',
+                  'Laplacian': 'symmetric',
                   'PhyDistance': 'angular',
                   }
 
+
+
+scan_oldSpectral2a = dict(
+                        MaxMeanDist=[1., 1.1, 1.2, 1.3],
+                        EigenvalueLimit=[0.2, 0.4, 0.6, 0.8],
+                        Sigma=[0.1, 0.15, 0.2, 0.25],
+
+                       )
+
+fix_oldSpectral2a = {
+                  'Beta': 1.5,
+                  'ExpofPTEmbedding': 0.1,
+                  'CutoffKNN': 5,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
 
 scan_oldSpectralarxiv = dict(
                         MaxMeanDist=[1.2],
@@ -954,6 +979,52 @@ fix_oldSpectralarxiv = {
                   'PhyDistance': 'angular',
                   }
 
+
+scan_newSpectralarxiv = {
+                        'MaxMeanDist': [1.2, 1.25, 1.3, 1.35],
+                        'Beta': [1., 1.25, 1.5, 1.75, 2.],
+                        'EigenvalueLimit': [0.3, 0.4, 0.5, 0.6]
+                       }
+
+fix_newSpectralarxiv = {
+                  'ExpofPTEmbedding': 0.01,
+                  'SizeLowPTSuppression': 0.01,
+                  'Sigma': 0.15,
+                  'CutoffKNN': 5,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
+
+newSpectralarxiv = {
+                  'ExpofPTEmbedding': 0.01,
+                  'SizeLowPTSuppression': 0.01,
+                  'MaxMeanDist': 1.2,
+                  'Beta': 1.4,
+                  'EigenvalueLimit': 0.4,
+                  'Sigma': 0.15,
+                  'CutoffKNN': 5,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
 
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
@@ -1171,6 +1242,10 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
         # then the scan should be coppied from another eventWise
         eventWise_to_copy = scan_parameters
         name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
+    elif scan_parameters is None:
+        name_list = []
+        class_list = []
+        param_list = []
     else:
         name_list, class_list, param_list = \
             create_scan_lists(eventWise_path, jet_class, scan_parameters, fix_parameters)

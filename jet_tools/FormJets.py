@@ -218,6 +218,9 @@ def ratiokt_factor(exponent, pt, pt_column=None):
     return ratio
 
 
+def hyperbolic_suppression(constant, values):
+    return 1 - (constant/(constant + values))
+
 def suppressedkt_factor(constant, pt, pt_column=None):
     """A suppresed kt factor, which is small when the minimum pt is small
 
@@ -239,7 +242,7 @@ def suppressedkt_factor(constant, pt, pt_column=None):
     if pt_column is None:
         pt_column = np.expand_dims(pt, 1)
     mins = np.minimum(pt, pt_column)
-    factor = 1 - (constant/(constant + mins))
+    factor = hyperbolic_suppression(constant, mins)
     return factor
 
 
@@ -1197,9 +1200,7 @@ class Agglomerative(Clustering):
         # it's easier conceptually to calculate pt, phi and rapidity
         # afresh than derive them
         # from the exisiting pt, phis and rapidity
-        floats = [f1 + f2 for f1, f2 in
-                  zip(self._floats[idx1],
-                      self._floats[idx2])]
+        floats = self._floats[idx1] + self._floats[idx2]
         px = floats[self._col_num["Px"]]
         py = floats[self._col_num["Py"]]
         pz = floats[self._col_num["Pz"]]
@@ -1414,6 +1415,7 @@ class Spectral(Agglomerative):
                       'ExpofPhysDistance': 2.,
                       'Sigma': 1.,
                       'EigenvalueLimit': 1.,
+                      'SizeLowPTSuppression': None,
                       'CutoffKNN': None,
                       'Beta': 0.,
                       'ClipBeta': 1e-5,
@@ -1436,6 +1438,7 @@ class Spectral(Agglomerative):
                        'Laplacian': ['unnormed', 'symmetric', 'pt',
                                      'symmetric_carried',
                                      ],
+                       'SizeLowPTSuppression': [None, Constants.numeric_classes['pdn']],
                        'Sigma': Constants.numeric_classes['pdn'],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'CutoffKNN': [None, Constants.numeric_classes['nn']],
@@ -1534,6 +1537,11 @@ class Spectral(Agglomerative):
         else:
             self._check_min_distance = min_distance
 
+        if self.SizeLowPTSuppression is None:
+            self._calc_size_rescale = return_one
+        else:
+            self._calc_size_rescale = hyperbolic_suppression
+
     def setup_internal(self):
         """Setup needed for a particular clustering calculation.
 
@@ -1590,7 +1598,8 @@ class Spectral(Agglomerative):
         kt_factor2 = self._calc_embedding_pt(
             self.ExpofPTEmbedding, pt)**2
         # min(pt_i^2, pt_j^2)
-        distances2 = self._calc_emb_distance2(balenced) * kt_factor2
+        #TODO remove
+        distances2 = (1 + self._calc_emb_distance2(balenced)) * kt_factor2
         np.fill_diagonal(distances2, np.inf)
         return distances2
 
@@ -1701,6 +1710,15 @@ class Spectral(Agglomerative):
         new_affinity *= new_affinity_kt_factor
         self._affinity[idx_parent, self._avaliable_mask] = new_affinity
         self._affinity.T[idx_parent, self._avaliable_mask] = new_affinity
+
+        # new size
+        old_sizes = list(self.Size[[idx1, idx2]])
+        old_pts = self.PT[[idx1, idx2]]
+        min_pt = int(old_pts[0] > old_pts[1])
+        rescale = self._calc_size_rescale(self.SizeLowPTSuppression,
+                                          old_pts[min_pt])
+        old_sizes[min_pt] *= rescale
+        self.Size[idx_parent] = sum(old_sizes)
 
         # everything else needs global calculation
         self.setup_internal_global()
