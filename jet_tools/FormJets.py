@@ -1598,8 +1598,9 @@ class Spectral(Agglomerative):
         kt_factor2 = self._calc_embedding_pt(
             self.ExpofPTEmbedding, pt)**2
         # min(pt_i^2, pt_j^2)
-        #TODO remove
-        distances2 = (1 + self._calc_emb_distance2(balenced)) * kt_factor2
+        #TODO remove, this is ugly
+        self._unmodified_distances = self._calc_emb_distance2(balenced)
+        distances2 = (1 + self._unmodified_distances) * kt_factor2
         np.fill_diagonal(distances2, np.inf)
         return distances2
 
@@ -1666,7 +1667,7 @@ class Spectral(Agglomerative):
         """
         if np.sum(self._avaliable_mask) < 2:
             return True
-        distances2 = self._distances2[self._2d_avaliable_indices]
+        distances2 = self._unmodified_distances
         min_result = self._check_min_distance(distances2, self.MaxMinDist)
         mean_result = self._check_mean_distance(distances2, self.MaxMeanDist)
         return not (min_result * mean_result)

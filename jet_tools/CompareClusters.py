@@ -1937,8 +1937,8 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
     bottoms += vertical_space
-    sig_bg_kwargs = {'vmin': 0., 'vmax': 50, 'cmap': 'spring'}
-    combined_kwargs = {'vmin': 0., 'vmax': 50, 'cmap': 'viridis'}
+    sig_bg_kwargs = {'vmin': 0., 'vmax': 6, 'cmap': 'spring'}
+    combined_kwargs = {'vmin': 0., 'vmax': 6, 'cmap': 'viridis'}
     multiplicity_kwargs = {'vmin': 0., 'vmax': 4., 'cmap': 'autumn'}
     comb_min = np.inf
     comb_max = 0

@@ -672,35 +672,21 @@ def benchmark_inputs():
     param_list.append(params)
     class_list.append(FormJets.GeneralisedKT)
     # kt jets
-    name_list.append("KTp4Jet")
-    params = {"DeltaR": .4, "ExpofPTInput": 1, 
-              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
-    param_list.append(params)
-    class_list.append(FormJets.GeneralisedKT)
-    name_list.append("KTp8Jet")
-    params = {"DeltaR": .8, "ExpofPTInput": 1, 
-              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
-    param_list.append(params)
-    class_list.append(FormJets.GeneralisedKT)
+    #name_list.append("KTp4Jet")
+    #params = {"DeltaR": .4, "ExpofPTInput": 1, 
+    #          "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
+    #param_list.append(params)
+    #class_list.append(FormJets.GeneralisedKT)
+    #name_list.append("KTp8Jet")
+    #params = {"DeltaR": .8, "ExpofPTInput": 1, 
+    #          "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
+    #param_list.append(params)
+    #class_list.append(FormJets.GeneralisedKT)
     # show spectral
-    #params = {'CombineSize': 'sum',
-    #          'DeltaR': 1.28,
-    #          'EigDistance': 'abscos',
-    #          'EigNormFactor': 1.5000000000000004,
-    #          'ExpofPTFormat': 'Luclus',
-    #          'ExpofPTMultiplier': 0,
-    #          'ExpofPTPosition': 'input',
-    #          'Laplacien': 'symmetric',
-    #          'NumEigenvectors': np.inf,
-    #          'PhyDistance': 'angular',
-    #          'Sigma': 0.2,
-    #          'StoppingCondition': 'meandistance',
-    #          'AffinityExp': 2.0,
-    #          'AffinityType': 'exponent',
-    #          'EigenvalueLimit': np.inf}
-    #name_list.append("ShowSpectralJet")
-    #param_list.append(param_list)
-    #class_list.append(FormJets.Spectral)
+    params = newSpectralarxiv
+    name_list.append("ShowSpectralJet")
+    param_list.append(params)
+    class_list.append(FormJets.Spectral)
     return name_list, class_list, param_list
 
 
@@ -1005,13 +991,62 @@ fix_newSpectralarxiv = {
                   }
 
 
+scan_newSpectralarxiv2 = {
+                        'Beta': [0., 0.5, 1.],
+                        'EigenvalueLimit': [0.1, 0.5, 1,],
+                        'CutoffKNN': [2, 5, None],
+                        'Sigma': [0.1, 0.15, 0.2],
+                       }
+
+fix_newSpectralarxiv2 = {
+                  'MaxMeanDist': 1.25,
+                  'ExpofPTEmbedding': 0.01,
+                  'SizeLowPTSuppression': 0.01,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
+scan_newSpectralarxiv3 = {
+                        'EigenvalueLimit': [0.5, 1, 1.5, 2.],
+                        'Sigma': [0.05, 0.1, 0.15, 0.2],
+                       }
+
+fix_newSpectralarxiv3 = {
+                  'Beta': 1.,
+                  'CutoffKNN': 5,
+                  'MaxMeanDist': 1.25,
+                  'ExpofPTEmbedding': 0.01,
+                  'SizeLowPTSuppression': 0.01,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
+
 newSpectralarxiv = {
                   'ExpofPTEmbedding': 0.01,
                   'SizeLowPTSuppression': 0.01,
-                  'MaxMeanDist': 1.2,
-                  'Beta': 1.4,
-                  'EigenvalueLimit': 0.4,
-                  'Sigma': 0.15,
+                  'MaxMeanDist': 1.25,
+                  'Beta': 1.,
+                  'EigenvalueLimit': 1.,
+                  'Sigma': 0.1,
                   'CutoffKNN': 5,
                   'ClipBeta': 1e-3,
                   'EmbedDistance': 'root_angular',
