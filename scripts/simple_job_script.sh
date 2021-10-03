@@ -44,6 +44,6 @@ echo "Setting duration"
 export DURATION=20
 
 echo "Running container"
-./pileup.sif
+singularity run --env USER=$USER --env DURATION=$DURATION pileup.sif
 
 

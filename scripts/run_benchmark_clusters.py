@@ -11,7 +11,7 @@ for name in os.listdir(directory):
     if not Components.EventWise.pottential_file(name):
         continue
     data_file = os.path.join(directory, name)
-    fragment_name = name.replace(Components.EventWise.extention, "_fragment")
+    fragment_name = name.replace(Components.EventWise.FILE_EXTENTION, "_fragment")
     if not os.path.exists(fragment_name):
         unfinished.append(data_file)
         continue
