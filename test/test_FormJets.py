@@ -970,17 +970,40 @@ def test_Spectral_embedding_distance2():
     params = {"ExpofPTFormatEmbedding": "genkt", "ExpofPTEmbedding": 2}
     spect = FormJets.Spectral((ints, floats), memory_cap=10,
                               dict_jet_params=params)
+    spect.setup_internal()
     space = np.zeros((3, 2))
     pt = np.arange(3) + 1
-    distances = spect._embedding_distance2(space, pt)
+    raw_distances, distances = spect._embedding_distance2(space, pt=pt)
     expected = np.zeros((3, 3))
     np.fill_diagonal(expected, np.inf)
-    tst.assert_allclose(distances, expected)
+    tst.assert_allclose(raw_distances, expected)
+    tst.assert_allclose(distances, expected+1)
+    # more complex space
     space = np.arange(3).reshape((3, 1))
-    distances = spect._embedding_distance2(space, pt)
+    raw_distances, distances = spect._embedding_distance2(space, pt=pt)
     expected = np.array([[np.inf, 1., 4.],
                          [1., np.inf, 16.],
                          [4., 16., np.inf]])
+    tst.assert_allclose(expected, raw_distances)
+    tst.assert_allclose(expected+1, distances)
+    # try without the kt factor, but with a SingularitySuppression
+    params = {"ExpofPTFormatEmbedding": None, "SingularitySuppression": 1}
+    spect = FormJets.Spectral((ints, floats), memory_cap=10,
+                              dict_jet_params=params)
+    spect.setup_internal()
+    space = np.arange(3).reshape((3, 1))
+    pt = np.arange(3) + 0
+    singularity = np.array([[1, 0., 0.],
+                            [0., 1, 0.5],
+                            [0., 0.5, 1]])
+    raw_distances, distances = spect._embedding_distance2(space, singularity, pt)
+    raw_expected = np.array([[np.inf, 1., 4.],
+                             [1., np.inf, 1.],
+                             [4., 1., np.inf]])
+    expected = np.array([[np.inf, 0., 0.],
+                         [0., np.inf, 1.],
+                         [0., 1., np.inf]])
+    tst.assert_allclose(raw_expected, raw_distances)
     tst.assert_allclose(expected, distances)
 
 
@@ -1023,13 +1046,13 @@ def test_Spectral_stopping_condition():
     distances2 = np.array([[np.inf, 1., 4.],
                            [1., np.inf, 16.],
                            [4., 16., np.inf]])
-    spect._distances2 = distances2
+    spect._raw_distances2 = distances2
     outcome = spect.stopping_condition(1, 1)
     assert not outcome
     distances2 = np.array([[np.inf, 110., 100.],
                            [110., np.inf, 100.],
                            [100., 100., np.inf]])
-    spect._distances2 = distances2
+    spect._raw_distances2 = distances2
     outcome = spect.stopping_condition(1, 0)
     assert outcome
 
@@ -1251,7 +1274,7 @@ def test_compare_FastJet_FormJets():
     compare_FastJet_FormJets(floats, 0.4, 1)
 
     num_random_trials = 100
-    permitted_mistakes = 2
+    permitted_mistakes = 4
     found_mistakes = 0
     num_particles = 3
     for i in range(num_random_trials):

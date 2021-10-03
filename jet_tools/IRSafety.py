@@ -143,8 +143,11 @@ def single_check(eventWise, jet_class, jet_name, jet_params={}, num_particles=10
             compare_tree = True
     print("Clustering without ghosts")
     jet_name_no = "NoGhost" + jet_name
-    FormJets.cluster_multiapply(eventWise, jet_class, jet_params, jet_name_no,
-                                np.inf, False)
+    FormJets.cluster_multiapply(eventWise, jet_class, 
+                                dict_jet_params=jet_params, 
+                                jet_name=jet_name_no,
+                                batch_length=np.inf, 
+                                silent=False)
     print("Clustering with ghosts")
     GhostParticles.cluster_multiapply_with_ghosts(eventWise, jet_class,
                                    dict_jet_params=jet_params, jet_name=jet_name,

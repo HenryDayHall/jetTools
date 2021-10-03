@@ -439,7 +439,8 @@ def cluster_multiapply_with_ghosts(eventWise, cluster_algorithm,
         All events in the eventWise have been clustered
 
     """
-    particle_labels, cluster_algorithm = clustering_with_ghosts(cluster_algorithm, variable, on_grid)
+    particle_labels, cluster_algorithm = \
+        clustering_with_ghosts(cluster_algorithm, variable, on_grid)
     clustered = FormJets.cluster_multiapply(eventWise=eventWise,
                                             cluster_algorithm=cluster_algorithm,
                                             dict_jet_params=dict_jet_params,

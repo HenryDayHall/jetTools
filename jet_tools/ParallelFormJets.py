@@ -974,7 +974,7 @@ scan_newSpectralarxiv = {
 
 fix_newSpectralarxiv = {
                   'ExpofPTEmbedding': 0.01,
-                  'SizeLowPTSuppression': 0.01,
+                  'SingularitySuppression': 0.01,
                   'Sigma': 0.15,
                   'CutoffKNN': 5,
                   'ClipBeta': 1e-3,
@@ -1001,7 +1001,7 @@ scan_newSpectralarxiv2 = {
 fix_newSpectralarxiv2 = {
                   'MaxMeanDist': 1.25,
                   'ExpofPTEmbedding': 0.01,
-                  'SizeLowPTSuppression': 0.01,
+                  'SingularitySuppression': 0.01,
                   'ClipBeta': 1e-3,
                   'EmbedDistance': 'root_angular',
                   'EmbedHardness': None,
@@ -1022,14 +1022,14 @@ scan_newSpectralarxiv3 = {
 
 fix_newSpectralarxiv3 = {
                   'Beta': 1.,
-                  'CutoffKNN': 5,
+                  'CutoffKNN': None,
                   'MaxMeanDist': 1.25,
-                  'ExpofPTEmbedding': 0.01,
-                  'SizeLowPTSuppression': 0.01,
+                  'ExpofPTEmbedding': 0.,
+                  'SingularitySuppression': 0.01,
                   'ClipBeta': 1e-3,
                   'EmbedDistance': 'root_angular',
                   'EmbedHardness': None,
-                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatEmbedding': None,
                   'ExpofPTFormatInput': None,
                   'ExpofPTInput': 0,
                   'ExpofPTFormatAffinity': None,
@@ -1041,17 +1041,17 @@ fix_newSpectralarxiv3 = {
 
 
 newSpectralarxiv = {
-                  'ExpofPTEmbedding': 0.01,
-                  'SizeLowPTSuppression': 0.01,
+                  'ExpofPTEmbedding': 0,
+                  'SingularitySuppression': 0.01,
                   'MaxMeanDist': 1.25,
                   'Beta': 1.,
                   'EigenvalueLimit': 1.,
                   'Sigma': 0.1,
-                  'CutoffKNN': 5,
+                  'CutoffKNN': None,
                   'ClipBeta': 1e-3,
                   'EmbedDistance': 'root_angular',
                   'EmbedHardness': None,
-                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatEmbedding': None,
                   'ExpofPTFormatInput': None,
                   'ExpofPTInput': 0,
                   'ExpofPTFormatAffinity': None,

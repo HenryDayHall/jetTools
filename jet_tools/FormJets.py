@@ -221,6 +221,7 @@ def ratiokt_factor(exponent, pt, pt_column=None):
 def hyperbolic_suppression(constant, values):
     return 1 - (constant/(constant + values))
 
+
 def suppressedkt_factor(constant, pt, pt_column=None):
     """A suppresed kt factor, which is small when the minimum pt is small
 
@@ -243,6 +244,19 @@ def suppressedkt_factor(constant, pt, pt_column=None):
         pt_column = np.expand_dims(pt, 1)
     mins = np.minimum(pt, pt_column)
     factor = hyperbolic_suppression(constant, mins)
+    return factor
+
+
+def singularity_factor(constant, angular_distance2_matrix, pt, pt_column=None,
+                       diagonal_index=None):
+    """ Calculate how singular each point is"""
+    kt_factor2 = genkt_factor(2, pt, pt_column)
+    combined_distance = np.sqrt(kt_factor2*angular_distance2_matrix)
+    factor = hyperbolic_suppression(constant, combined_distance)
+    if pt_column is None:
+        np.fill_diagonal(factor, 1)
+    else:
+        factor[diagonal_index] = 1
     return factor
 
 
@@ -1415,7 +1429,7 @@ class Spectral(Agglomerative):
                       'ExpofPhysDistance': 2.,
                       'Sigma': 1.,
                       'EigenvalueLimit': 1.,
-                      'SizeLowPTSuppression': None,
+                      'SingularitySuppression': None,
                       'CutoffKNN': None,
                       'Beta': 0.,
                       'ClipBeta': 1e-5,
@@ -1438,7 +1452,7 @@ class Spectral(Agglomerative):
                        'Laplacian': ['unnormed', 'symmetric', 'pt',
                                      'symmetric_carried',
                                      ],
-                       'SizeLowPTSuppression': [None, Constants.numeric_classes['pdn']],
+                       'SingularitySuppression': [None, Constants.numeric_classes['pdn']],
                        'Sigma': Constants.numeric_classes['pdn'],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
                        'CutoffKNN': [None, Constants.numeric_classes['nn']],
@@ -1537,10 +1551,10 @@ class Spectral(Agglomerative):
         else:
             self._check_min_distance = min_distance
 
-        if self.SizeLowPTSuppression is None:
-            self._calc_size_rescale = return_one
+        if self.SingularitySuppression is None:
+            self._calc_singular = return_one
         else:
-            self._calc_size_rescale = hyperbolic_suppression
+            self._calc_singular = singularity_factor
 
     def setup_internal(self):
         """Setup needed for a particular clustering calculation.
@@ -1550,8 +1564,9 @@ class Spectral(Agglomerative):
         # in here we will create various permanant matrices
         self.setup_internal_local()
         # only create this space once
-        self._distances2 = np.empty((self._ints.shape[0], self._ints.shape[0]),
-                                    dtype=float)
+        space_size = (self._ints.shape[0], self._ints.shape[0])
+        self._raw_distances2 = np.empty(space_size, dtype=float)
+        self._distances2 = np.empty(space_size, dtype=float)
         # this will be called many times,
         # it will mostly only create small local matrices
         # but will also fill in _distances2
@@ -1565,6 +1580,7 @@ class Spectral(Agglomerative):
         Only includes local object, where a particle combining
         only updates a small subset of entries, rather than the whole table.
         """
+        space_size = (self._ints.shape[0], self._ints.shape[0])
         # distance in physical space
         angular_distances2 = self._calc_phys_distances2(
             self.Available_Rapidity, self.Available_Phi)
@@ -1574,12 +1590,15 @@ class Spectral(Agglomerative):
         input_kt_factor2 = self._calc_input_pt(
             self.ExpofPTInput, self.Available_PT)**2
         physical_distance2 = angular_distances2*input_kt_factor2
-        self._physical_distance2 = np.empty((self._ints.shape[0],
-                                             self._ints.shape[0]),
-                                            dtype=float)
+        self._physical_distance2 = np.empty(space_size, dtype=float)
         self._physical_distance2[self._2d_avaliable_indices] = \
             physical_distance2
 
+        # singularity factor
+        self._singularity = np.empty(space_size, dtype=float)
+        singularity = self._calc_singular(
+            self.SingularitySuppression, angular_distances2, self.Available_PT)
+        self._singularity[self._2d_avaliable_indices] = singularity
         # affinity
         self._affinity = np.empty((self._ints.shape[0], self._ints.shape[0]),
                                   dtype=float)
@@ -1587,22 +1606,24 @@ class Spectral(Agglomerative):
                                 exponent=self.ExpofPhysDistance)
         affinity *= self._calc_affinity_pt(
             self.ExpofPTAffinity, self.Available_PT)**2
+        affinity *= singularity
         self._affinity[self._2d_avaliable_indices] = affinity
         # symmetric size
         self._floats[self._avaliable_idxs, self._col_num["Size"]] =\
             np.sum(affinity, axis=1)
 
-    def _embedding_distance2(self, balenced, pt=None):
+    def _embedding_distance2(self, balenced, singularity=None, pt=None):
         if pt is None:
             pt = self.Available_PT
         kt_factor2 = self._calc_embedding_pt(
             self.ExpofPTEmbedding, pt)**2
         # min(pt_i^2, pt_j^2)
-        #TODO remove, this is ugly
-        self._unmodified_distances = self._calc_emb_distance2(balenced)
-        distances2 = (1 + self._unmodified_distances) * kt_factor2
-        np.fill_diagonal(distances2, np.inf)
-        return distances2
+        raw_distances2 = self._calc_emb_distance2(balenced) * kt_factor2
+        np.fill_diagonal(raw_distances2, np.inf)
+        if singularity is None:
+            singularity = self._singularity[self._2d_avaliable_indices]
+        distances2 = singularity*(1 + raw_distances2)
+        return raw_distances2, distances2
 
     def setup_internal_global(self):
         """Setup needed for a particular clustering calculation.
@@ -1615,9 +1636,8 @@ class Spectral(Agglomerative):
         """
         # laplacian
         affinity = self._affinity[self._2d_avaliable_indices]
-        distance2 = self._physical_distance2[self._2d_avaliable_indices]
         knn_mask = ([] if self.CutoffKNN is None
-                    else ~knn(distance2, self.CutoffKNN))
+                    else ~knn(-affinity, self.CutoffKNN))
         affinity[knn_mask] = 0.
         laplacian_norm = getattr(self, "Available_" + self._laplacian_norm)
         laplacian = self._calc_laplacian(affinity, laplacian_norm)
@@ -1647,7 +1667,8 @@ class Spectral(Agglomerative):
         self._balenced_embedding[self._avaliable_idxs] = balenced
 
         # distance in embedding space
-        self._distances2[self._2d_avaliable_indices] = \
+        self._raw_distances2[self._2d_avaliable_indices], \
+            self._distances2[self._2d_avaliable_indices] = \
             self._embedding_distance2(balenced)
 
     def stopping_condition(self, idx1, idx2):
@@ -1667,7 +1688,7 @@ class Spectral(Agglomerative):
         """
         if np.sum(self._avaliable_mask) < 2:
             return True
-        distances2 = self._unmodified_distances
+        distances2 = self._raw_distances2[self._2d_avaliable_indices]
         min_result = self._check_min_distance(distances2, self.MaxMinDist)
         mean_result = self._check_mean_distance(distances2, self.MaxMeanDist)
         return not (min_result * mean_result)
@@ -1701,6 +1722,13 @@ class Spectral(Agglomerative):
         self._physical_distance2.T[idx_parent, self._avaliable_mask] = \
             new_physical_distance2
 
+        # new singularity
+        new_singularity = self._calc_singular(
+            self.SingularitySuppression, new_angular_distance2, self.Available_PT,
+            new_pt, masked_idx_parent)
+        self._singularity[idx_parent, self._avaliable_mask] = new_singularity
+        self._singularity.T[idx_parent, self._avaliable_mask] = new_singularity
+
         # new affinity
         new_affinity = exp_affinity(new_physical_distance2, sigma=self.Sigma,
                                     exponent=self.ExpofPhysDistance,
@@ -1709,17 +1737,9 @@ class Spectral(Agglomerative):
         new_affinity_kt_factor = self._calc_affinity_pt(
             self.ExpofPTAffinity, self.Available_PT, new_pt)**2
         new_affinity *= new_affinity_kt_factor
+        new_affinity *= new_singularity
         self._affinity[idx_parent, self._avaliable_mask] = new_affinity
         self._affinity.T[idx_parent, self._avaliable_mask] = new_affinity
-
-        # new size
-        old_sizes = list(self.Size[[idx1, idx2]])
-        old_pts = self.PT[[idx1, idx2]]
-        min_pt = int(old_pts[0] > old_pts[1])
-        rescale = self._calc_size_rescale(self.SizeLowPTSuppression,
-                                          old_pts[min_pt])
-        old_sizes[min_pt] *= rescale
-        self.Size[idx_parent] = sum(old_sizes)
 
         # everything else needs global calculation
         self.setup_internal_global()
@@ -1741,7 +1761,11 @@ class Spectral(Agglomerative):
         recalculating"""
         balenced = self.debug_data["balenced_embedding"][step]
         mask = self.debug_data["avaliable_mask"][step]
-        distances2 = self._embedding_distance2(balenced[mask], self.PT[mask])
+        mask_2d = self.get_historic_2d_mask(step)
+        singularity = self._singularity[mask_2d]
+        raw_distances2, distances2 = \
+            self._embedding_distance2(balenced[mask],
+                                      singularity, self.PT[mask])
         ax = self.setup_matrix_plt(ax)
         distances = np.sqrt(distances2)
         image = ax.imshow(distances)
