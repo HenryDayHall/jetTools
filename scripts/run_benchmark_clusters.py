@@ -34,4 +34,4 @@ jet_class = FormJets.GeneralisedKT
 ParallelFormJets.complete_sequence(eventWise_path, jet_class,
                                    end_time, scan_parameters,
                                    fix_parameters=fix_parameters,
-                                   dijet_mass=40, z_cut=z_cut)
+                                   dijet_mass=40, z_cuts=z_cut)
