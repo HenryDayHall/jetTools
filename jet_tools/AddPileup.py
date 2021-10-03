@@ -40,8 +40,8 @@ def combine(base_eventWise, pileup_eventWise, combine_pattern,
     new_eventWise : EventWise
         Combined signal and noise file
     """
-    base_eventWise.selected_index = None
-    pileup_eventWise.selected_index = None
+    base_eventWise.selected_event = None
+    pileup_eventWise.selected_event = None
     # the base eventwise defiens the number of events
     try:
         num_events = len(base_eventWise.Parents)
@@ -77,13 +77,13 @@ def combine(base_eventWise, pileup_eventWise, combine_pattern,
     for event_n, combine_here in enumerate(combine_pattern):
         if event_n % 10 == 0:
             print(f"{event_n/num_events:.0%}", end='\r')
-        base_eventWise.selected_index = event_n
+        base_eventWise.selected_event = event_n
         lowest_vertex_barcode = np.min(base_eventWise.Vertex_barcode)
         highest_particle_barcode = np.max(base_eventWise.Particle_barcode)
         index_shift = len(base_eventWise.Parents)
         # go through the pileup to add to this event
         for combine_idx in combine_here:
-            pileup_eventWise.selected_index = combine_idx
+            pileup_eventWise.selected_event = combine_idx
             # add the pileup label
             new_data["Is_pileup"][event_n] += [True for _ in pileup_eventWise.Px]
             # add the vertex columns
@@ -117,12 +117,12 @@ def combine(base_eventWise, pileup_eventWise, combine_pattern,
             for col in unaltered_cols:
                 new_data[col][event_n] += ak.to_list(getattr(pileup_eventWise,
                                                              col))
-    base_eventWise.selected_index = None
-    pileup_eventWise.selected_index = None
+    base_eventWise.selected_event = None
+    pileup_eventWise.selected_event = None
     # make a new eventWise and return it
-    new_path = os.path.join(base_eventWise.dir_name,
-                            base_eventWise.save_name.replace('.parquet',
-                                                             '_pileup.parquet'))
+    new_path = base_eventWise.path_name.replace(
+        base_eventWise.FILE_EXTENTION,
+        "_pileup" + base_eventWise.FILE_EXTENTION)
     hyperparameter_columns = sorted(new_hyper.keys())
     columns = sorted(new_data.keys())
     contents = {**new_hyper, **new_data}
@@ -168,9 +168,9 @@ def displace_vertices(z_values, max_displacement):
 
 
 def add_pileup(base_eventWise, pileup_eventWise, mean_pileup_per_event):
-    base_eventWise.selected_index = None
+    base_eventWise.selected_event = None
     num_events = len(base_eventWise.Parents)
-    pileup_eventWise.selected_index = None
+    pileup_eventWise.selected_event = None
     num_pileup_samples = len(pileup_eventWise.Parents)
     sampling = sample_pileup(num_events, num_pileup_samples, mean_pileup_per_event)
     return combine(base_eventWise, pileup_eventWise, sampling)

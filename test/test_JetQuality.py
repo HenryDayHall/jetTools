@@ -88,7 +88,7 @@ def test_quality_width_fraction():
     with unittest.mock.patch('jet_tools.JetQuality.sorted_masses', new=fake_sorted_masses):
         eventWise = lambda: None  # hack to get an object that can have attributes assigned
         # an empty dataset should raise a runtime error
-        eventWise.selected_index = None
+        eventWise.selected_event = None
         eventWise.Jet_Label = []
         eventWise.Sorted_masses = []
         with pytest.raises(RuntimeError):

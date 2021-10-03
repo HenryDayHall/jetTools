@@ -144,7 +144,7 @@ class PseudoJet:
     float_columns = ["PT", "Rapidity", "Phi",
                      "Energy", "Px", "Py", "Pz",
                      "JoinDistance", "Size"]
-    def __init__(self, eventWise, selected_index=None,
+    def __init__(self, eventWise, selected_event=None,
                  jet_name='PseudoJet', from_PseudoRapidity=False,
                  ints_floats=None, **kwargs):
         """
@@ -154,7 +154,7 @@ class PseudoJet:
         ----------
         eventWise : EventWise
             data file for inputs
-        selected_index : int
+        selected_event : int
             event number to use, can already be set in the eventWise
             (Default; None)
         jet_name : string
@@ -189,14 +189,14 @@ class PseudoJet:
         # lists not arrays, becuase they will grow
         self._set_column_numbers()
         if isinstance(eventWise, str):
-            assert selected_index is not None, \
+            assert selected_event is not None, \
                     "If loading eventWise form file must specify and index"
             self.eventWise = Components.EventWise.from_file(eventWise)
         else:
             self.eventWise = eventWise
-        if selected_index is not None:
-            self.eventWise.selected_index = selected_index
-        assert self.eventWise.selected_index is not None, \
+        if selected_event is not None:
+            self.eventWise.selected_event = selected_event
+        assert self.eventWise.selected_event is not None, \
             "Must specify an index (event number) for the eventWise"
         if ints_floats is not None:
             assert len(ints_floats) == 2
@@ -748,7 +748,7 @@ class PseudoJet:
             float_columns = [jet_name + '_' + c for c in cls.float_columns]
             save_columns += float_columns
             save_columns += int_columns
-            eventWise.selected_index = None
+            eventWise.selected_event = None
             arrays = {name: getattr(eventWise, name, [])
                       for name in save_columns}
             for name in arrays:
@@ -805,7 +805,7 @@ class PseudoJet:
             name of the jet for prefixes in the eventWise
         event_index : int
             zero index event number that these pseudojets belong to
-            can also be specified as a selected_index of the eventWise
+            can also be specified as a selected_event of the eventWise
             (Default value = None)
         eventWise : EventWise
             eventWise object in which to store these pseudojets
@@ -820,7 +820,7 @@ class PseudoJet:
         # (adds the hyperparameters)
         pseudojets[0].check_params(eventWise, jet_name)
         if event_index is None:
-            event_index = eventWise.selected_index
+            event_index = eventWise.selected_event
         arrays = cls.create_updated_dict(pseudojets, jet_name, event_index,
                                          eventWise)
         arrays = {name: ak.from_iter(arrays[name]) for name in arrays}
@@ -902,8 +902,8 @@ class PseudoJet:
         if isinstance(eventWise, str):
             eventWise = Components.EventWise.from_file(eventWise)
         if event_idx is not None:
-            eventWise.selected_index = event_idx
-        assert eventWise.selected_index is not None
+            eventWise.selected_event = event_idx
+        assert eventWise.selected_event is not None
         # check if its a pseudorapidty jet
         if jet_name + "_Rapidity" not in eventWise.columns:
             assert jet_name + "_PseudoRapidity" in eventWise.columns
@@ -937,12 +937,12 @@ class PseudoJet:
                     float_values.append(
                         np.array(getattr(eventWise, name)[i]).reshape((-1, 1)))
                 except AttributeError:
-                    print(f"{eventWise.save_name} lacks {name}")
+                    print(f"{eventWise.file_name} lacks {name}")
                     float_values.append(unfound)
             floats = np.hstack(float_values)
             # copy the eventWise to prevent it from being altered
             new_jet = cls(eventWise=eventWise,
-                          selected_index=event_idx,
+                          selected_event=event_idx,
                           ints_floats=(ints.tolist(), floats.tolist()),
                           root_jetInputIdxs=roots,
                           dict_jet_params=param_dict)
@@ -991,7 +991,7 @@ class PseudoJet:
             floats = [self._floats[i] for i in group_idx]
             jet = type(self)(ints_floats=(ints, floats),
                              jet_name=self.jet_name,
-                             selected_index=self.eventWise.selected_index,
+                             selected_event=self.eventWise.selected_event,
                              eventWise=self.eventWise,
                              dict_jet_params=self.jet_parameters)
             jet.currently_avalible = 0
@@ -1314,7 +1314,7 @@ class Traditional(PseudoJet):
         ----------
         eventWise : EventWise
             data file for inputs
-        selected_index : int
+        selected_event : int
             event number to use, can already be set in the eventWise
             (Default; None)
         jet_name : string
@@ -1417,7 +1417,7 @@ class Traditional(PseudoJet):
 
         """
         #  fastjet format
-        assert eventWise.selected_index is not None
+        assert eventWise.selected_event is not None
         if isinstance(arg, str):
             ifile_name = os.path.join(arg, "fastjet_ints.csv")
             ffile_name = os.path.join(arg, "fastjet_doubles.csv")
@@ -1725,7 +1725,7 @@ class Spectral(PseudoJet):
         ----------
         eventWise : EventWise
             data file for inputs
-        selected_index : int
+        selected_event : int
             event number to use, can already be set in the eventWise
             (Default; None)
         jet_name : string
@@ -1936,7 +1936,7 @@ class Spectral(PseudoJet):
                 # sometimes this still fails, not sure when/why
                 # display whatever caused this
                 print("Exception while processing event " +
-                      f"{self.eventWise.selected_index}")
+                      f"{self.eventWise.selected_event}")
                 print(f"With jet params; {self.jet_parameters}")
                 print(e)
                 self._set_distances()
@@ -2785,7 +2785,7 @@ class Indicator(Spectral):
         ----------
         eventWise : EventWise
             data file for inputs
-        selected_index : int
+        selected_event : int
             event number to use, can already be set in the eventWise
             (Default; None)
         jet_name : string
@@ -2889,7 +2889,7 @@ class Indicator(Spectral):
             eigenvalues, eigenvectors = scipy.linalg.eigh(laplacien)
         except Exception as e:
             # display whatever caused this
-            print(f"Exception while processing event {self.eventwise.selected_index}")
+            print(f"Exception while processing event {self.eventwise.selected_event}")
             print(f"With jet params; {self.jet_parameters}")
             print(e)
             self.root_jetInputIdxs += [row[self._InputIdx_col] for row in
@@ -3488,7 +3488,7 @@ class SpectralKMeans(Spectral):
         ----------
         eventWise : EventWise
             data file for inputs
-        selected_index : int
+        selected_event : int
             event number to use, can already be set in the eventWise
             (Default; None)
         jet_name : string
@@ -3675,7 +3675,7 @@ def produce_summary(eventWise, to_file=True):
 
 
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     n_inputs = len(eventWise.JetInputs_SourceIdx)
     summary = np.vstack((np.arange(n_inputs),
                          ak.to_numpy(eventWise.JetInputs_Px),
@@ -3684,7 +3684,7 @@ def produce_summary(eventWise, to_file=True):
                          ak.to_numpy(eventWise.JetInputs_Energy))).T
     summary = summary.astype(str)
     if to_file:
-        header = f"# summary file for {eventWise}, event {eventWise.selected_index}\n"
+        header = f"# summary file for {eventWise}, event {eventWise.selected_event}\n"
         file_name = os.path.join(eventWise.dir_name, f"summary_observables.csv")
         with open(file_name, 'w') as summ_file:
             summ_file.write(header)
@@ -3721,7 +3721,7 @@ def run_FastJet(eventWise, DeltaR, ExpofPTInput, jet_name="FastJet", use_pipe=Tr
         Traditional jet objects created
 
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     if ExpofPTInput == -1:
         # antikt algorithm
         algorithm_num = 1
@@ -3851,7 +3851,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
         jet_class = cluster_algorithm
         # make sure the assignment is done on creation
         additional_parameters["assign"] = True
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.JetInputs_Energy)
     start_point = len(getattr(eventWise, jet_name+"_Energy", []))
     if start_point >= n_events:
@@ -3883,7 +3883,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
     for event_n in range(start_point, end_point):
         if not silent and event_n % print_frequency == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         if len(eventWise.JetInputs_PT) == 0:
             continue  # there are no observables
         try:
@@ -4050,7 +4050,7 @@ def get_jet_names(eventWise):
 
 
 def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     # decided how the pt will be filtered
     if min_jetpt is None:
         # by default all cuts at 30 GeV
@@ -4208,7 +4208,7 @@ def plot_tags(eventWise, tag_decendants=True, ax=None, detectables=True):
          (Default value = None)
 
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     if ax is None:
         ax = plt.gca()
     tag_phis = eventWise.Phi[eventWise.TagIndex]
@@ -4311,7 +4311,7 @@ def plot_embedding(eventWise, event_n, spectral_jet_params, eigendim1, eigendim2
         Spectral class used to cluster
          (Default value = SpectralFull)
     """
-    eventWise.selected_index = event_n
+    eventWise.selected_event = event_n
     if ax is None:
         ax = plt.gca()
     #ax.set_facecolor('black')
@@ -4391,7 +4391,7 @@ def plot_realspace(eventWise, event_n, list_jets, list_jet_classes=None, list_je
         PlottingTools.hide_axis(legend_ax)
     else:
         has_legend = False
-    eventWise.selected_index = event_n
+    eventWise.selected_event = event_n
     ax.set_facecolor('black')
     ax.grid(c='dimgrey', ls='--')
     # create inputs if needed
@@ -4494,7 +4494,7 @@ def eigengrid(eventWise, event_num, fast_jet_params, spectral_jet_params, c_clas
 def run_path(eventWise_path):
     eventWise = Components.EventWise.from_file(eventWise_path)
     #event_num = InputTools.get_literal("Event number? ", int)
-    #eventWise.selected_index = event_num
+    #eventWise.selected_event = event_num
     #fast_jet_params = dict(DeltaR=.8, ExpofPTInput=0)
     #traditional_jet_params = dict(DeltaR=.8, ExpofPTInput=0, ExpofPTFormat='min')
     antiktp4_params = dict(DeltaR=.4, ExpofPTInput=-1, ExpofPTFormat='min')
@@ -4525,7 +4525,7 @@ def run_path(eventWise_path):
                                CutoffKNN=5,
                                CutoffDistance=None,
                                PhyDistance='angular')
-    #eventWise.selected_index = event_num
+    #eventWise.selected_event = event_num
     #jets = c_class(eventWise, assign=False, dict_jet_params=spectral_jet_params)
     #jets.plt_assign_parents(simple=True)
     #cluster_multiapply(eventWise, SpectralFull, spectral_jet_params, "TestJet", np.inf)

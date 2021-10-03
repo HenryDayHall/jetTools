@@ -218,6 +218,48 @@ def ratiokt_factor(exponent, pt, pt_column=None):
     return ratio
 
 
+def hyperbolic_suppression(constant, values):
+    return 1 - (constant/(constant + values))
+
+
+def suppressedkt_factor(constant, pt, pt_column=None):
+    """A suppresed kt factor, which is small when the minimum pt is small
+
+    Parameters
+    ----------
+    constant : float
+        the constant above which suppression stops
+    pt : array of float
+        Row of pt values.
+    pt_column : 2d array of float (optional)
+        Column of pt values.
+        If not given, taken as the transpose of the row.
+        
+    Returns
+    -------
+    factor : 2d array of float
+        PT factors between points in the row and the column.
+    """
+    if pt_column is None:
+        pt_column = np.expand_dims(pt, 1)
+    mins = np.minimum(pt, pt_column)
+    factor = hyperbolic_suppression(constant, mins)
+    return factor
+
+
+def singularity_factor(constant, angular_distance2_matrix, pt, pt_column=None,
+                       diagonal_index=None):
+    """ Calculate how singular each point is"""
+    kt_factor2 = genkt_factor(2, pt, pt_column)
+    combined_distance = np.sqrt(kt_factor2*angular_distance2_matrix)
+    factor = hyperbolic_suppression(constant, combined_distance)
+    if pt_column is None:
+        np.fill_diagonal(factor, 1)
+    else:
+        factor[diagonal_index] = 1
+    return factor
+
+
 def exp_affinity(distances2, sigma=1, exponent=2, fill_diagonal=True):
     """Calculating the affinity from a_ij = exp(-d_ij^exponent/sigma)
 
@@ -286,6 +328,9 @@ def normalised_laplacian(affinities, norm_by):
         norm_by_invhalf = np.linalg.inv(np.sqrt(norm_by))
     laplacian = np.matmul(norm_by_invhalf, np.matmul(laplacian,
                                                      norm_by_invhalf))
+    # if the affinity contians disconeccted particles,
+    # there will be nan in the laplacian
+    np.nan_to_num(laplacian, copy=False)
     return laplacian
 
 
@@ -304,25 +349,6 @@ def symmetric_laplacian(affinities, _=None):
     """
     norm_by = np.sum(affinities, axis=-2)
     return normalised_laplacian(affinities, norm_by)
-
-
-def pt_laplacian(affinities, pt):
-    """Construct a laplacian with pt norm,
-    Z_ii=pt_i, L = Z^-1/2(D-A)Z^-1/2
-
-    Parameters
-    -------
-    affinities : 2d array of float
-        Square grid of affinities between points.
-    pt : 1d array of floats
-        pt of the points.
-        
-    Returns
-    -------
-    laplacian : 2d array of float
-        Laplacian of the graph.
-    """
-    return normalised_laplacian(affinities, pt)
 
 
 def embedding_space(laplacian, num_dims=None, max_eigval=None):
@@ -348,16 +374,18 @@ def embedding_space(laplacian, num_dims=None, max_eigval=None):
     vectors : 2d array of float
         Eigenvectors of the dimensions
     """
+    if len(laplacian) == 0:
+        return np.empty(0), np.empty((0, 0))
     if num_dims is None and max_eigval is None:
         raise ValueError
     if max_eigval is not None:
         values, vectors = scipy.linalg.eigh(laplacian,
-                                            eigvals=(1, len(laplacian)-1))
-        mask = values < max_eigval
-        return values[mask], vectors[:, mask]
+                                            subset_by_value=(-np.inf, max_eigval))
+        values = values[1:]
+        vectors = vectors[:, 1:]
     else:
         values, vectors = scipy.linalg.eigh(laplacian, eigvals=(1, num_dims))
-        return values, vectors
+    return values, vectors
 
     
 def dimension_hardness(embedding, pt):
@@ -381,6 +409,28 @@ def dimension_hardness(embedding, pt):
     return np.expand_dims(hardness, -2)
 
 
+def dimension_scaling(eigenvalues, beta, clip_beta):
+    """Calculate the scaling factors of each dimensions of the embedding space.
+    Used to ensure dimensions with lower eigenvalues are larger.
+
+    Parameters
+    ----------
+    eigenvalues : array of floats
+        eigenvalues of the embedding space
+    beta : float
+        power to raise the eigenvectors to
+    clip_beta: float
+        lowest value to clip the eigenvalues to
+
+    Returns
+    -------
+    scale : array of floats
+        the scaling for each dimension
+    """
+    scale = np.clip(eigenvalues, clip_beta, None)**(-beta)
+    return np.expand_dims(scale, -2)
+
+
 def embedding_norm(embedding):
     """Normalise all points in the embedding to length 1.
     Paper that also does this version of distance in embedding space
@@ -402,23 +452,104 @@ def embedding_norm(embedding):
     return embedding
 
 
-def embedding_distance2(embedding):
+def embedding_distance2(embedding, embedding_column=None):
     """Distances squared in the embedding space.
 
     Parameters
     ----------
     embedding : (n, m) array of floats
         positions of the particles in the embediding space
+    embedding_column : 2d array of float (optional)
+        Column of embedding values.
+        If not given, taken as the transpose of the row.
 
     Returns
     -------
     distances2 : (n, n) array of floats
         distances between particles squared
     """
-    distances2 = scipy.spatial.distance.pdist(embedding, metric='sqeuclidean')
-    distances2 = scipy.spatial.distance.squareform(distances2)
-    np.fill_diagonal(distances2, np.inf)
+    if embedding_column is None:
+        distances2 = scipy.spatial.distance.pdist(embedding, metric='sqeuclidean')
+        distances2 = scipy.spatial.distance.squareform(distances2)
+        np.fill_diagonal(distances2, np.inf)
+    else:
+        distances2 = scipy.spatial.distance.cdist(embedding, embedding_column,
+                                                  metric='sqeuclidean')
     return distances2
+
+
+def embedding_angular2(embedding, embedding_column=None):
+    """Angular distances squared in the embedding space.
+
+    Parameters
+    ----------
+    embedding : (n, m) array of floats
+        positions of the particles in the embediding space
+    embedding_column : 2d array of float (optional)
+        Column of embedding values.
+        If not given, taken as the transpose of the row.
+
+    Returns
+    -------
+    distances2 : (n, n) array of floats
+        distances between particles squared
+    """
+    if embedding_column is None:
+        distances2 = scipy.spatial.distance.pdist(embedding, metric='cosine')
+        distances2 = scipy.spatial.distance.squareform(distances2)
+    else:
+        distances2 = scipy.spatial.distance.cdist(embedding, embedding_column,
+                                                  metric='cosine')
+    distances2 = np.arccos(1 - distances2)**2
+    if embedding_column is None:
+        np.fill_diagonal(distances2, np.inf)
+    return distances2
+
+
+def embedding_root_angular2(embedding, embedding_column=None):
+    distances2 = embedding_angular2(embedding, embedding_column)
+    return np.sqrt(distances2)
+
+
+def mean_distance(distance2_matrix, limit):
+    """ Compare the mean of a symmetric matrix of distances
+    against a specified limit,
+    ignores diagonal entries
+
+    Parameters
+    ----------
+    distance2_matrix : array like
+        square matrix of distances squared
+    limit : float
+        value to compare with
+
+    Returns
+    -------
+    mean_distance : float
+        mean of the distances
+    """
+    distance2 = distance2_matrix[np.tril_indices_from(distance2_matrix, -1)]
+    return np.mean(np.sqrt(distance2)) < limit
+
+
+def min_distance(distance2_matrix, limit):
+    """ Compare the min of a symmetric matrix of distances
+    against a specified limit, ignores diagonal entries
+
+    Parameters
+    ----------
+    distance2_matrix : array like
+        square matrix of distances squared
+    limit : float
+        value to compare with
+
+    Returns
+    -------
+    mean_distance : float
+        mean of the distances
+    """
+    distance2 = distance2_matrix[np.tril_indices_from(distance2_matrix, -1)]
+    return np.sqrt(np.min(distance2)) < limit
 
 
 class Clustering:
@@ -561,7 +692,7 @@ class Clustering:
         floats : list of list of floats
             initial float input data for clustering
         """
-        assert eventWise.selected_index is not None
+        assert eventWise.selected_event is not None
         n_inputs = len(eventWise.JetInputs_PT)
         ints = [[i, -1, -1, -1, -1] for i in range(n_inputs)]
         floats = [eventWise.JetInputs_PT,
@@ -686,15 +817,17 @@ class Clustering:
         The integer columns are simply returned as numpy arrays.
         """
         if attr_name.startswith("Leaf_"):
-            mask = self._ints[:, self._col_num["Child1"]] == -1
+            mask = ((self._ints[:, self._col_num["Child1"]] == -1) *
+                    (self._ints[:, self._col_num["Label"]] != -1))
             return getattr(self, attr_name[5:])[mask]
         if attr_name.startswith("Available_"):
             return getattr(self, attr_name[10:])[self._avaliable_idxs]
         if attr_name in self.float_columns:
             col_num = self._col_num[attr_name]
-            values = self._floats[:, col_num]
             if attr_name == 'Phi':  # make sure it's -pi to pi
-                values = Components.confine_angle(values)
+                self._floats[:, col_num] = \
+                    Components.confine_angle(self._floats[:, col_num])
+            values = self._floats[:, col_num]
             return values
         if attr_name in self.int_columns:
             # ints return every value
@@ -894,9 +1027,10 @@ class Agglomerative(Clustering):
         if not self._avaliable_idxs:
             return
         self.setup_internal()
-        idx1, idx2 = self.chose_pair()
-        while not self.stopping_condition(idx1, idx2):
+        while True:
             idx1, idx2 = self.chose_pair()
+            if self.stopping_condition(idx1, idx2):
+                break
             self.step(idx1, idx2)
 
     def debug_run(self):
@@ -904,11 +1038,10 @@ class Agglomerative(Clustering):
         self.setup_internal()
         self.debug_data = {name: [np.copy(getattr(self, '_' + name))]
                            for name in self.debug_attributes}
-        if not self._avaliable_idxs:
-            return
-        idx1, idx2 = self.chose_pair()
-        while not self.stopping_condition(idx1, idx2):
+        while self._avaliable_idxs:
             idx1, idx2 = self.chose_pair()
+            if self.stopping_condition(idx1, idx2):
+                break
             self.step(idx1, idx2)
             for name in self.debug_data:
                 self.debug_data[name].append(
@@ -1081,9 +1214,7 @@ class Agglomerative(Clustering):
         # it's easier conceptually to calculate pt, phi and rapidity
         # afresh than derive them
         # from the exisiting pt, phis and rapidity
-        floats = [f1 + f2 for f1, f2 in
-                  zip(self._floats[idx1],
-                      self._floats[idx2])]
+        floats = self._floats[idx1] + self._floats[idx2]
         px = floats[self._col_num["Px"]]
         py = floats[self._col_num["Py"]]
         pz = floats[self._col_num["Pz"]]
@@ -1253,7 +1384,7 @@ class GeneralisedKT(Agglomerative):
         : bool
             True if the clustering should stop now, else False.
         """
-        return not self._avaliable_idxs
+        return len(self._avaliable_idxs) < 2
 
     def update_after_join(self, idx1, idx2, idx_parent):
         """Peform updates to internal data, after combining two particles.
@@ -1284,6 +1415,7 @@ class GeneralisedKT(Agglomerative):
 
 class Spectral(Agglomerative):
     default_params = {'MaxMeanDist': 500000.,
+                      'MaxMinDist': None,
                       'ExpofPTInput': 0.,
                       'ExpofPTAffinity': 0.,
                       'ExpofPTEmbedding': 2.,
@@ -1297,21 +1429,35 @@ class Spectral(Agglomerative):
                       'ExpofPhysDistance': 2.,
                       'Sigma': 1.,
                       'EigenvalueLimit': 1.,
+                      'SingularitySuppression': None,
+                      'CutoffKNN': None,
+                      'Beta': 0.,
+                      'ClipBeta': 1e-5,
                       }
-    permited_values = {'MaxMeanDist': Constants.numeric_classes['pdn'],
+    permited_values = {'MaxMeanDist': [None, Constants.numeric_classes['pdn']],
+                       'MaxMinDist': [None, Constants.numeric_classes['pdn']],
                        'ExpofPTInput': Constants.numeric_classes['rn'],
                        'ExpofPTAffinity': Constants.numeric_classes['rn'],
                        'ExpofPTEmbedding': Constants.numeric_classes['rn'],
-                       'ExpofPTFormatInput': [None, 'genkt', 'ratiokt'],
-                       'ExpofPTFormatAffinity': [None, 'genkt', 'ratiokt'],
-                       'ExpofPTFormatEmbedding': [None, 'genkt', 'ratiokt'],
+                       'ExpofPTFormatInput': [None, 'genkt', 'ratiokt',
+                                              'suppressedkt'],
+                       'ExpofPTFormatAffinity': [None, 'genkt', 'ratiokt',
+                                                 'suppressedkt'],
+                       'ExpofPTFormatEmbedding': [None, 'genkt', 'ratiokt',
+                                                  'suppressedkt'],
                        'PhyDistance': ['angular'],
                        'ExpofPhysDistance': Constants.numeric_classes['pdn'],
                        'EmbedHardness': ['pt', None],
-                       'EmbedDistance': ['euclidiean'],
-                       'Laplacian': ['unnormed', 'symmetric', 'pt'],
+                       'EmbedDistance': ['euclidiean', 'angular', 'root_angular'],
+                       'Laplacian': ['unnormed', 'symmetric', 'pt',
+                                     'symmetric_carried',
+                                     ],
+                       'SingularitySuppression': [None, Constants.numeric_classes['pdn']],
                        'Sigma': Constants.numeric_classes['pdn'],
                        'EigenvalueLimit': Constants.numeric_classes['pdn'],
+                       'CutoffKNN': [None, Constants.numeric_classes['nn']],
+                       'Beta': Constants.numeric_classes['rn'],
+                       'ClipBeta': Constants.numeric_classes['pdn'],
                        }
     debug_attributes = ["avaliable_mask", "laplacian", "eigenvalues",
                         "embedding", "balenced_embedding"]
@@ -1332,6 +1478,8 @@ class Spectral(Agglomerative):
             self._calc_input_pt = genkt_factor
         elif self.ExpofPTFormatInput == 'ratiokt':
             self._calc_input_pt = ratiokt_factor
+        elif self.ExpofPTFormatInput == 'suppressedkt':
+            self._calc_input_pt = suppressedkt_factor
         else:
             raise NotImplementedError
         
@@ -1341,6 +1489,8 @@ class Spectral(Agglomerative):
             self._calc_affinity_pt = genkt_factor
         elif self.ExpofPTFormatAffinity == 'ratiokt':
             self._calc_affinity_pt = ratiokt_factor
+        elif self.ExpofPTFormatAffinity == 'suppressedkt':
+            self._calc_affinity_pt = suppressedkt_factor
         else:
             raise NotImplementedError
 
@@ -1350,15 +1500,23 @@ class Spectral(Agglomerative):
             self._calc_embedding_pt = genkt_factor
         elif self.ExpofPTFormatEmbedding == 'ratiokt':
             self._calc_embedding_pt = ratiokt_factor
+        elif self.ExpofPTFormatEmbedding == 'suppressedkt':
+            self._calc_embedding_pt = suppressedkt_factor
         else:
             raise NotImplementedError
 
         if self.Laplacian == 'pt':
-            self._calc_laplacian = pt_laplacian
+            self._calc_laplacian = normalised_laplacian
+            self._laplacian_norm = "PT"
         elif self.Laplacian == 'unnormed':
             self._calc_laplacian = unnormed_laplacian
+            self._laplacian_norm = "Size"
         elif self.Laplacian == 'symmetric':
             self._calc_laplacian = symmetric_laplacian
+            self._laplacian_norm = "Size"
+        elif self.Laplacian == 'symmetric_carried':
+            self._calc_laplacian = normalised_laplacian
+            self._laplacian_norm = "Size"
         else:
             raise NotImplementedError
         
@@ -1369,10 +1527,34 @@ class Spectral(Agglomerative):
         else:
             raise NotImplementedError
 
+        if self.Beta == 0:
+            self._calc_scale = return_one
+        else:
+            self._calc_scale = dimension_scaling
+
         if self.EmbedDistance == 'euclidiean':
             self._calc_emb_distance2 = embedding_distance2
+        elif self.EmbedDistance == 'angular':
+            self._calc_emb_distance2 = embedding_angular2
+        elif self.EmbedDistance == 'root_angular':
+            self._calc_emb_distance2 = embedding_root_angular2
         else:
             raise NotImplementedError
+
+        if self.MaxMeanDist is None:
+            self._check_mean_distance = return_one
+        else:
+            self._check_mean_distance = mean_distance
+
+        if self.MaxMinDist is None:
+            self._check_min_distance = return_one
+        else:
+            self._check_min_distance = min_distance
+
+        if self.SingularitySuppression is None:
+            self._calc_singular = return_one
+        else:
+            self._calc_singular = singularity_factor
 
     def setup_internal(self):
         """Setup needed for a particular clustering calculation.
@@ -1382,8 +1564,9 @@ class Spectral(Agglomerative):
         # in here we will create various permanant matrices
         self.setup_internal_local()
         # only create this space once
-        self._distances2 = np.empty((self._ints.shape[0], self._ints.shape[0]),
-                                    dtype=float)
+        space_size = (self._ints.shape[0], self._ints.shape[0])
+        self._raw_distances2 = np.empty(space_size, dtype=float)
+        self._distances2 = np.empty(space_size, dtype=float)
         # this will be called many times,
         # it will mostly only create small local matrices
         # but will also fill in _distances2
@@ -1397,6 +1580,7 @@ class Spectral(Agglomerative):
         Only includes local object, where a particle combining
         only updates a small subset of entries, rather than the whole table.
         """
+        space_size = (self._ints.shape[0], self._ints.shape[0])
         # distance in physical space
         angular_distances2 = self._calc_phys_distances2(
             self.Available_Rapidity, self.Available_Phi)
@@ -1406,12 +1590,15 @@ class Spectral(Agglomerative):
         input_kt_factor2 = self._calc_input_pt(
             self.ExpofPTInput, self.Available_PT)**2
         physical_distance2 = angular_distances2*input_kt_factor2
-        self._physical_distance2 = np.empty((self._ints.shape[0],
-                                             self._ints.shape[0]),
-                                            dtype=float)
+        self._physical_distance2 = np.empty(space_size, dtype=float)
         self._physical_distance2[self._2d_avaliable_indices] = \
             physical_distance2
 
+        # singularity factor
+        self._singularity = np.empty(space_size, dtype=float)
+        singularity = self._calc_singular(
+            self.SingularitySuppression, angular_distances2, self.Available_PT)
+        self._singularity[self._2d_avaliable_indices] = singularity
         # affinity
         self._affinity = np.empty((self._ints.shape[0], self._ints.shape[0]),
                                   dtype=float)
@@ -1419,17 +1606,24 @@ class Spectral(Agglomerative):
                                 exponent=self.ExpofPhysDistance)
         affinity *= self._calc_affinity_pt(
             self.ExpofPTAffinity, self.Available_PT)**2
+        affinity *= singularity
         self._affinity[self._2d_avaliable_indices] = affinity
+        # symmetric size
+        self._floats[self._avaliable_idxs, self._col_num["Size"]] =\
+            np.sum(affinity, axis=1)
 
-    def _embedding_distance2(self, balenced, pt=None):
+    def _embedding_distance2(self, balenced, singularity=None, pt=None):
         if pt is None:
             pt = self.Available_PT
         kt_factor2 = self._calc_embedding_pt(
             self.ExpofPTEmbedding, pt)**2
         # min(pt_i^2, pt_j^2)
-        distances2 = self._calc_emb_distance2(balenced) * kt_factor2
-        np.fill_diagonal(distances2, np.inf)
-        return distances2
+        raw_distances2 = self._calc_emb_distance2(balenced) * kt_factor2
+        np.fill_diagonal(raw_distances2, np.inf)
+        if singularity is None:
+            singularity = self._singularity[self._2d_avaliable_indices]
+        distances2 = singularity*(1 + raw_distances2)
+        return raw_distances2, distances2
 
     def setup_internal_global(self):
         """Setup needed for a particular clustering calculation.
@@ -1442,7 +1636,11 @@ class Spectral(Agglomerative):
         """
         # laplacian
         affinity = self._affinity[self._2d_avaliable_indices]
-        laplacian = self._calc_laplacian(affinity, self.Available_PT)
+        knn_mask = ([] if self.CutoffKNN is None
+                    else ~knn(-affinity, self.CutoffKNN))
+        affinity[knn_mask] = 0.
+        laplacian_norm = getattr(self, "Available_" + self._laplacian_norm)
+        laplacian = self._calc_laplacian(affinity, laplacian_norm)
         self._laplacian = laplacian
 
         try:
@@ -1461,11 +1659,16 @@ class Spectral(Agglomerative):
         self._eigenvalues, self._embedding = eigenvalues, embedding
 
         hardness = self._calc_hardness(embedding, self.Available_PT)
-        balenced = hardness * embedding_norm(embedding)
-        self._balenced_embedding = balenced
+        scale = self._calc_scale(eigenvalues, self.Beta, self.ClipBeta)
+        balenced = scale * hardness * embedding_norm(embedding)
+        self._balenced_embedding = np.empty((self._ints.shape[0],
+                                             balenced.shape[1]),
+                                            dtype=float)
+        self._balenced_embedding[self._avaliable_idxs] = balenced
 
         # distance in embedding space
-        self._distances2[self._2d_avaliable_indices] = \
+        self._raw_distances2[self._2d_avaliable_indices], \
+            self._distances2[self._2d_avaliable_indices] = \
             self._embedding_distance2(balenced)
 
     def stopping_condition(self, idx1, idx2):
@@ -1485,9 +1688,10 @@ class Spectral(Agglomerative):
         """
         if np.sum(self._avaliable_mask) < 2:
             return True
-        distances2 = self._distances2[self._2d_avaliable_indices]
-        distances2 = distances2[np.tril_indices_from(distances2, -1)]
-        return np.mean(np.sqrt(distances2)) > self.MaxMeanDist
+        distances2 = self._raw_distances2[self._2d_avaliable_indices]
+        min_result = self._check_min_distance(distances2, self.MaxMinDist)
+        mean_result = self._check_mean_distance(distances2, self.MaxMeanDist)
+        return not (min_result * mean_result)
 
     def update_after_join(self, idx1, idx2, idx_parent):
         """Peform updates to internal data, after combining two particles.
@@ -1518,6 +1722,13 @@ class Spectral(Agglomerative):
         self._physical_distance2.T[idx_parent, self._avaliable_mask] = \
             new_physical_distance2
 
+        # new singularity
+        new_singularity = self._calc_singular(
+            self.SingularitySuppression, new_angular_distance2, self.Available_PT,
+            new_pt, masked_idx_parent)
+        self._singularity[idx_parent, self._avaliable_mask] = new_singularity
+        self._singularity.T[idx_parent, self._avaliable_mask] = new_singularity
+
         # new affinity
         new_affinity = exp_affinity(new_physical_distance2, sigma=self.Sigma,
                                     exponent=self.ExpofPhysDistance,
@@ -1526,6 +1737,7 @@ class Spectral(Agglomerative):
         new_affinity_kt_factor = self._calc_affinity_pt(
             self.ExpofPTAffinity, self.Available_PT, new_pt)**2
         new_affinity *= new_affinity_kt_factor
+        new_affinity *= new_singularity
         self._affinity[idx_parent, self._avaliable_mask] = new_affinity
         self._affinity.T[idx_parent, self._avaliable_mask] = new_affinity
 
@@ -1549,7 +1761,11 @@ class Spectral(Agglomerative):
         recalculating"""
         balenced = self.debug_data["balenced_embedding"][step]
         mask = self.debug_data["avaliable_mask"][step]
-        distances2 = self._embedding_distance2(balenced, self.PT[mask])
+        mask_2d = self.get_historic_2d_mask(step)
+        singularity = self._singularity[mask_2d]
+        raw_distances2, distances2 = \
+            self._embedding_distance2(balenced[mask],
+                                      singularity, self.PT[mask])
         ax = self.setup_matrix_plt(ax)
         distances = np.sqrt(distances2)
         image = ax.imshow(distances)
@@ -1590,7 +1806,8 @@ class Spectral(Agglomerative):
         ax.set_ylabel("Eigenvector element")
 
     def plt_balenced(self, step, ax=None):
-        balenced = self.debug_data["balenced_embedding"][step]
+        mask = self.debug_data["avaliable_mask"][step]
+        balenced = self.debug_data["balenced_embedding"][step][mask]
         ax = self.setup_matrix_plt(ax)
         image = ax.imshow(balenced, origin='upper')
         plt.colorbar(image, ax=ax)
@@ -1617,8 +1834,8 @@ class Spectral(Agglomerative):
         ax.set_ylim(-embedding_size, embedding_size)
 
     def plt_balenced_space(self, step, dim1=0, dim2=1, ax=None):
-        embedding = self.debug_data["balenced_embedding"][step]
         mask = self.debug_data["avaliable_mask"][step]
+        embedding = self.debug_data["balenced_embedding"][step][mask]
         colours = self.make_leaf_colours()
         if ax is None:
             ax = plt.gca()
@@ -1644,6 +1861,31 @@ class Spectral(Agglomerative):
         self.plt_embedding_space(step, ax=ax_arr[0, 3])
         self.plt_distances(step, ax=ax_arr[1, 3])
         fig.set_tight_layout(True)
+
+
+class SpectralMean(Agglomerative):
+    def update_after_join(self, idx1, idx2, idx_parent):
+        """Peform updates to internal data, after combining two particles.
+
+        Parameters
+        ----------
+        idx1 : int
+            index of first input particle
+        idx2 : int
+            index of second input particle
+        idx_parent : int
+            index of the new particle created
+        """
+        new_balenced = 0.5*(self._balenced_embedding[idx1] +
+                            self._balenced_embedding[idx2])
+        self._balenced_embedding[idx_parent] = new_balenced
+
+        # distance in embedding space
+        new_distances2 = self._calc_emb_distance2(
+                self._balenced_embedding[self._avaliable_idxs],
+                new_balenced[np.newaxis])
+        self._distances2[idx_parent, :] = new_distances2
+        self._distances2[:, idx_parent] = new_distances2
 
 
 class Partitional(Clustering):
@@ -1740,8 +1982,10 @@ class Partitional(Clustering):
         self.Size[new_idx] = np.sum(self.Size[jet_idxs])
         # it's easier conceptually to calculate pt, phi and rapidity
         # afresh than derive them
-        self.Phi[new_idx], self.PT = \
-            Components.pxpy_to_phipt(self.Px[new_idx], self.Py[new_idx])
+        # for some reason this must be unpacked then assigned
+        phi, pt = Components.pxpy_to_phipt(self.Px[new_idx], self.Py[new_idx])
+        self.Phi[new_idx] = phi
+        self.PT[new_idx] = pt
         self.Rapidity[new_idx] = \
             Components.ptpze_to_rapidity(self.PT[new_idx], self.Pz[new_idx],
                                          self.Energy[new_idx])
@@ -1775,6 +2019,16 @@ class Partitional(Clustering):
                              memory_cap=len(ints)+1)
             jet_list.append(jet)
         return jet_list
+
+
+class ManualPartitional(Partitional):
+    def _setup_clustering_functions(self):
+        """ There is no automatic clustering """
+        pass
+
+    def run(self):
+        """ There is no automatic clustering """
+        raise NotImplementedError
 
 
 class IterativeCone(Partitional):
@@ -1881,7 +2135,21 @@ class IterativeCone(Partitional):
         return jet_list
 
 
-def create_jet_contents(jet_list, existing_contents=None):
+def read_jet_contents(eventWise, jet_name):
+    eventWise.selected_event = None
+    contents = {}
+    lengths = set()
+    for name in Clustering.int_columns + Clustering.float_columns:
+        col_name = f"{jet_name}_{name}"
+        values = ak.to_list(getattr(eventWise, col_name, []))
+        lengths.add(len(values))
+        contents[col_name] = values
+    assert len(lengths) == 1, \
+        f"Some attributes of {jet_name} have differing length"
+    return contents
+
+
+def create_jet_contents(jet_list, existing_contents):
     """Process the unsplit jets in jet_list to from a content dict for an
     eventWise.
 
@@ -1912,7 +2180,7 @@ def create_jet_contents(jet_list, existing_contents=None):
                 contents[name][event_n].append(values[valid_rows])
             for name, values in zip(float_names, jet._floats.T):
                 contents[name][event_n].append(values[valid_rows])
-    if existing_contents is not None:
+    if existing_contents:
         contents = {name: existing_contents[name] + contents[name]
                     for name in existing_contents}
     return contents
@@ -1978,11 +2246,11 @@ def get_jet_names(eventWise):
 
     """
     # grab an ending from the pseudojet int columns
-    ending = '_' + Agglomerative.int_columns[0]
+    expected_ending = '_' + Agglomerative.int_columns[0]
     possibles = [name.split('_', 1)[0] for name in eventWise.columns
-                 if name.endswith(ending)]
+                 if name.endswith(expected_ending)]
     # with the word Jet put on the end
-    possibles = [name for name in possibles if 'Jet' in name]
+    possibles = [name for name in possibles if name.endswith("Jet")]
     return possibles
 
 
@@ -2094,7 +2362,7 @@ def check_params(jet, eventWise, allow_write=True):
 
 
 def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     # decided how the pt will be filtered
     if min_jetpt is None:
         # by default all cuts at 30 GeV
@@ -2144,9 +2412,27 @@ def filter_jets(eventWise, jet_name, min_jetpt=None, min_ntracks=None):
 
 
 # track which classes in this module are cluster classes
-cluster_classes = {cls.__name__: cls for cls in Agglomerative.__subclasses__()}
+def get_all_subclasses(cls):
+    direct = {child.__name__: child for child in cls.__subclasses__()}
+    further = {name: decendant for child in direct.values()
+               for name, decendant in get_all_subclasses(child).items()}
+    return {**direct, **further}
+
+cluster_classes = get_all_subclasses(Clustering)
 # track which things are valid inputs to multiapply
 multiapply_input = cluster_classes
+
+def get_jet_input_params():
+    if hasattr(get_jet_input_params, "_results"):
+        return get_jet_input_params._results
+    stack = Clustering.__subclasses__()
+    params = set()
+    while stack:
+        jet_class = stack.pop()
+        params.update(jet_class.permited_values.keys())
+        stack += jet_class.__subclasses__()
+    get_jet_input_params._results = params
+    return params
 
 
 def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
@@ -2193,7 +2479,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
     additional_parameters = {}
     additional_parameters["jet_name"] = jet_name
     additional_parameters["run"] = True
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.JetInputs_Energy)
     start_point = len(getattr(eventWise, jet_name+"_Energy", []))
     if start_point >= n_events:
@@ -2205,7 +2491,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
         print(f" Starting at {start_point/n_events:.1%}")
         print(f" Will stop at {end_point/n_events:.1%}")
     checked = False
-    content = None
+    content = read_jet_contents(eventWise, jet_name)
     additonal_content = {}
     duration_name = jet_name + "_Duration"
     duration = ak.to_list(getattr(eventWise, duration_name, []))
@@ -2219,7 +2505,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
     for event_n in range(start_point, end_point):
         if not silent and event_n % print_frequency == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         if len(eventWise.JetInputs_PT) == 0:
             continue  # there are no observables
         try:

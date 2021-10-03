@@ -36,7 +36,7 @@ def check_same_groupings(groupings1, groupings2):
 
 def check_leaf_changes(eventWise, jet_name1, jet_name2=None):
     """ Check if the jets are the same """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     if jet_name2 is None:
         jet_name2 = "NoGhost" + jet_name1
     input_mask1 = getattr(eventWise, jet_name1 + "_Child1") == -1
@@ -50,7 +50,7 @@ def check_leaf_changes(eventWise, jet_name1, jet_name2=None):
 
 def check_tree_changes(eventWise, jet_name1, jet_name2=None):
     """ Check if the jets are the same """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     if jet_name2 is None:
         jet_name2 = "NoGhost" + jet_name1
     label1 = getattr(eventWise, jet_name1 + "_Label")
@@ -143,8 +143,11 @@ def single_check(eventWise, jet_class, jet_name, jet_params={}, num_particles=10
             compare_tree = True
     print("Clustering without ghosts")
     jet_name_no = "NoGhost" + jet_name
-    FormJets.cluster_multiapply(eventWise, jet_class, jet_params, jet_name_no,
-                                np.inf, False)
+    FormJets.cluster_multiapply(eventWise, jet_class, 
+                                dict_jet_params=jet_params, 
+                                jet_name=jet_name_no,
+                                batch_length=np.inf, 
+                                silent=False)
     print("Clustering with ghosts")
     GhostParticles.cluster_multiapply_with_ghosts(eventWise, jet_class,
                                    dict_jet_params=jet_params, jet_name=jet_name,
@@ -163,7 +166,7 @@ def single_check(eventWise, jet_class, jet_name, jet_params={}, num_particles=10
 
 
 def plt_changed(eventWise):
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     columns = [name for name in eventWise.columns
                if name.endswith("_GhostChanges")]
     jet_name = [name.split('_', 1)[0] for name in columns]
@@ -176,7 +179,7 @@ def plt_changed(eventWise):
 
     # als print how many jets
     text_height = np.max(sums)/2
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     multiplicity_colour = 'lime'
     counts_colour = 'grey'
     for i, name in enumerate(columns):

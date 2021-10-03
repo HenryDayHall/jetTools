@@ -239,7 +239,7 @@ def plot_tracks_towers(eventWise, track_name="Track", track_indices=None,
                        new_figure=True,
                        half_barrel_length=None, barrel_radius=None,
                        bg_color=(0., 0., 0.), cmap='gist_rainbow'):
-    assert eventWise.selected_index is not None, "You must select an event to plot"
+    assert eventWise.selected_event is not None, "You must select an event to plot"
     names = list()
     if track_indices is None:
         track_indices = slice(None, None)
@@ -584,7 +584,7 @@ def main():
         barrel_radius = np.sqrt(barrel_radius2)
         half_barrel_length = np.max(np.abs(eventWise.Track_OuterZ.flatten()))
         while repeat:
-            eventWise.selected_index = int(input("Event number: "))
+            eventWise.selected_event = int(input("Event number: "))
             jet_name = InputTools.list_complete("Jet name (empty for none): ", jets).strip()
             if not jet_name:
                 outer_pos, tower_pos, barrel_radius, halfbarrel_length\

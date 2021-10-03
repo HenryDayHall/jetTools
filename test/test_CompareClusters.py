@@ -6,37 +6,15 @@ import pytest
 import numpy as np
 from numpy import testing as tst
 from test.tools import TempTestDir
-from jet_tools import Components, CompareClusters, Constants, JetQuality, TrueTag
+from jet_tools import Components, CompareClusters, Constants, JetQuality, TrueTag, TypeTools
 import unittest.mock
-
-
-def test_is_non_str_iterable():
-    assert CompareClusters.is_non_str_iterable([])
-    assert CompareClusters.is_non_str_iterable([2])
-    assert CompareClusters.is_non_str_iterable(np.ones(3))
-    assert CompareClusters.is_non_str_iterable({4, 5})
-    assert not CompareClusters.is_non_str_iterable("{4, 5}")
-    assert not CompareClusters.is_non_str_iterable(4)
-
-
-def test_soft_equality():
-    assert CompareClusters.soft_equality(1, 1.)
-    assert CompareClusters.soft_equality("dog", "dog")
-    assert not CompareClusters.soft_equality("apples", "oranges")
-    assert not CompareClusters.soft_equality(1., 2.)
-    assert np.all(CompareClusters.soft_equality([1, 2], [1, 2]))
-    assert np.all(CompareClusters.soft_equality(np.array([1., 2.]), [1, 2]))
-    tst.assert_allclose(CompareClusters.soft_equality([1, 2], 1),
-                        [True, False])
-    tst.assert_allclose(CompareClusters.soft_equality(1, [1, 2]),
-                        [True, False])
 
 
 def test_get_best():
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         with pytest.raises(ValueError):
             CompareClusters.get_best(ew, "Duck")
         # it should also raise a value error if told to get the best of a jet not present
@@ -77,8 +55,8 @@ def test_get_particle_jet_labels():
     params = {key: ak.from_iter(value) for key, value in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         labels = CompareClusters.get_particle_jet_labels(ew, jet_name)
         assert len(labels) == len(expected)
@@ -117,13 +95,13 @@ def test_add_bg_mass():
     expected = [0, 0, np.sqrt(9 - 2)]
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         # settign a selected index should not screw things up
-        ew.selected_index = 1
+        ew.selected_event = 1
         CompareClusters.add_bg_mass(ew)
-        ew.selected_index = None
+        ew.selected_event = None
         tst.assert_allclose(ew.DetectableBG_Mass, expected)
 
 
@@ -253,13 +231,13 @@ def test_get_detectable_comparisons():
     params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         jet_idxs = ak.from_iter([[], [], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2]])
         CompareClusters.get_detectable_comparisons(ew, "Jet", jet_idxs, True)
         for event_n in range(len(expected_percent)):
-            ew.selected_index = event_n
+            ew.selected_event = event_n
             err_msg = f"Event {event_n}; kinematics differ from expected"
             found = np.array([ew.Jet_DistancePhi.tolist(), ew.Jet_DistancePT.tolist(),
                                ew.Jet_DistanceRapidity.tolist()])
@@ -339,8 +317,8 @@ def test_append_scores():
     params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         # mock JetQuality.quality_width_fracton and get_detectable_comparisons
         with unittest.mock.patch('jet_tools.JetQuality.quality_width_fracton',
@@ -369,16 +347,16 @@ def test_tabulate_scores():
     params2["CatJet_QualityWidth"] = np.inf
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name1 = "test1.parquet"
-        save_name2 = "test2.parquet"
-        ew1 = Components.EventWise(os.path.join(dir_name, save_name1))
+        file_name1 = "test1.parquet"
+        file_name2 = "test2.parquet"
+        ew1 = Components.EventWise(os.path.join(dir_name, file_name1))
         ew1.append_hyperparameters(**params1)
         ew1.append(DogJet_Label = ak.from_iter([[]]))
-        path1 = os.path.join(dir_name, save_name1)
-        ew2 = Components.EventWise(os.path.join(dir_name, save_name2))
+        path1 = os.path.join(dir_name, file_name1)
+        ew2 = Components.EventWise(os.path.join(dir_name, file_name2))
         ew2.append_hyperparameters(**params2)
         ew2.append(CatJet_Label = ak.from_iter([[]]))
-        path2 = os.path.join(dir_name, save_name2)
+        path2 = os.path.join(dir_name, file_name2)
         all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores([path1, path2])
         assert len(all_cols) == len(table[0])
         assert len(all_cols) == len(variable_cols) + len(score_cols) + 3
@@ -388,8 +366,10 @@ def test_tabulate_scores():
         cat_row = next(i for i, name in enumerate(table[:, all_cols.index("jet_name")])
                        if name == "CatJet")
         use_cols = [all_cols.index("QualityWidth"), all_cols.index("DeltaR"), all_cols.index("AveBGMassRatio")]
-        tst.assert_allclose(table[dog_row, use_cols], [4, .5, np.nan])
-        tst.assert_allclose(table[cat_row, use_cols], [np.inf, np.nan, np.nan])
+        assert np.all(TypeTools.soft_equality(table[dog_row, use_cols],
+                                              [4, .5, "Undefined"]))
+        assert np.all(TypeTools.soft_equality(table[cat_row, use_cols],
+                                              [np.inf, "Undefined", "Undefined"]))
 
 
 def test_make_scale():

@@ -27,7 +27,7 @@ def truth_vertices(eventWise, jet_name, batch_length=np.inf):
     tag_idx_name = jet_name + "_Tags"
     tag_vertex_name = jet_name + "_TrueSecondaryVertex"
     # retreve number of events and the existing data
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(getattr(eventWise, tag_idx_name))
     secondary_vertices = getattr(eventWise, tag_vertex_name, ak.from_iter([]))
     secondary_vertices = secondary_vertices.tolist()
@@ -38,7 +38,7 @@ def truth_vertices(eventWise, jet_name, batch_length=np.inf):
     for event_n in range(start_event, end_event):
         if event_n % 10 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         end_bar_codes = eventWise.End_vertex_barcode
         start_bar_codes = eventWise.Start_vertex_barcode
         bar_codes = eventWise.Vertex_barcode
@@ -202,7 +202,7 @@ def find_vertices(eventWise, jet_name, vertex_name, batch_length=np.inf, thresho
     jet_vertex_name = f"{jet_name}_{vertex_name}Vertex"
     assignment_name = f"{jet_name}_{vertex_name}Assignment"
     jet_inputidx_name = jet_name + "_Label"
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(getattr(eventWise, jet_inputidx_name))
     vertex_locations = getattr(eventWise, jet_vertex_name, ak.from_iter([]))
     vertex_locations = vertex_locations.tolist()
@@ -213,7 +213,7 @@ def find_vertices(eventWise, jet_name, vertex_name, batch_length=np.inf, thresho
     for event_n in range(start_event, end_event):
         if event_n % 10 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         input_idx = getattr(eventWise, jet_inputidx_name)
         source_idx = eventWise.JetInputs_SourceIdx
         is_leaf = getattr(eventWise, jet_name + "_Child1") == -1
@@ -307,7 +307,7 @@ def vertex_uncertanty(eventWise, jet_name, vertex_name):
     jet_vertex_name = f"{jet_name}_{vertex_name}Vertex"
     tag_vertex_name = jet_name + "_TrueSecondaryVertex"
     assignment_name = f"{jet_name}_{vertex_name}Assignment"
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     vertex_locations = getattr(eventWise, jet_vertex_name, ak.from_iter([]))
     n_events = len(vertex_locations)
     track_assignment = getattr(eventWise, assignment_name)
@@ -338,7 +338,7 @@ def compare_vertices(eventWise, jet_name, vertex_name):
     """
     vertex_name = f"{jet_name}_{vertex_name}Vertex"
     tag_vertex_name = jet_name + "_TrueSecondaryVertex"
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(getattr(eventWise, tag_vertex_name))
     imagined_vertices = []
     missed_vertices = []
@@ -347,7 +347,7 @@ def compare_vertices(eventWise, jet_name, vertex_name):
     for event_n in range(n_events):
         if event_n % 10 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         x = eventWise.X
         y = eventWise.Y
         z = eventWise.Z

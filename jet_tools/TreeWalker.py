@@ -20,10 +20,10 @@ from jet_tools import Components
 
 class TreeWalker:
     """ """
-    def __init__(self, eventWise, jet_name, selected_index, jet_number, pseudojet_idx):
+    def __init__(self, eventWise, jet_name, selected_event, jet_number, pseudojet_idx):
         self.eventWise = eventWise
         # set that here befor pulling values
-        self.eventWise.selected_index = selected_index
+        self.eventWise.selected_event = selected_event
         inputIdx = getattr(eventWise, jet_name+"_Label")[jet_number]
         self.jet_name = jet_name
         self.jet_number = jet_number
@@ -48,8 +48,8 @@ class TreeWalker:
                 tmp = int(self.left_idx)
                 self.left_idx = int(self.right_idx)
                 self.right_idx = tmp
-            self.left = TreeWalker(eventWise, jet_name, selected_index, jet_number, self.left_idx)
-            self.right = TreeWalker(eventWise, jet_name, selected_index, jet_number, self.right_idx)
+            self.left = TreeWalker(eventWise, jet_name, selected_event, jet_number, self.left_idx)
+            self.right = TreeWalker(eventWise, jet_name, selected_event, jet_number, self.right_idx)
         else:
             self.particle_idx = eventWise.JetInputs_SourceIdx[inputIdx[pseudojet_idx]]
 
@@ -315,10 +315,10 @@ def plot_motions(motions, sizes, colours, dir_name, step_interval):
         
 def quick_vid():
     """ """
-    save_name = "homepic" 
-    assert not os.path.exists(save_name)
+    file_name = "homepic" 
+    assert not os.path.exists(file_name)
     eventWise = Components.EventWise.from_file("megaIgnore/deltaRp4_akt_chpt.awkd")
-    eventWise.selected_index = int(input("Event num? "))
+    eventWise.selected_event = int(input("Event num? "))
     print(f"This event has {len(eventWise.HomeJet_Px)} jets.")
     lengthy_jets = [(i, len(j)) for i, j in enumerate(eventWise.HomeJet_Parents)
                     if len(j) > 3]
@@ -329,7 +329,7 @@ def quick_vid():
     walker = TreeWalker(eventWise, "HomeJet", jet_num, root)
     steps_between = 10
     motion, size, colour = tree_motion(walker.leaf[1:3], walker, steps_between)
-    plot_motions([motion], [size], [colour], save_name, steps_between)
+    plot_motions([motion], [size], [colour], file_name, steps_between)
 
 
 def whole_event(nodisplay=False):
@@ -348,19 +348,19 @@ def whole_event(nodisplay=False):
     """
     import Components
     obs_dir = "test"
-    fast_save_name = "fasteventpic"
-    home_save_name = "homeeventpic"
-    assert not os.path.exists(fast_save_name)
-    assert not os.path.exists(home_save_name)
+    fast_file_name = "fasteventpic"
+    home_file_name = "homeeventpic"
+    assert not os.path.exists(fast_file_name)
+    assert not os.path.exists(home_file_name)
     eventWise = Components.EventWise.from_file("megaIgnore/deltaRp4_akt.awkd")
-    eventWise.selected_index = int(input("Event num? "))
+    eventWise.selected_event = int(input("Event num? "))
     steps_between = 10
     print("Starting fastjet")
     motions = []; colours = []; sizes = []
     for i in range(len(eventWise.FastJet_Px)):
         print(f"Getting fast motion. Jet {i}")
         root = np.where(eventWise.FastJet_Parent[i] == -1)[0][0]
-        fast_walker = TreeWalker(eventWise, "FastJet", eventWise.selected_index, i, root)
+        fast_walker = TreeWalker(eventWise, "FastJet", eventWise.selected_event, i, root)
         motion, size, color = tree_motion(fast_walker.leaf[1:3], fast_walker, steps_between)
         if len(motion) == 0:
             #st()
@@ -384,12 +384,12 @@ def whole_event(nodisplay=False):
                 writer.writerows(size)
     else:
         print("Plotting fast jets")
-        plot_motions(motions, sizes, colours, fast_save_name, steps_between)
+        plot_motions(motions, sizes, colours, fast_file_name, steps_between)
     motions = []; colours = []; sizes = []
     for i, px in enumerate(eventWise.HomeJet_Px):
         print(f"Getting home motion. Jet {i}")
         root = np.where(eventWise.HomeJet_Parent[i] == -1)[0][0]
-        home_walker = TreeWalker(eventWise, "HomeJet", eventWise.selected_index, i, root)
+        home_walker = TreeWalker(eventWise, "HomeJet", eventWise.selected_event, i, root)
         motion, size, color = tree_motion(home_walker.leaf[1:3], home_walker, steps_between)
         motions.append(motion); sizes.append(size); colours.append(color)
     if nodisplay:
@@ -410,7 +410,7 @@ def whole_event(nodisplay=False):
                 writer.writerows(size)
     else:
         print("Plotting home jets")
-        plot_motions(motions, sizes, colours, home_save_name, steps_between)
+        plot_motions(motions, sizes, colours, home_file_name, steps_between)
     print("Done!")
 
 
@@ -431,7 +431,7 @@ def whole_event_behavior(nodisplay=False):
     import Components
     obs_dir = "test"
     eventWise = Components.EventWise.from_file("megaIgnore/deltaRp4_akt_chpt.awkd")
-    eventWise.selected_index = int(input("Event num? "))
+    eventWise.selected_event = int(input("Event num? "))
     deltaR = eventWise.HomeJet_DeltaRs[0]
     exponent_multiplyer = eventWise.HomeJet_ExponentMulti[0]
     steps_between = 10
@@ -441,7 +441,7 @@ def whole_event_behavior(nodisplay=False):
     for i in range(len(eventWise.FastJet_Px)):
         print(f"Getting fast motion. Jet {i}")
         root = np.where(eventWise.FastJet_Parent[i] == -1)[0][0]
-        fast_walker = TreeWalker(eventWise, eventWise.selected_index, "FastJet", i, root)
+        fast_walker = TreeWalker(eventWise, eventWise.selected_event, "FastJet", i, root)
         jet_behavior, jet_jump = join_behaviors(fast_walker)
         fast_behavior += jet_behavior
         fast_jump += jet_jump
@@ -452,7 +452,7 @@ def whole_event_behavior(nodisplay=False):
     for i in range(len(eventWise.HomeJet_Px)):
         print(f"Getting home motion. Jet {i}")
         root = np.where(eventWise.HomeJet_Parent[i] == -1)[0][0]
-        home_walker = TreeWalker(eventWise, eventWise.selected_index,"HomeJet", i, root)
+        home_walker = TreeWalker(eventWise, eventWise.selected_event,"HomeJet", i, root)
         jet_behavior, jet_jump = join_behaviors(home_walker)
         home_behavior += jet_behavior
         home_jump += jet_jump

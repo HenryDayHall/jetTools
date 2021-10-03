@@ -9,6 +9,7 @@ import numpy as np
 from numpy import testing as tst
 from jet_tools import FormJets
 from jet_tools import Components
+from jet_tools import FastJetPython
 
 
 class SimpleClusterSamples:
@@ -48,7 +49,7 @@ class SimpleClusterSamples:
                    'floats': np.array([[1., 0., 0., 1., 1., 0., 0., 0., 0.],
                                        [1., 0., np.pi, 1., -1., 0., 0., 0., 0.]])}
 
-                
+
 def match_ints(ints1, ints2):
     """ find out if one array of ints in infact a reshuffle of the other
     get shuffle order. Is independent of the order of child 1 and 2"""
@@ -70,10 +71,14 @@ def match_ints(ints1, ints2):
     return order
 
 
-def match_ints_floats(ints1, floats1, ints2, floats2, compare_distance=True, compare_size=True, distance_modifier=1.):
+def match_ints_floats(ints1, floats1, ints2, floats2, compare_distance=True,
+                      compare_size=True, distance_modifier=1.):
     ints_order = match_ints(ints1, ints2)
     floats1 = np.array(floats1)[ints_order]
     floats2 = np.array(floats2)
+    # make sure the phi coordinates are -np.pi to pi
+    floats1[:, 2] = Components.confine_angle(floats1[:, 2])
+    floats2[:, 2] = Components.confine_angle(floats2[:, 2])
     if compare_size:
         tst.assert_allclose(floats1[:, -1], floats2[:, -1],
                             atol=0.0005, err_msg="Sizes don't match")
@@ -92,7 +97,7 @@ def make_simple_jets(floats, jet_params={}, jet_class=FormJets.GeneralisedKT,
     with TempTestDir("tst") as dir_name:
         ew = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(ew, floats)
-        ew.selected_index = 0
+        ew.selected_event = 0
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         jets = jet_class(ew, dict_jet_params=jet_params, run=run, **kwargs)
@@ -366,35 +371,6 @@ def test_symmetric_laplacian():
                                        [-2/3, 2/3]]))
 
 
-def test_pt_laplacian():
-    """Construct a laplacian with pt norm,
-    Z_ii=pt_i, L = Z^-1/2(D-A)Z^-1/2
-
-    Parameters
-    -------
-    affinities : 2d array of float
-        Square grid of affinities between points.
-    pt : 1d array of floats
-        pt of the points.
-        
-    Returns
-    -------
-    laplacian : 2d array of float
-        Laplacian of the graph.
-    """
-    # shouldn't choke on empty input
-    out = FormJets.pt_laplacian(np.zeros((0, 0)), np.ones(0))
-    assert len(out) == 0
-    # or input lenght 1
-    out = FormJets.pt_laplacian(np.ones((1, 1)), np.ones(1))
-    tst.assert_allclose(out, np.zeros((1, 1)))
-    # should give good ansers otherwise
-    out = FormJets.pt_laplacian(np.array([[1, 2], [2, 1]]),
-                                        np.array([1, 2]))
-    tst.assert_allclose(out, np.array([[2, -2/np.sqrt(2)],
-                                       [-2/np.sqrt(2), 1]]))
-
-
 def test_embedding_space():
     """Calculate eigenvectors of the laplacian to make the embedding space
 
@@ -428,6 +404,17 @@ def test_embedding_space():
     tst.assert_allclose(rhs, lhs)
     vals, vectors = FormJets.embedding_space(laplacian, max_eigval=0.1)
     assert np.all(vals < 0.1)
+    # if the laplacien is two disconnected subgraphs,
+    # then there shoudl be two 0 eigenvalues
+    laplacian = np.zeros((4, 4))
+    np.fill_diagonal(laplacian, 1)
+    laplacian[[0, 1, 2, 3], [1, 0, 3, 2]] = -1
+    vals, vectors = FormJets.embedding_space(laplacian, max_eigval=0.1)
+    tst.assert_allclose(vals[0], 0., atol=1e-4)
+    tst.assert_allclose(vectors[[0, 2], 0], vectors[[1, 3], 0])
+    vals, vectors = FormJets.embedding_space(laplacian, num_dims=1)
+    tst.assert_allclose(vals[0], 0., atol=1e-4)
+    tst.assert_allclose(vectors[[0, 2], 0], vectors[[1, 3], 0])
 
     
 def test_dimension_hardness():
@@ -499,7 +486,22 @@ def test_embedding_distance2():
                         np.array([[np.inf, 9+16, 25+1],
                                   [9+16, np.inf, 4+1],
                                   [25+1, 4+1, np.inf]]))
-    
+
+
+def test_embedding_angular2():
+    embedding = np.array([[0., 1.],
+                          [0., 2.],
+                          [1., 0.],
+                          [0., -1]])
+    out = FormJets.embedding_angular2(embedding)
+    tst.assert_allclose(out, 
+                        np.array([[np.inf, 0., np.pi/2, np.pi],
+                                  [0., np.inf, np.pi/2, np.pi],
+                                  [np.pi/2, np.pi/2, np.inf, np.pi/2],
+                                  [np.pi, np.pi, np.pi/2, np.inf]])**2)
+
+
+
 
 # class Agglomerative
 
@@ -527,7 +529,7 @@ def test_Agglomerative_setup_ints_floats():
     floats = SimpleClusterSamples.two_close["floats"]
     with TempTestDir("tst") as dir_name:
         ew = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
-        ew.selected_index = 0
+        ew.selected_event = 0
         set_JetInputs(ew, floats)
         agg = FormJets.GeneralisedKT(ew)
         # should make 3 rows so there is a row for the 
@@ -586,7 +588,7 @@ def test_Agglomerative_reoptimise_preallocated():
     agg.run()
     assert len(agg.Label) == 7
     assert np.sum(agg.Label > -1) == 7
-    assert len(agg.Available_Label) == 0
+    assert len(agg.Available_Label) == 1
     label = list(agg.Label)
     energies = [agg.Energy[label.index(i)] for i in range(4)]
     tst.assert_allclose(energies, [1., 2., 3., 4.])
@@ -690,14 +692,14 @@ def test_Agglomerative_chose_pair():
     assert {0, 2} == {idx1, idx2}
 
     floats = SimpleClusterSamples.two_oposite["floats"]
-    params = {"DeltaR": 0.1}
+    params = {"DeltaR": 100}
     ints = -np.ones((2, len(FormJets.Agglomerative.int_columns)))
     ints[:, 0] = [0, 1]
     agg = FormJets.GeneralisedKT((ints, floats), memory_cap=10,
                                  dict_jet_params=params)
     agg.setup_internal()
     idx1, idx2 = agg.chose_pair()
-    assert idx1 == idx2
+    assert {0, 1} == {idx1, idx2}
 
 
 def test_Agglomerative_combine_ints_floats():
@@ -813,14 +815,14 @@ def test_Agglomerative_split():
     assert len(jet_list) == 2
     assert {len(j.Label) for j in jet_list} == {1, 3}
 
-
 #class GeneralisedKT(Agglomerative):
 
-def fill_angular(floats, change_energy=True):
+def fill_angular(floats, change_energy=True, energy_boost_factor=1):
     """ given floast that contain px py pz calculate the other values"""
     px, py, pz = floats[4:7]
     if change_energy is True:
-        energy = (1 + np.random.rand())*np.linalg.norm([px, py, pz], 2)
+        energy = ((1 + energy_boost_factor*np.random.rand()) *
+                  np.linalg.norm([px, py, pz], 2))
     else:
         energy = floats[3]
     floats[0] = np.linalg.norm([px, py], 2)
@@ -840,7 +842,7 @@ def test_GeneralisedKT_run():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(eventWise, floats)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         jet = FormJets.GeneralisedKT(eventWise)
         jet.debug_run()
     n_points = 10
@@ -968,18 +970,56 @@ def test_Spectral_embedding_distance2():
     params = {"ExpofPTFormatEmbedding": "genkt", "ExpofPTEmbedding": 2}
     spect = FormJets.Spectral((ints, floats), memory_cap=10,
                               dict_jet_params=params)
+    spect.setup_internal()
     space = np.zeros((3, 2))
     pt = np.arange(3) + 1
-    distances = spect._embedding_distance2(space, pt)
+    raw_distances, distances = spect._embedding_distance2(space, pt=pt)
     expected = np.zeros((3, 3))
     np.fill_diagonal(expected, np.inf)
-    tst.assert_allclose(distances, expected)
+    tst.assert_allclose(raw_distances, expected)
+    tst.assert_allclose(distances, expected+1)
+    # more complex space
     space = np.arange(3).reshape((3, 1))
-    distances = spect._embedding_distance2(space, pt)
+    raw_distances, distances = spect._embedding_distance2(space, pt=pt)
     expected = np.array([[np.inf, 1., 4.],
                          [1., np.inf, 16.],
                          [4., 16., np.inf]])
+    tst.assert_allclose(expected, raw_distances)
+    tst.assert_allclose(expected+1, distances)
+    # try without the kt factor, but with a SingularitySuppression
+    params = {"ExpofPTFormatEmbedding": None, "SingularitySuppression": 1}
+    spect = FormJets.Spectral((ints, floats), memory_cap=10,
+                              dict_jet_params=params)
+    spect.setup_internal()
+    space = np.arange(3).reshape((3, 1))
+    pt = np.arange(3) + 0
+    singularity = np.array([[1, 0., 0.],
+                            [0., 1, 0.5],
+                            [0., 0.5, 1]])
+    raw_distances, distances = spect._embedding_distance2(space, singularity, pt)
+    raw_expected = np.array([[np.inf, 1., 4.],
+                             [1., np.inf, 1.],
+                             [4., 1., np.inf]])
+    expected = np.array([[np.inf, 0., 0.],
+                         [0., np.inf, 1.],
+                         [0., 1., np.inf]])
+    tst.assert_allclose(raw_expected, raw_distances)
     tst.assert_allclose(expected, distances)
+
+
+def test_Spectral_size():
+    ints = np.array([[0, -1, -1, -1, -1],
+                     [2, -1, -1, -1, -1]])
+    floats = np.zeros((2, len(FormJets.Agglomerative.float_columns)))
+    params = {"ExpofPTFormatEmbedding": "genkt", "ExpofPTEmbedding": 2}
+    spect = FormJets.Spectral((ints, floats), memory_cap=10,
+                              dict_jet_params=params)
+    spect.setup_internal()
+    expected_inital_size = spect._affinity[spect._2d_avaliable_indices][0, 1]
+    tst.assert_allclose(spect.Available_Size, expected_inital_size)
+    new_ints, new_floats = spect.combine_ints_floats(0, 1, 0.)
+    tst.assert_allclose(new_floats[spect._col_num["Size"]],
+                        expected_inital_size*2)
 
 
 def test_Spectral_stopping_condition():
@@ -1006,13 +1046,13 @@ def test_Spectral_stopping_condition():
     distances2 = np.array([[np.inf, 1., 4.],
                            [1., np.inf, 16.],
                            [4., 16., np.inf]])
-    spect._distances2 = distances2
+    spect._raw_distances2 = distances2
     outcome = spect.stopping_condition(1, 1)
     assert not outcome
     distances2 = np.array([[np.inf, 110., 100.],
                            [110., np.inf, 100.],
                            [100., 100., np.inf]])
-    spect._distances2 = distances2
+    spect._raw_distances2 = distances2
     outcome = spect.stopping_condition(1, 0)
     assert outcome
 
@@ -1049,7 +1089,7 @@ def test_create_jet_contents():
     floats = np.empty((0, len(FormJets.Agglomerative.float_columns)))
     agg3 = FormJets.GeneralisedKT((ints, floats), jet_name="DogJet", memory_cap=10)
     jet_list = [agg1, agg2, agg3]
-    contents = FormJets.create_jet_contents(jet_list, None)
+    contents = FormJets.create_jet_contents(jet_list, {})
     assert len(contents["DogJet_Label"]) == 3
     assert len(contents["DogJet_Label"][0]) == 1
     assert len(contents["DogJet_Label"][1]) == 2
@@ -1070,24 +1110,24 @@ def test_get_jet_names_params():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(eventWise, floats)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         jet_list = []
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
             jets = jet_class(eventWise, dict_jet_params=jet_paramsA,
                              run=True, jet_name="AAJet")
             FormJets.check_params(jets, eventWise)
             jet_list = [jets]
-            content = FormJets.create_jet_contents(jet_list, None)
+            content = FormJets.create_jet_contents(jet_list, {})
             eventWise.append(**content)
             jet_paramsB = {k: v for k, v in jet_paramsA.items()}
             jet_paramsB['ExpofPTFormatEmbedding'] = None
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
             jets = jet_class(eventWise, dict_jet_params=jet_paramsB,
                              run=True, jet_name="BBJet")
             jet_list = [jets]
-            content = FormJets.create_jet_contents(jet_list, None)
+            content = FormJets.create_jet_contents(jet_list, {})
             eventWise.append(**content)
             FormJets.check_params(jets, eventWise)
         jet_names = FormJets.get_jet_names(eventWise)
@@ -1164,8 +1204,8 @@ def test_filter_jets():
     params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         # using defaults
         jet_idxs = FormJets.filter_jets(ew, "Jet")
@@ -1186,4 +1226,66 @@ def test_filter_jets():
         assert 1 in jet_idxs[1]
         assert len(jet_idxs[2]) == 1
         assert 1 in jet_idxs[2]
+
+
+def compare_FastJet_FormJets(floats, deltaR, expofPTInput):
+    """Helper function, that checks that clustering produced
+    by fastjet match the GeneralisedKT answers"""
+    # set distance to 0
+    floats[:, -1] = 0.
+    for i in range(len(floats)):
+        fill_angular(floats[i], energy_boost_factor=10)
+    # need to keep the eventwise file around
+    with TempTestDir("tst") as dir_name:
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+        set_JetInputs(eventWise, floats)
+        eventWise.selected_event = 0
+        dict_jet_params = {"DeltaR": deltaR, "ExpofPTInput": expofPTInput,
+                           "ExpofPTFormatInput": "genkt"}
+        genkt = FormJets.GeneralisedKT(eventWise,
+                                       dict_jet_params=dict_jet_params,
+                                       run=True)
+        genkt_labels = [set(jet.Leaf_Label) for jet in genkt.split()]
+        fastjet = FastJetPython.run_applyfastjet(eventWise, deltaR,
+                                                 expofPTInput, "Jet")
+        for jet in fastjet.split():
+            labels = set(jet.Leaf_Label)
+            assert labels in genkt_labels, f"{labels}, not in {genkt_labels}"
+
+
+def test_compare_FastJet_FormJets():
+    try:
+        FastJetPython.compile_fastjet()
+    except Exception:
+        return
+    floats = SimpleClusterSamples.two_degenerate["floats"]
+    compare_FastJet_FormJets(floats, 0.4, -1)
+    compare_FastJet_FormJets(floats, 0.4, 0)
+    compare_FastJet_FormJets(floats, 0.4, 1)
+
+    floats = SimpleClusterSamples.two_close["floats"]
+    compare_FastJet_FormJets(floats, 0.4, -1)
+    compare_FastJet_FormJets(floats, 0.4, 0)
+    compare_FastJet_FormJets(floats, 0.4, 1)
+
+    floats = SimpleClusterSamples.two_oposite["floats"]
+    compare_FastJet_FormJets(floats, 0.4, -1)
+    compare_FastJet_FormJets(floats, 0.4, 0)
+    compare_FastJet_FormJets(floats, 0.4, 1)
+
+    num_random_trials = 100
+    permitted_mistakes = 4
+    found_mistakes = 0
+    num_particles = 3
+    for i in range(num_random_trials):
+        floats = np.random.rand(num_particles,
+            len(FormJets.GeneralisedKT.float_columns))*10
+        for exp in [-1, 0, 1]:
+            try:
+                compare_FastJet_FormJets(floats, 0.4, exp)
+            except AssertionError as e:
+                print(f"Missmatch with fastjet;\n{floats}")
+                found_mistakes += 1
+                if found_mistakes > permitted_mistakes:
+                    raise e
 

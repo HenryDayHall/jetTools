@@ -97,7 +97,7 @@ def test_descendant_idxs():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(Children=[ak.from_iter(children)])
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         tst.assert_allclose(list(FormShower.descendant_idxs(eventWise, 0)), [0])
         tst.assert_allclose(list(FormShower.descendant_idxs(eventWise, 2)), [5])
         tst.assert_allclose(sorted(FormShower.descendant_idxs(eventWise, 1)),
@@ -116,7 +116,7 @@ def test_append_b_idxs():
         found = FormShower.append_b_idxs(eventWise, append=False)
         tst.assert_allclose(sorted(found['BQuarkIdx'][0]), expected)
         found = FormShower.append_b_idxs(eventWise, silent=False, append=True)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         tst.assert_allclose(sorted(eventWise.BQuarkIdx), expected)
         found = FormShower.append_b_idxs(eventWise, silent=False, append=True)
         assert found == True
@@ -136,7 +136,7 @@ def test_upper_layers():
         eventWise.append(Children=[ak.from_iter(children)],
                          Parents=[ak.from_iter(parents)],
                          MCPID=[ak.from_iter(mcpid)])
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         expected_particle_idx = [0, 1, 2, 3, 4, 10]
         expected_children = ak.from_iter([c for i in expected_particle_idx
                                           for c in children[i]])
@@ -203,7 +203,7 @@ def test_get_showers():
             eventWise.append(Children=[ak.from_iter(children)],
                              Parents=[ak.from_iter(parents)],
                              MCPID=[ak.from_iter(mcpid)])
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
             showers = FormShower.get_showers(eventWise, exclude_pids)
             err_msg = f"Showers with parentage {parents}, expected {expected}, found {[set(s.particle_idxs) for s in showers]}"
             assert len(showers) == len(expected), err_msg
@@ -247,7 +247,7 @@ def test_event_shared_ends():
                              Parents=[ak.from_iter(parents)],
                              Is_leaf=[ak.from_iter(is_leaf)],
                              MCPID=[ak.from_iter(mcpid)])
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
             shared_counts = np.zeros((len(all_roots), len(all_roots))).tolist()
             all_roots, shared_counts = FormShower.event_shared_ends(eventWise, all_roots, shared_counts)
             if len(all_roots) == 0:  # don't really care about the dimensions for 0 length
@@ -315,7 +315,7 @@ def test_shared_ends():
                              Parents=ak.from_iter(parents),
                              Is_leaf=ak.from_iter(is_leaf),
                              MCPID=ak.from_iter(mcpid))
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
             all_roots, shared_counts = FormShower.shared_ends(eventWise)
             if len(all_roots) == 0:  # don't really care about the dimensions for 0 length
                 assert len(expected_roots) == 0

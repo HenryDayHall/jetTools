@@ -72,7 +72,7 @@ def test_tag_particle_indices():
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**components)
         for i in range(2):
-            eventWise.selected_index = i
+            eventWise.selected_event = i
             tag_idx, create_idx = TrueTag.tag_particle_indices(eventWise,
                                                                tag_pids=tag_pids[i],
                                                                hard_interaction_pids=hard_event_pids[i])
@@ -138,23 +138,23 @@ def test_add_tags_particles():
                 TrueTag.add_tags(eventWise, jet_name, tag_angle, overwrite=False, append=False)
         assert hyperparameter_content[jet_name + "_TagAngle"] == tag_angle
         # check the tagged jets
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         tst.assert_allclose(eventWise.Jet_Tags.tolist(), [])
         # in event2 the only tag is particle 2
         # particle 2 has phi=-pi rap=-2 
         # this is closest to the first jet at 0. 0.
-        eventWise.selected_index = 1
+        eventWise.selected_event = 1
         assert len(ak.flatten(eventWise.Jet_Tags)) == 1
         assert eventWise.Jet_Tags[0][0] == 2
         assert content[jet_name + "_Tags"][1][0][0] == 2
         # add tag particles  ~ colud be a sperate test really....
         TrueTag.add_tag_particles(eventWise)
         # check the tag particles
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         tst.assert_allclose(eventWise.TagIndex, expected[0])
         tst.assert_allclose(ak.flatten(eventWise.TagCreators),
                             expected_creators[0].flatten())
-        eventWise.selected_index = 1
+        eventWise.selected_event = 1
         tst.assert_allclose(eventWise.TagIndex, expected[1])
         tst.assert_allclose(ak.flatten(eventWise.TagCreators),
                             ak.flatten(expected_creators[1]))
@@ -240,11 +240,11 @@ def test_add_inheritance():
         FormShower.append_b_idxs(eventWise)
         TrueTag.add_inheritance(eventWise, jet_name)
         # the first event is empty
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         assert len(eventWise.Jet_Inheritance) == 0
         assert len(eventWise.Jet_ITags) == 0
         # the second event has two jets
-        eventWise.selected_index = 1
+        eventWise.selected_event = 1
         expected0 = [[0, 0, 0], [np.sqrt(103)/(np.sqrt(393) + np.sqrt(103)), 0, 1]]
         expected1 = [[0, 2/5, 1], [0, 0, 0]]
         tst.assert_allclose(eventWise.Jet_Inheritance.tolist()[0], expected0)
@@ -291,11 +291,11 @@ def test_add_mass_share():
         FormShower.append_b_idxs(eventWise)
         TrueTag.add_mass_share(eventWise, jet_name)
         # the first event is empty
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         assert len(eventWise.Jet_TagMass) == 0
         assert len(eventWise.Jet_MTags) == 0
         # the second event has two jets
-        eventWise.selected_index = 1
+        eventWise.selected_event = 1
         expected = [[0., np.sqrt(388.)], [np.sqrt(94.), 0.]]
         expected_tags = [[6], [1]]
         tst.assert_allclose(eventWise.Jet_TagMass.tolist(), expected)
@@ -346,7 +346,7 @@ def test_add_detectable_fourvector():
         TrueTag.add_detectable_fourvector(eventWise)
         columns_after = [x for x in eventWise.columns]
         # the first event should contain nothing
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         try:
             roots = eventWise.DetectableTag_Roots
         except Exception as e:
@@ -357,7 +357,7 @@ def test_add_detectable_fourvector():
         energy = eventWise.DetectableTag_Energy
         assert len(energy) == 0
         # the second event should contain the predicted values
-        eventWise.selected_index = 1
+        eventWise.selected_event = 1
         roots = [set(r) for r in eventWise.DetectableTag_Roots]
         assert len(roots) == len(expected_roots)
         # this will thro an error if anythign is missing
@@ -387,10 +387,10 @@ def test_tags_to_quarks():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         found = TrueTag.tags_to_quarks(eventWise, [])
         assert len(found) == 0
-        eventWise.selected_index = 1
+        eventWise.selected_event = 1
         # the tag from 3 has only one b parent, number 1 with -5
         # the tag from 4 has b parents in 1 and 10, however 10 is closer than 1
         # the tag from 7 has b parents in 2 and 6, however 6 has other b quark children

@@ -27,7 +27,7 @@ def test_order_tagged_jets():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         filtered_event_idxs = []
         found = MassPeaks.order_tagged_jets(eventWise, jet_name, filtered_event_idxs)
         assert len(found) == 0
@@ -43,7 +43,7 @@ def test_order_tagged_jets():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         filtered_event_idxs = [0, 1]
         found = MassPeaks.order_tagged_jets(eventWise, jet_name, filtered_event_idxs)
         tst.assert_allclose(found, [1, 0])
@@ -65,7 +65,7 @@ def test_combined_jet_mass():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         found = MassPeaks.combined_jet_mass(eventWise, jet_name, [])
         assert found == 0
     # try a regular event
@@ -80,7 +80,7 @@ def test_combined_jet_mass():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         for i, expected in enumerate([0, 40, np.sqrt(400**2 - 1 - 70**2 - 40**2), np.sqrt(99)]):
             found = MassPeaks.combined_jet_mass(eventWise, jet_name, [i])
             tst.assert_allclose(found, expected)
@@ -100,7 +100,7 @@ def test_cluster_mass():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         found = MassPeaks.cluster_mass(eventWise, [])
         assert found == 0
     # try a regular event
@@ -113,7 +113,7 @@ def test_cluster_mass():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         for i, expected in enumerate([0, 40, np.sqrt(400**2 - 1 - 70**2 - 40**2), np.sqrt(99)]):
             found = MassPeaks.cluster_mass(eventWise, [i])
             tst.assert_allclose(found, expected)
@@ -145,7 +145,7 @@ def test_smallest_angle_parings():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         found = MassPeaks.smallest_angle_parings(eventWise, jet_name, [])
         assert len(found) == 0
     # try a regular event
@@ -161,7 +161,7 @@ def test_smallest_angle_parings():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         found = MassPeaks.smallest_angle_parings(eventWise, jet_name, [0, 1, 2])
         assert len(found) == 1
         assert set(found[0]) == {0, 2}
@@ -171,7 +171,7 @@ def test_smallest_angle_parings():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         found = MassPeaks.smallest_angle_parings(eventWise, jet_name, [0, 1, 2, 3])
         assert len(found) == 2
         found = [set(pair) for pair in found]
@@ -559,7 +559,7 @@ def test_link_tags_to_hard():
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
         for i in range(n_events):
-            eventWise.selected_index = i
+            eventWise.selected_event = i
             found_hard, found_created = MassPeaks.link_tags_to_hard(eventWise,
                                                                     hard[i])
             for p, pid in enumerate(hard[i]):
@@ -615,7 +615,7 @@ def test_find_additional_decay_product():
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**contents)
         for i in range(n_events):
-            eventWise.selected_index = i
+            eventWise.selected_event = i
             additional = MassPeaks.find_additional_decay_product(eventWise, wanted[i])
             for add_idxs, exp_idxs in zip(additional, expected[i]):
                 assert set(add_idxs) == set(exp_idxs[i])
@@ -623,7 +623,7 @@ def test_find_additional_decay_product():
         # so the columns are not needed
         eventWise.remove("MCPID")
         for i in range(n_events):
-            eventWise.selected_index = i
+            eventWise.selected_event = i
             additional = MassPeaks.find_additional_decay_product(eventWise, wanted[i])
             for add_idxs, exp_idxs in zip(additional, expected[i]):
                 assert set(add_idxs) == set(exp_idxs[i])

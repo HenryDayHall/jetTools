@@ -206,7 +206,7 @@ void output_ints(std::ostream& int_file, vector<vector<int>> ints, double R,
                      << algorithm_name << sep
                      << "Columns;" << sep
                      << "pseudojet_id" << sep
-                     << "InputIdx" << sep
+                     << "Label" << sep
                      << "parent_id" << sep
                      << "child1_id" << sep
                      << "child2_id"
@@ -257,7 +257,8 @@ int main(int argc, char * argv[]) {
     }
    double R = atof(argv[1]);
    int algorithm = atoi(argv[2]);
-   string algorithm_name = algorithm == 0 ? "kt_algorithm" : (algorithm == 1 ? "antikt_algorithm" : "cambridge_algorithm");
+   algorithm=0;
+   string algorithm_name = algorithm == 1 ? "kt_algorithm" : (algorithm == -1 ? "antikt_algorithm" : "cambridge_algorithm");
     vector<double> a;  // store the inputs
 
     std::string dir_name;  // needed for file output too

@@ -45,7 +45,7 @@ def recalculate(eventWise_path):
     for event_n in range(n_events):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:%}   ", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         # make the jets
         jets = FormJets.SpectralFull(eventWise, assign=False,
                                      dict_jet_params=spectral_jet_params)

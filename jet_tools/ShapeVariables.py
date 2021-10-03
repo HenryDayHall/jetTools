@@ -358,7 +358,7 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
                    'Spherocity']
     append_names = {shape: jet_name + "_" + shape.replace(' ', '').replace('_', '').capitalize()
                     for shape in shape_names}
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     #content = {name: list(getattr(eventWise, name, []))
     #           for name in append_names.values()}
     content = {name: []
@@ -379,7 +379,7 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
     for event_n in range(start_point, end_point):
         if event_n % 10 == 0 and not silent:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         # select the jets that have been tagged
         jet_idx = [i for i, tags in enumerate(getattr(eventWise, name_tags))
                    if len(tags)>0]
@@ -454,7 +454,7 @@ def append_tagshapes(eventWise, batch_length=100, silent=False, jet_pt_cut='defa
         name_tag = f"Tag{int(jet_pt_cut)}"
     append_names = {shape: name_tag + shape.replace(' ', '').replace('_', '').capitalize() 
                               for shape in shape_names}
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     #content = {name: list(getattr(eventWise, name, []))
     #           for name in append_names.values()}
     content = {name: [] for name in append_names.values()}
@@ -474,7 +474,7 @@ def append_tagshapes(eventWise, batch_length=100, silent=False, jet_pt_cut='defa
     for event_n in range(start_point, end_point):
         if event_n % 10 == 0 and not silent:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         tag_idx = eventWise.TagIndex
         # there shoudl always be 4 tags
         if len(tag_idx) != 4:
@@ -529,7 +529,7 @@ def plot_shapevars(eventWise, jet_name=None, jet_pt_cut=None, save=False):
 
     
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     shape_names = ['thrust', 'oblateness', 'sphericity',
                    'heavy_jet_mass2', 'light_jet_mass2',
                    'difference_jet_mass2', 'alpanarity',

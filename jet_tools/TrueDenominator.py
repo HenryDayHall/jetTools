@@ -10,7 +10,7 @@ def get_visible_children(eventWise):
     results = [sorted(visibles.intersection(s.particle_idxs)) for s in showers]
     roots = [s.root_idxs[0] for s in showers]
     results = ak.from_iter(results)
-    assert len(visibles) == len(set(ak.flatten(results))), f"Event {eventWise.selected_index}"
+    assert len(visibles) == len(set(ak.flatten(results))), f"Event {eventWise.selected_event}"
     return results, roots
 
               
@@ -77,7 +77,7 @@ def append_solution_and_weights(eventWise):
             
     for event_n in range(n_events):
         print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         visibles, roots = get_visible_children(eventWise)
         visibles = sort_overlap(visibles, roots, eventWise)
         solutions.append(visibles)
@@ -88,7 +88,7 @@ def append_solution_and_weights(eventWise):
 
 
 def solution_to_jet(eventWise, idealised_jet_clusters=None, jet_name=None):
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     if idealised_jet_clusters is None:
         idealised_jet_clusters = eventWise.Solution
     if jet_name is None:
@@ -100,7 +100,7 @@ def solution_to_jet(eventWise, idealised_jet_clusters=None, jet_name=None):
     for event_n, jets_gids in enumerate(idealised_jet_clusters):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         jet = FormJets.Partitional(eventWise)
         source_idx = eventWise.JetInputs_SourceIdx.tolist()
         for gids in jets_gids:

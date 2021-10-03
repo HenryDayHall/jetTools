@@ -74,7 +74,7 @@ def decendants_width(eventWise, *root_idxs, only_visible=True):
         width of the shower
 
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     decendants = list(FormShower.descendant_idxs(eventWise, *root_idxs))
     # select only the visible objects
     if only_visible:
@@ -103,7 +103,7 @@ def append_tag_shower_widths(eventWise, silent=True):
     """
     if "TagIndex" not in eventWise.columns:
         TrueTag.add_tag_particles(eventWise, silent=silent)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     name = "TagWidth"
     n_events = len(eventWise.TagIndex)
     widths = list(getattr(eventWise, name, []))
@@ -120,7 +120,7 @@ def append_tag_shower_widths(eventWise, silent=True):
         if os.path.exists("stop"):
             print(f"Completed event {event_n-1}")
             break
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         tag_idxs = eventWise.TagIndex
         widths_here = [decendants_width(eventWise, idx) for idx in tag_idxs]
         widths.append(widths_here)
@@ -148,7 +148,7 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
         should progress be printed?
          (Default value = True)
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     if signal_only and "DetectableTag_Leaves" not in eventWise.columns:
         TrueTag.add_detectable_fourvector(eventWise)
     if signal_only:
@@ -170,7 +170,7 @@ def append_tag_jet_widths(eventWise, jet_name, signal_only=False, silent=True):
         if os.path.exists("stop"):
             print(f"Completed event {event_n-1}")
             break
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         # find the tagged particles
         tagged = [i for i, t in enumerate(getattr(eventWise, jet_name+"_Tags"))
                   if len(t)]
@@ -231,7 +231,7 @@ def plot_jet_v_shower(eventWise, jet_name, silent=False, colour='PT', ax=None, s
         the value of the colour var for each tag
 
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.MCPID)
     shower_name = "TagWidth"
     if shower_name not in eventWise.columns:
@@ -250,7 +250,7 @@ def plot_jet_v_shower(eventWise, jet_name, silent=False, colour='PT', ax=None, s
     for event_n in range(end_point):
         if event_n % 10 == 0 and not silent:
             print(f"{100*event_n/n_events}%", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         # add the jet widths directly
         jet_widths_here = getattr(eventWise, jet_wname)
         n_jets_here = len(jet_widths_here)

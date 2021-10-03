@@ -27,7 +27,7 @@ def discribe_jet(eventWise=None, jet_name=None, properties_dict=None, ax=None, f
 
     """
     if eventWise is not None:
-        eventWise.selected_index = None
+        eventWise.selected_event = None
     create_ax = ax is None
     if create_ax:
         fig, (ax, ax2) = plt.subplots(1, 2)
@@ -43,7 +43,7 @@ def discribe_jet(eventWise=None, jet_name=None, properties_dict=None, ax=None, f
             score_starts = ["Ave", "Seperate", "Quality"]
             properties_dict = {name: value for name, value in properties_dict.items()
                                if not np.any([name.startswith(s) for s in score_starts])}
-        text += f"In file {eventWise.save_name}\n"
+        text += f"In file {eventWise.file_name}\n"
     elif properties_dict is not None:
         jet_name = properties_dict.get('jet_name', jet_name)
         if jet_name is None:

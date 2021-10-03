@@ -30,7 +30,7 @@ class DotGraph:
         if shower is not None:
             eventWise = kwargs.get('eventWise', None)
             if eventWise is not None:
-                assert isinstance(eventWise.selected_index, int), "Must specify one event in the eventWise object"
+                assert isinstance(eventWise.selected_event, int), "Must specify one event in the eventWise object"
             use_TracksTowers = kwargs.get('use_TracksTowers', False)
             jet_name = kwargs.get('jet_name', None)
             jet_num = kwargs.get('jet_num', None)
@@ -297,7 +297,7 @@ def main():
     eventWise = Components.EventWise.from_file(eventWise_path)
     while repeat:
         from jet_tools import FormShower
-        eventWise.selected_index = int(input("Event number: "))
+        eventWise.selected_event = int(input("Event number: "))
         showers = FormShower.get_showers(eventWise)
         jet_name = "HomeJet"
         chosen_showers = []
@@ -325,7 +325,7 @@ def main():
             graph = DotGraph(shower=shower, eventWise=eventWise,
                              jet_name=jet_name, jet_num=picked_jet,
                              use_TracksTowers=True)
-            base_name = f"event{eventWise.selected_index}_plot"
+            base_name = f"event{eventWise.selected_event}_plot"
             dotName = base_name + str(i) + ".dot"
             legendName = base_name + str(i) + "_ledg.dot"
             with open(dotName, 'w') as dotFile:
@@ -338,7 +338,7 @@ def main():
         #        amalgam_shower.amalgamate(shower)
         #print("Drawing the amalgam of all b showers")
         #graph = DotGraph(shower=amalgam_shower, observables=obs)
-        #dotName = f"event{eventWise.selected_index}_mixing_plot.dot"
+        #dotName = f"event{eventWise.selected_event}_mixing_plot.dot"
         #legendName ="mixing_ledg.dot"
         #with open(dotName, 'w') as dotFile:
         #    dotFile.write(str(graph))

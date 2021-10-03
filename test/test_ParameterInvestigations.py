@@ -54,8 +54,8 @@ def test_create_eigenvectors():
         assert len(values[0]) == 0
         assert len(vectors[0]) == 0
         # second event only had one object
-        assert len(values[1]) == 1
-        assert len(vectors[1]) == 1
+        assert len(values[1]) == 0
+        tst.assert_allclose(vectors[1].shape, [1, 0])
         # third event should be totaly seperated
         assert len(values[2]) == 1
         tst.assert_allclose(vectors[2].shape, [2, 1])
@@ -406,7 +406,7 @@ def test_physical_distances():
 #        Components.add_PT(eventWise, "JetInputs")
 #        Components.add_rapidity(eventWise, "JetInputs")
 #        # first try no cutoff
-#        eventWise.selected_index = None
+#        eventWise.selected_event = None
 #        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
 #                          PhyDistance='angular',
 #                          CutoffDistance=None, CutoffKNN=None)
@@ -416,7 +416,7 @@ def test_physical_distances():
 #        for linked in is_linked:
 #            assert np.all(linked)
 #        # now try a v small distance cutoff
-#        eventWise.selected_index = None
+#        eventWise.selected_event = None
 #        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
 #                          PhyDistance='angular',
 #                          CutoffDistance=0.1, CutoffKNN=None)
@@ -428,7 +428,7 @@ def test_physical_distances():
 #        assert np.all(is_linked[2].flatten() == np.array([True]*4))
 #        assert np.all(is_linked[3] == np.array([[True, False], [False, True]]))
 #        # now two nearest neighbours
-#        eventWise.selected_index = None
+#        eventWise.selected_event = None
 #        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
 #                          PhyDistance='angular',
 #                          CutoffKNN=2, CutoffDistance=None)

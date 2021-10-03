@@ -23,7 +23,7 @@ def descendant_idxs(eventWise, *start_idxs):
     -------
 
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     final_idxs = set()
     stack = list(start_idxs)
     while stack:
@@ -52,7 +52,7 @@ def append_b_idxs(eventWise, silent=True, append=True):
     -------
 
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     name = "BQuarkIdx"
     n_events = len(eventWise.MCPID)
     bidxs = list(getattr(eventWise, name, []))
@@ -69,7 +69,7 @@ def append_b_idxs(eventWise, silent=True, append=True):
         if os.path.exists("stop"):
             print(f"Completed event {event_n-1}")
             break
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         # obtain 4 unique b-quarks
         b_idxs = np.where(np.abs(eventWise.MCPID) == 5)[0]
         no_b_children = [len(set(children).intersection(b_idxs)) == 0
@@ -338,7 +338,7 @@ def upper_layers(eventWise, n_layers=5, capture_pids=[]):
     -------
 
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     n_particles = len(eventWise.Parents)
     # start from the roots
     particle_idxs = set(get_roots(list(range(n_particles)), eventWise.Parents))
@@ -523,7 +523,7 @@ def shared_ends(eventWise):
 
     
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.MCPID)
     all_roots = []
     shared_counts = []
@@ -533,7 +533,7 @@ def shared_ends(eventWise):
         if os.path.exists("stop"):
             print(f"Completed event {event_n-1}")
             break
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         all_roots, shared_counts = event_shared_ends(eventWise, all_roots, shared_counts)
     return all_roots, shared_counts
 

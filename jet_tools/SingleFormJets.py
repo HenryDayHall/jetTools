@@ -1,6 +1,6 @@
 """ Do a single run of forming the jets, with specified parameters"""
 #from ipdb import set_trace as st
-from jet_tools import InputTools, Components, JoinHepMCRoot, ReadHepmc, FormJets, TrueTag, ShapeVariables, MassPeaks
+from jet_tools import InputTools, Components, JoinHepMCRoot, ReadHepmc, FormJets, TrueTag, ShapeVariables, MassPeaks, FormJetInputs
 import os
 import shutil
 import ast
@@ -23,8 +23,8 @@ def get_data_file():
     if hepmc_file and root_file:
         eventWise = JoinHepMCRoot.marry(hepmc_file, root_file)
     elif hepmc_file:
-        dir_name, save_name = os.path.split(hepmc_file)
-        eventWise = ReadHepmc.Hepmc(dir_name, save_name)
+        dir_name, file_name = os.path.split(hepmc_file)
+        eventWise = ReadHepmc.Hepmc(dir_name, file_name)
     elif start_file.endswith('.awkd'):
         eventWise = Components.EventWise.from_file(start_file)
     else:
@@ -52,9 +52,9 @@ def define_inputs(eventWise):
             return eventWise
         else:
             # make a copy of the eventWise with no clusters or JetInputs
-            path = os.path.join(eventWise.dir_name, eventWise.save_name)
+            path = eventWise.path_name
             print("Will make a copy of the eventWise without existing clusters to change JetInputs")
-            print(f"Current file name is {eventWise.save_name}.")
+            print(f"Current file name is {eventWise.file_name}.")
             new_name = InputTools.list_complete("Name the copy; ", [''])
             if not new_name.endswith('.awkd'):
                 new_name += '.awkd'

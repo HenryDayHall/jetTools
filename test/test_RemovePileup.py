@@ -22,7 +22,7 @@ def test_get_vertex_z():
         simple_path = os.path.join(dir_name, "simple.parquet")
         simple = Components.EventWise(simple_path)
         simple.append(**ak_content)
-        simple.selected_index = 0
+        simple.selected_event = 0
 
         # requesting no vertices shoudl return nothing
         returns = RemovePileup.get_vertex_z(simple, [])
@@ -41,7 +41,7 @@ def test_get_vertex_z():
         simple_path = os.path.join(dir_name, "simple.parquet")
         simple = Components.EventWise(simple_path)
         simple.append(**ak_content)
-        simple.selected_index = 1
+        simple.selected_event = 1
 
         # both particle have the same vertex
         returns = RemovePileup.get_vertex_z(simple, [0, 3])
@@ -57,7 +57,7 @@ def test_get_vertex_z():
         simple_path = os.path.join(dir_name, "simple.parquet")
         simple = Components.EventWise(simple_path)
         simple.append(**ak_content)
-        simple.selected_index = 2
+        simple.selected_event = 2
 
         # both particle have the same vertex
         returns = RemovePileup.get_vertex_z(simple, [1, 3])
@@ -92,18 +92,18 @@ def test_filter_pileup():
         simple.append(**ak_content)
 
         # an empty filter should always come back empty
-        simple.selected_index = 0
+        simple.selected_event = 0
         returns = RemovePileup.filter_pileup(simple, [])
         assert len(returns) == 0
-        simple.selected_index = 1
+        simple.selected_event = 1
         returns = RemovePileup.filter_pileup(simple, [])
         assert len(returns) == 0
 
         # otherwise it shoudl select indices that meet requirements
-        simple.selected_index = 0
+        simple.selected_event = 0
         returns = RemovePileup.filter_pileup(simple, [0, 1])
         tst.assert_allclose(returns, [0, 1])
-        simple.selected_index = 1
+        simple.selected_event = 1
         returns = RemovePileup.filter_pileup(simple, [1, 2, 3])
         tst.assert_allclose(returns, [1, 2])
         returns = RemovePileup.filter_pileup(simple, [1, 2, 3],
@@ -221,12 +221,12 @@ def test_add_softdrop_mask():
                                  new=fake_softdrop_existing):
             RemovePileup.add_softdrop_mask(eventWise, "Jet",
                                            input_z_cut, input_beta)
-        tst.assert_allclose(eventWise.Jet_PSExistingZCut, input_z_cut)
-        tst.assert_allclose(eventWise.Jet_PSExistingBeta, input_beta)
-        tst.assert_allclose(eventWise.Jet_PSExistingR0, eventWise.Jet_DeltaR)
-        assert len(eventWise.Jet_PSExistingMask) == 2
-        assert len(eventWise.Jet_PSExistingMask[1]) == 1
-        assert len(eventWise.Jet_PSExistingMask[1, 0]) == 1
+        tst.assert_allclose(eventWise.Jet_PSEx5p0Beta3p0R0p5ZCut, input_z_cut)
+        tst.assert_allclose(eventWise.Jet_PSEx5p0Beta3p0R0p5Beta, input_beta)
+        tst.assert_allclose(eventWise.Jet_PSEx5p0Beta3p0R0p5R0, eventWise.Jet_DeltaR)
+        assert len(eventWise.Jet_PSEx5p0Beta3p0R0p5Mask) == 2
+        assert len(eventWise.Jet_PSEx5p0Beta3p0R0p5Mask[1]) == 1
+        assert len(eventWise.Jet_PSEx5p0Beta3p0R0p5Mask[1, 0]) == 1
 
         # try with beta=0
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
@@ -247,11 +247,11 @@ def test_add_softdrop_mask():
                                  new=fake_softdrop_existing):
             RemovePileup.add_softdrop_mask(eventWise, "Jet",
                                            input_z_cut, input_beta)
-        tst.assert_allclose(eventWise.Jet_PSExistingZCut, input_z_cut)
-        tst.assert_allclose(eventWise.Jet_PSExistingBeta, input_beta)
-        assert len(eventWise.Jet_PSExistingMask) == 2
-        assert len(eventWise.Jet_PSExistingMask[1]) == 1
-        assert len(eventWise.Jet_PSExistingMask[1, 0]) == 1
+        tst.assert_allclose(eventWise.Jet_PSEx5p0ZCut, input_z_cut)
+        tst.assert_allclose(eventWise.Jet_PSEx5p0Beta, input_beta)
+        assert len(eventWise.Jet_PSEx5p0Mask) == 2
+        assert len(eventWise.Jet_PSEx5p0Mask[1]) == 1
+        assert len(eventWise.Jet_PSEx5p0Mask[1, 0]) == 1
 
     # testing with ca clustring will be more complex, as it requires almost all
     # jet parameters to be present
@@ -300,10 +300,10 @@ def test_add_softdrop_mask():
             RemovePileup.add_softdrop_mask(eventWise, "Jet",
                                            input_z_cut, input_beta,
                                            existing=False)
-        tst.assert_allclose(eventWise.Jet_PSCAZCut, input_z_cut)
-        tst.assert_allclose(eventWise.Jet_PSCABeta, input_beta)
-        tst.assert_allclose(eventWise.Jet_PSCAR0, eventWise.Jet_DeltaR)
-        assert len(eventWise.Jet_PSCAMask) == 2
-        assert len(eventWise.Jet_PSCAMask[1]) == 1
-        assert len(eventWise.Jet_PSCAMask[1, 0]) == 3
+        tst.assert_allclose(eventWise.Jet_PSCA5p0Beta3p0R0p5ZCut, input_z_cut)
+        tst.assert_allclose(eventWise.Jet_PSCA5p0Beta3p0R0p5Beta, input_beta)
+        tst.assert_allclose(eventWise.Jet_PSCA5p0Beta3p0R0p5R0, eventWise.Jet_DeltaR)
+        assert len(eventWise.Jet_PSCA5p0Beta3p0R0p5Mask) == 2
+        assert len(eventWise.Jet_PSCA5p0Beta3p0R0p5Mask[1]) == 1
+        assert len(eventWise.Jet_PSCA5p0Beta3p0R0p5Mask[1, 0]) == 3
 

@@ -78,7 +78,7 @@ def clustering_with_collinear(clustering_algorithm, num_splits=None):
 
 
 def check_correct_joins(eventWise, jet_name):
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     label = getattr(eventWise, jet_name + "_Label")
     parent = getattr(eventWise, jet_name + "_Parent")
     changed = np.zeros(len(label), dtype=bool)

@@ -1,4 +1,5 @@
-from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets, FormJetInputs, RemovePileup
+from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets, FormJetInputs, RemovePileup, MassPeaks
+import traceback
 import jet_tools
 import time
 import csv
@@ -20,8 +21,49 @@ def worker(*args, **kwargs):
         eventWise_path = args[0]
     else:
         eventWise_path = kwargs['eventWise_path']
-    profiling_path = eventWise_path.replace('parquet', 'prof')
-    cProfile.runctx("_worker(*args, **kwargs)", globals(), locals(), profiling_path)
+    profiling_path = eventWise_path.replace(
+        Components.EventWise.FILE_EXTENTION, '.prof')
+    cProfile.runctx("_worker(*args, **kwargs)",
+                    globals(), locals(), profiling_path)
+
+
+def finished_marker_path(eventWise_path, function_name):
+    dir_name, file_name = os.path.split(eventWise_path)
+    finished_file = os.path.join(dir_name,
+                                 file_name.split('.', 1)[0]
+                                 + "_finished_" + function_name)
+    return finished_file
+
+
+def mark_finished(eventWise_path, function_name):
+    # create a file that signifies this has finished
+    finished_file = finished_marker_path(eventWise_path, function_name)
+    open(finished_file, 'w').close()  # same as touch
+
+
+def eraise_finished_marks(eventWise_paths, function_name):
+    for path in eventWise_paths:
+        problem = finished_marker_path(path, function_name)
+        if os.path.exists(problem):
+            os.remove(problem)
+
+
+def check_finished(eventWise_paths, function_name):
+    finished = np.fromiter(
+        (os.path.exists(finished_marker_path(path, function_name))
+         for path in eventWise_paths),
+        dtype=bool)
+    return finished
+
+
+def may_continue_running(run_condition):
+    if run_condition == 'continue':
+        return os.path.exists('continue')
+    elif isinstance(run_condition, (int, float)):
+        return time.time() < run_condition
+    else:
+        raise NotImplementedError(
+            f"Don't recognise run condition {run_condition}")
 
 
 def _worker(eventWise_path, run_condition, function,
@@ -50,17 +92,18 @@ def _worker(eventWise_path, run_condition, function,
     function_kwargs : dict
     
     """
+    print(f"Beginning call to {function.__name__} with {eventWise_path}")
     eventWise = Components.EventWise.from_file(eventWise_path)
     finished = False
-    if run_condition == 'continue':
-        while os.path.exists('continue') and not finished:
-            finished = function(eventWise, *function_args, **function_kwargs)
-
-    elif isinstance(run_condition, (int, float)):
-        while time.time() < run_condition and not finished:
-            finished = function(eventWise, *function_args, **function_kwargs)
-    else:
-        raise ValueError(f"Dont recognise run_condition {run_condition}")
+    while may_continue_running(run_condition) and not finished:
+        try:
+            finished = function(eventWise, *function_args,
+                                **function_kwargs)
+        except Exception as e:
+            print(f"Error when calling {function.__name__} " +
+                  f"with {eventWise_path} message;\n {e}")
+            print(traceback.format_exc())
+            return False
     if not finished:
         message = f"Didn't finish calls to {function.__name__} "
         message += f"with {eventWise_path} "
@@ -70,6 +113,7 @@ def _worker(eventWise_path, run_condition, function,
             message += f"\ntime {time.time()} > end time {run_condition}"
         print(message)
     else:
+        mark_finished(eventWise_path, function.__name__)
         print(f"Call to {function.__name__} with " +
               f"{eventWise_path} returned {finished}")
 
@@ -78,6 +122,18 @@ def find_representative_column(eventWise):
     for name in ["JetInputs_Energy", "Px"]:
         if name in eventWise.columns:
             return name
+
+
+def find_fragments(eventWise_path):
+    file_suffix = Components.EventWise.FILE_EXTENTION
+    fragment_dir = eventWise_path.replace(file_suffix, "_fragment")
+    if os.path.exists(fragment_dir):
+        fragments = [os.path.join(fragment_dir, name)
+                     for name in os.listdir(fragment_dir)
+                     if name.endswith(file_suffix)]
+    else:
+        fragments = False
+    return fragments
 
 
 def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
@@ -103,7 +159,7 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
         else returns a list of paths to the unfinihed fragments
     """
     # if an parquet file is given, and a progress directory exists, change to that
-    file_suffix = ".parquet"
+    file_suffix = Components.EventWise.FILE_EXTENTION
     if (eventWise_path.endswith(file_suffix) and 
             os.path.exists(eventWise_path[:-len(file_suffix)]+"_progress")):
         #print("This parquet has already been split into progress")
@@ -114,10 +170,10 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
                                if 'progress1' in name)
         eventWise_path = os.path.join(eventWise_path, unfinished_part)
     # same logic to fragment
-    if (eventWise_path.endswith(file_suffix) and
-            os.path.exists(eventWise_path[:-len(file_suffix)]+"_fragment")):
+    fragments = find_fragments(eventWise_path)
+    if fragments:
         #print("This parquet has already been split into fragments")
-        eventWise_path = eventWise_path[:-len(file_suffix)]+"_fragment"
+        eventWise_path = os.path.split(fragments[0])[0]
     if not eventWise_path.endswith(file_suffix):  # this is probably a dir name
         if not os.path.isdir(eventWise_path):
             raise FileNotFoundError(f"eventWise_path {eventWise_path} is neither a directory name not the path to an eventWise")
@@ -176,9 +232,9 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
                 finished_path, unfinished_path = \
                     ew_fragment.split_unfinished(col_name, jet_components)
                 if unfinished_path is not None:
-                    unfinished_fragments.append(os.path.split(unfinished_path)[1])
+                    unfinished_fragments.append(unfinished_path)
                 if finished_path is not None:
-                    finished_fragments.append(os.path.split(finished_path)[1])
+                    finished_fragments.append(finished_path)
             if len(unfinished_fragments) == 0:
                 print("Everthing is finished")
                 # there should nowbe finished fragments
@@ -193,16 +249,16 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
             if len(finished_fragments) > 0:
                 finished = Components.EventWise.combine(eventWise_path, "finished_" + jet_name,
                                                         fragments=finished_fragments, del_fragments=True)
-                os.rename(os.path.join(eventWise_path, finished.save_name),
-                          os.path.join(new_path, finished.save_name).replace('_joined', ''))
+                os.rename(os.path.join(eventWise_path, finished.file_name),
+                          os.path.join(new_path, finished.file_name).replace('_joined', ''))
             unfinished = Components.EventWise.combine(eventWise_path, "remaning_"+jet_name, 
                                                       fragments=unfinished_fragments, del_fragments=True)
-            os.rename(os.path.join(eventWise_path, unfinished.save_name),
-                      os.path.join(new_path, unfinished.save_name).replace('_joined', ''))
-            unfinished.save_name = unfinished.save_name.replace("_joined", "")
+            os.rename(os.path.join(eventWise_path, unfinished.file_name),
+                      os.path.join(new_path, unfinished.file_name).replace('_joined', ''))
+            unfinished.file_name = unfinished.file_name.replace("_joined", "")
             # then remove the old directory
             os.rmdir(eventWise_path)
-            eventWise_path = os.path.join(new_path, unfinished.save_name)
+            eventWise_path = os.path.join(new_path, unfinished.file_name)
     # if this point is reached all the valid events are in one eventwise at eventWise_path 
     #print(f"In possesion of one eventWise object at {eventWise_path}")
     eventWise = Components.EventWise.from_file(eventWise_path)
@@ -285,31 +341,51 @@ def generate_pool(eventWise_path, function, function_args,
         else:
             return
     # work out how many threads
-    # cap this out at 20, more seems to create a performance hit
-    n_threads = min(multiprocessing.cpu_count()-leave_one_free, 20)
+    # cap this out at 9, you can't have more than 9 tasks on the serial parition
+    n_threads = min(multiprocessing.cpu_count()-leave_one_free, 9)
     if n_threads < 1:
         n_threads = 1
-    wait_time = 60*60  # in seconds
-    # note that the longest wait will be n_cores time this time
     if isinstance(eventWise_path, list):
         all_paths = eventWise_path
     else:
         all_paths = make_n_working_fragments(eventWise_path,
                                              n_threads, jet_name)
+    all_paths = np.array(all_paths)
     n_threads = min(n_threads, len(all_paths))
     #print("Running on {} threads".format(n_threads))
     job_list = []
     if function_kwargs is None:
         function_kwargs = {}
-    # now each segment makes a worker
-    for path in all_paths:
-        args = [path, run_condition, function] + function_args
-        job = multiprocessing.Process(target=_worker, args=args,
-                                      kwargs=function_kwargs)
-        job.start()
-        job_list.append(job)
-    for job in job_list:
-        job.join(wait_time)
+    max_attempts = 10
+    attempt = 1
+    # be sure to start with a state of nothing finished
+    unfinished = np.ones(len(all_paths), dtype=bool)
+    eraise_finished_marks(all_paths, function.__name__)
+    if end_time is None:
+        wait_time = 60*60*12  # over ambitious....
+        # no specified end time, means wait half a day
+    while (np.any(unfinished) and attempt <= max_attempts
+           and may_continue_running(run_condition)):
+        # now each segment makes a worker
+        for path in all_paths[unfinished]:
+            args = [path, run_condition, function] + function_args
+            job = multiprocessing.Process(target=_worker, args=args,
+                                          kwargs=function_kwargs)
+            job.start()
+            job_list.append(job)
+        for job in job_list:
+            if end_time is not None:
+                wait_time = end_time - time.time()
+            job.join(wait_time)
+        unfinished = ~check_finished(all_paths, function.__name__)
+        if np.any(unfinished):
+            print(f"Attempt {attempt} at {function.__name__} failed" +
+                  f" problems in {all_paths[unfinished]}")
+            attempt += 1
+    if np.any(unfinished):
+        raise RuntimeError(f"All {attempt} attempts at " +
+                           f"{function.__name__} failed, " +
+                           f" problems in {all_paths[unfinished]}")
     # check they all stopped
     stalled = [job.is_alive() for job in job_list]
     if np.any(stalled):
@@ -319,7 +395,7 @@ def generate_pool(eventWise_path, function, function_args,
             job.join()
         remove_partial(all_paths, jet_name)
         print(f"Problem in {sum(stalled)} out of {len(stalled)} threads")
-        with open("problem_jet_params.log", 'a') as log_file:
+        with open("problem_function_params.log", 'a') as log_file:
             log_file.write(f"eventWise={all_paths}\nargs={function_args}\n" +
                            f"kwargs={function_kwargs}\n\n")
         return False
@@ -373,7 +449,7 @@ def recombine_eventWise(eventWise_path):
         the combined processed dataset
     
     """
-    file_suffix = ".parquet"
+    file_suffix = Components.EventWise.FILE_EXTENTION
     split_dir = eventWise_path[:-len(file_suffix)]+"_fragment"
     if not os.path.exists(split_dir):
         return Components.EventWise.from_file(eventWise_path)
@@ -392,21 +468,36 @@ def recombine_eventWise(eventWise_path):
 
 # jet inputs --------------------------------------------------------
 
-def batched_jetInputs(eventWise, batch_size):
+def jetInputs_finished(eventWise):
+    if "JetInputs_SourceIdx" not in eventWise.columns:
+        return False
+    eventWise.selected_event = None
+    finished = len(eventWise.Px) == len(eventWise.JetInputs_SourceIdx)
+    print(f"{eventWise.file_name}, len(Px) = {len(eventWise.Px)}," +
+          f"len(JetInputs) = {len(eventWise.JetInputs_SourceIdx)}")
+    return finished
+
+
+def batch_jetInputs(eventWise, batch_size):
+    if jetInputs_finished(eventWise):
+        return True
     finished = FormJetInputs.create_jetInputs(eventWise,
                                               batch_length=batch_size,
-                                              silent=True)  #TODO maybe make silent again?
+                                              silent=True)
+    if finished:
+        assert jetInputs_finished(eventWise)
     return finished
 
 
 def run_jetInputs(eventWise_path, end_time):
-    batch_size = 10  # takes loooong
-    generate_pool(eventWise_path, batched_jetInputs, [batch_size],
+    batch_size = 200
+    generate_pool(eventWise_path, batch_jetInputs, [batch_size],
                   end_time=end_time)
+    
 
 # clustering --------------------------------------------------------
 
-def batched_cluster(eventWise, jet_class,
+def batch_cluster(eventWise, jet_class,
                     jet_name, batch_size, **cluster_parameters):
     """
     A worker to cluster jets in one process.
@@ -446,7 +537,7 @@ def batched_cluster(eventWise, jet_class,
     """
     finished = FormJets.cluster_multiapply(eventWise, jet_class, cluster_parameters,
                                            jet_name=jet_name, batch_length=batch_size,
-                                           silent=True)
+                                           silent=True, save_frequency=30)
     return finished
 
 
@@ -516,7 +607,7 @@ def list_scan_parameters(scan_parameters, fix_parameters=None):
         fix_parameters = {}
     else:
         for name in fix_parameters:
-            assert name not in scan_parameters
+            assert name not in scan_parameters, name
     scan_list = []
     for values in itertools.product(*ordered_values):
         scan = dict(zip(key_order, values))
@@ -525,16 +616,31 @@ def list_scan_parameters(scan_parameters, fix_parameters=None):
     return scan_list
 
 
-def scan_inputs(jet_class, scan_parameters, fix_parameters=None):
-    param_list = list_scan_parameters(scan_parameters, fix_parameters)
-    num_combinations = len(param_list)
-    # make a list of names
+def create_scan_lists(eventWise_path, jet_class,
+                      scan_parameters, fix_parameters=None):
+    # get a full list
+    full_param_list = list_scan_parameters(scan_parameters, fix_parameters)
+    param_list = []
+    # go through checking which items of that list are not yet done
+    # retain and name them
     if isinstance(jet_class, str):
         jet_class_name = jet_class
     else:
         jet_class_name = jet_class.__name__
-    name_gen = name_generator(jet_class_name, existing_names=[])
-    name_list = [next(name_gen) for _ in range(num_combinations)]
+    all_cols, var_cols, table = tabulate_fragments(eventWise_path)
+    if len(table):
+        existing_names = table[:, all_cols.index("jet_name")]
+        for params in full_param_list:
+            matches = CompareClusters.filter_matching(all_cols, table, params)
+            if not np.any(matches):
+                param_list.append(params)
+        name_gen = name_generator(jet_class_name, existing_names)
+    else:
+        param_list = full_param_list
+        name_gen = name_generator(jet_class_name, [])
+    name_list = [next(name_gen) for _ in param_list]
+    # the class is all the same
+    num_combinations = len(param_list)
     class_list = [jet_class]*num_combinations
     return name_list, class_list, param_list
 
@@ -566,35 +672,21 @@ def benchmark_inputs():
     param_list.append(params)
     class_list.append(FormJets.GeneralisedKT)
     # kt jets
-    name_list.append("KTp4Jet")
-    params = {"DeltaR": .4, "ExpofPTInput": 1, 
-              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
-    param_list.append(params)
-    class_list.append(FormJets.GeneralisedKT)
-    name_list.append("KTp8Jet")
-    params = {"DeltaR": .8, "ExpofPTInput": 1, 
-              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
-    param_list.append(params)
-    class_list.append(FormJets.GeneralisedKT)
+    #name_list.append("KTp4Jet")
+    #params = {"DeltaR": .4, "ExpofPTInput": 1, 
+    #          "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
+    #param_list.append(params)
+    #class_list.append(FormJets.GeneralisedKT)
+    #name_list.append("KTp8Jet")
+    #params = {"DeltaR": .8, "ExpofPTInput": 1, 
+    #          "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
+    #param_list.append(params)
+    #class_list.append(FormJets.GeneralisedKT)
     # show spectral
-    #params = {'CombineSize': 'sum',
-    #          'DeltaR': 1.28,
-    #          'EigDistance': 'abscos',
-    #          'EigNormFactor': 1.5000000000000004,
-    #          'ExpofPTFormat': 'Luclus',
-    #          'ExpofPTMultiplier': 0,
-    #          'ExpofPTPosition': 'input',
-    #          'Laplacien': 'symmetric',
-    #          'NumEigenvectors': np.inf,
-    #          'PhyDistance': 'angular',
-    #          'Sigma': 0.2,
-    #          'StoppingCondition': 'meandistance',
-    #          'AffinityExp': 2.0,
-    #          'AffinityType': 'exponent',
-    #          'EigenvalueLimit': np.inf}
-    #name_list.append("ShowSpectralJet")
-    #param_list.append(param_list)
-    #class_list.append(FormJets.Spectral)
+    params = newSpectralarxiv
+    name_list.append("ShowSpectralJet")
+    param_list.append(params)
+    class_list.append(FormJets.Spectral)
     return name_list, class_list, param_list
 
 
@@ -701,9 +793,9 @@ def monte_carlo(eventWise_path, end_time, jet_class=None, fixed_parameters=None)
     if jet_class == '':
         jet_class = None
     change_class = jet_class is None
-    eventWise = Components.EventWise.from_file(eventWise_path)
-    existing_jets = FormJets.get_jet_names(eventWise)
-    name_gen = name_generator(jet_class, existing_jets)
+    all_cols, var_cols, table = tabulate_fragments([eventWise_path])
+    existing_names = table[:, all_cols.index("jet_names")]
+    name_gen = name_generator(jet_class, existing_names)
     if fixed_parameters is None:
         fixed_parameters = {}
     while time.time() < end_time:
@@ -716,35 +808,18 @@ def monte_carlo(eventWise_path, end_time, jet_class=None, fixed_parameters=None)
         generate_pool(eventWise_path, jet_class, next_try, jet_name, True, end_time=end_time)
 
 
+
 def run_list(eventWise_path, end_time, class_list, param_list, name_list):
     start_time = time.time()
     batch_size = 200
-    if isinstance(eventWise_path, str):
-        eventWise = Components.EventWise.from_file(eventWise_path)
-    else:
-        eventWise = Components.EventWise.from_file(eventWise_path[0])
     num_combinations = len(param_list)
-    existing_names = FormJets.get_jet_names(eventWise)
     finished = 0
-    i = 0
     for i, jet_name in enumerate(name_list):
-        # check if it's been done
         parameters = param_list[i]
-        if jet_name in existing_names:
-            if FormJets.check_params((jet_name, parameters),
-                                     eventWise, allow_write=False):
-                print(f"Already done {jet_name}\n")
-                continue
-            else:
-                found = FormJets.get_jet_params(eventWise, jet_name)
-                print(f"Problem with {jet_name},\n" +
-                      "already in eventWise, but params don't match\n" +
-                      f"instructed to use {parameters}\n" +
-                      f"found {found}\n")
         # getting here means it hasn't been done
         print(f"{i/num_combinations:.1%} {jet_name}", flush=True)
         cluster_args = [class_list[i], jet_name, batch_size]
-        generate_pool(eventWise_path, batched_cluster, cluster_args,
+        generate_pool(eventWise_path, batch_cluster, cluster_args,
                       parameters, end_time=end_time)
         finished += 1
         if time.time() > end_time:
@@ -768,7 +843,244 @@ scan_GenKT = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
                   ExpofPTInput=np.linspace(-1, 1, 5))
 
 
-# autonaming jets
+# Spectral MaxMeanDist (default 500000) vs EigenvalueLimit (default 1)
+
+scan_ptSpectralBest1 = dict(
+                        MaxMeanDist=[1.2],
+                        ExpofPTEmbedding=[0.6],
+                        EigenvalueLimit=[0.1]
+                       )
+
+fix_ptSpectralBest1 = {
+                  'Sigma': 0.6,
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_ptSpectralBest2 = dict(
+                        MaxMeanDist=[1.2],
+                        ExpofPTEmbedding=[0.6],
+                        EigenvalueLimit=[0.1]
+                       )
+
+fix_ptSpectralBest2 = {
+                  'Sigma': 0.2,
+                  'Beta': 0,
+                  'CutoffKNN': 6,
+                  'ClipBeta': 1e-5,
+                  'EmbedDistance': 'angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'pt',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_oldSpectral1a = dict(
+                        MaxMeanDist=[1.1, 1.2, 1.3],
+                        Beta=[1., 1.25, 1.5, 1.75,  2.],
+                        ExpofPTEmbedding=[0.1, 1., 10., 100.],
+                       )
+
+fix_oldSpectral1a = {
+                  'EigenvalueLimit': 0.4,
+                  'Sigma': 0.15,
+                  'CutoffKNN': 5,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+
+
+scan_oldSpectral2a = dict(
+                        MaxMeanDist=[1., 1.1, 1.2, 1.3],
+                        EigenvalueLimit=[0.2, 0.4, 0.6, 0.8],
+                        Sigma=[0.1, 0.15, 0.2, 0.25],
+
+                       )
+
+fix_oldSpectral2a = {
+                  'Beta': 1.5,
+                  'ExpofPTEmbedding': 0.1,
+                  'CutoffKNN': 5,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric',
+                  'PhyDistance': 'angular',
+                  }
+
+scan_oldSpectralarxiv = dict(
+                        MaxMeanDist=[1.2],
+                        Beta=[1.4],
+                       )
+
+fix_oldSpectralarxiv = {
+                  'ExpofPTEmbedding': 0.0,
+                  'EigenvalueLimit': 0.4,
+                  'Sigma': 0.15,
+                  'CutoffKNN': 5,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_newSpectralarxiv = {
+                        'MaxMeanDist': [1.2, 1.25, 1.3, 1.35],
+                        'Beta': [1., 1.25, 1.5, 1.75, 2.],
+                        'EigenvalueLimit': [0.3, 0.4, 0.5, 0.6]
+                       }
+
+fix_newSpectralarxiv = {
+                  'ExpofPTEmbedding': 0.01,
+                  'SingularitySuppression': 0.01,
+                  'Sigma': 0.15,
+                  'CutoffKNN': 5,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_newSpectralarxiv2 = {
+                        'Beta': [0., 0.5, 1.],
+                        'EigenvalueLimit': [0.1, 0.5, 1,],
+                        'CutoffKNN': [2, 5, None],
+                        'Sigma': [0.1, 0.15, 0.2],
+                       }
+
+fix_newSpectralarxiv2 = {
+                  'MaxMeanDist': 1.25,
+                  'ExpofPTEmbedding': 0.01,
+                  'SingularitySuppression': 0.01,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': 'suppressedkt',
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
+scan_newSpectralarxiv3 = {
+                        'EigenvalueLimit': [0.5, 1, 1.5, 2.],
+                        'Sigma': [0.05, 0.1, 0.15, 0.2],
+                       }
+
+fix_newSpectralarxiv3 = {
+                  'Beta': 1.,
+                  'CutoffKNN': None,
+                  'MaxMeanDist': 1.25,
+                  'ExpofPTEmbedding': 0.,
+                  'SingularitySuppression': 0.01,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
+
+newSpectralarxiv = {
+                  'ExpofPTEmbedding': 0,
+                  'SingularitySuppression': 0.01,
+                  'MaxMeanDist': 1.25,
+                  'Beta': 1.,
+                  'EigenvalueLimit': 1.,
+                  'Sigma': 0.1,
+                  'CutoffKNN': None,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
+def tabulate_fragments(eventWise_paths):
+    """ Makes the assumption that jets with the same name are the same jet"""
+    if isinstance(eventWise_paths, Components.EventWise):
+        eventWise_paths = eventWise_paths.path_name
+    if isinstance(eventWise_paths, str):
+        fragments = find_fragments(eventWise_paths)
+        if fragments:
+            eventWise_paths = fragments
+        else:
+            eventWise_paths = [eventWise_paths]
+    all_cols, var_cols, _, table = \
+        CompareClusters.tabulate_scores(eventWise_paths, score_cols=[])
+    if len(table):
+        jet_names = list(table[:, all_cols.index('jet_name')])
+        single_mask = [name not in jet_names[:i]
+                       for i, name in enumerate(jet_names)]
+        table = table[single_mask]
+    return all_cols, var_cols, table
+
+
 def name_generator(jet_class, existing_names):
     """
     Returns a generator object that can make jet names that are not found in the existing names.
@@ -819,78 +1131,76 @@ def make_jet_name(jet_class, jet_id):
 
 # pileup removal ----------------------------------------------------
 
-def batch_masks(eventWise, z_cut, batch_length, jet_names=None):
+def batch_masks(eventWise, z_cuts, batch_length, jet_names=None):
     if jet_names is None:
         # excude jets that may already have come from masks
         jet_names = [name for name in FormJets.get_jet_names(eventWise)
-                     if name + "_PSExistingMask" not in eventWise.columns
-                     and name + "_PSCAMask" not in eventWise.columns]
+                     if "PS" not in name]
     num_finished = 0
     hypers = {}
     content = {}
     for jet_name in jet_names:
+        for z_cut in z_cuts:
+            # need this at the top of the loop
+            # so that if the loop ends at the end of the batch
+            # we return true
+            if num_finished == batch_length:
+                eventWise.append_hyperparameters(**hypers)
+                eventWise.append(**content)
+                return False
+            mask_name = \
+                RemovePileup.get_base_name(jet_name, True, z_cut) + "Mask"
+            if mask_name in eventWise.columns:
+                continue
+            hypers1, content1 = RemovePileup.add_softdrop_mask(
+                eventWise, jet_name, z_cut, beta=0, existing=True,
+                append=False, silent=True)
+            hypers.update(hypers1)
+            content.update(content1)
+            hypers2, content2 = RemovePileup.add_softdrop_mask(
+                eventWise, jet_name, z_cut, beta=0, existing=False,
+                append=False, silent=True)
+            hypers.update(hypers2)
+            content.update(content2)
+            num_finished += 1
+        eventWise.append_hyperparameters(**hypers)
+        eventWise.append(**content)
+    return True
+
+
+def batch_filter(eventWise, batch_length):
+    mask_names = [name for name in eventWise.columns
+                  if name.endswith("Mask") and "_PS" in name
+                  and "PS" not in name.split('_', 1)[0]]
+        
+    num_finished = 0
+    content = {}
+    hypers = {}
+    for mask_name in mask_names:
         # need this at the top of the loop
         # so that if the loop ends at the end of the batch
         # we return true
         if num_finished == batch_length:
-            eventWise.append_hyperparameters(**hypers)
             eventWise.append(**content)
+            eventWise.append_hyperparameters(**hypers)
             return False
-        mask_name1 = jet_name + "_PSExistingMask"
-        if mask_name1 in eventWise.columns:
+        filtered_name, jet_name = RemovePileup.get_filtered_name(mask_name)
+        if filtered_name + "_Label" in eventWise.columns:
             continue
-        hypers1, content1 = RemovePileup.add_softdrop_mask(
-            eventWise, jet_name, z_cut, beta=0, existing=True, append=False)
-        assert mask_name1 in content1
-        hypers.update(hypers1)
-        content.update(content1)
-        hypers2, content2 = RemovePileup.add_softdrop_mask(
-            eventWise, jet_name, z_cut, beta=0, existing=False, append=False)
-        hypers.update(hypers2)
-        content.update(content2)
+        new_hypers, new_content = RemovePileup.filter_with_mask(
+            eventWise, mask_name, append=False)
+        hypers.update(new_hypers)
+        content.update(new_content)
         num_finished += 1
     eventWise.append_hyperparameters(**hypers)
     eventWise.append(**content)
     return True
 
 
-def batch_filter(eventWise, batch_length, jet_names=None):
-    if jet_names is None:
-        # take the jet names from the mask names
-        # remove names that already contain signs of filtering
-        jet_names = [name.split('_', 1)[0] for name in eventWise.columns
-                     if name.endswith("Mask") and "_PS" in name
-                     and "PS" not in name.split('_', 1)[0]]
-        jet_names = list(set(jet_names))
-        
-    num_finished = 0
-    content = {}
-    for jet_name in jet_names:
-        # need this at the top of the loop
-        # so that if the loop ends at the end of the batch
-        # we return true
-        if num_finished == batch_length:
-            eventWise.append(**content)
-            return False
-        mask_name1 = jet_name + "_PSExistingMask"
-        filtered_name1, jet_name = RemovePileup.make_filtered_name(mask_name1)
-        if filtered_name1 + "_Label" in eventWise.columns:
-            continue
-        content1 = RemovePileup.filter_with_mask(eventWise, mask_name1,
-                                                 append=False)
-        content.update(content1)
-        mask_name2 = jet_name + "_PSCAMask"
-        content2 = RemovePileup.filter_with_mask(eventWise, mask_name2,
-                                                 append=False)
-        content.update(content2)
-        num_finished += 1
-    eventWise.append(**content)
-    return True
-
-
-def run_modified_mass_drop(eventWise_path, end_time, z_cut):
-    batch_length = 2
-    generate_pool(eventWise_path, batch_masks, [z_cut, batch_length],
+def run_modified_mass_drop(eventWise_path, end_time, z_cuts, jet_names=None):
+    batch_length = 4
+    generate_pool(eventWise_path, batch_masks,
+                  [z_cuts, batch_length, jet_names],
                   end_time=end_time)
     if time.time() > end_time:
         return False
@@ -908,13 +1218,36 @@ def run_score(eventWise_path, end_time, dijet_mass):
                   overwrite=False, silent=True)
     generate_pool(eventWise_path, CompareClusters.append_scores,
                   function_args=[], function_kwargs=kwargs, end_time=end_time)
-    
 
+
+# construct masses -------------------------------------------------
+
+def batch_correct_masses(eventWise, jet_pt_cut, batch_length, jet_names=None):
+    if jet_names is None:
+        jet_names = FormJets.get_jet_names(eventWise)
+    hard_event_pids = [25, 35]
+    sig_bg = 'both'
+    suffix = f"_Correct{hard_event_pids[0]}{sig_bg}Mass"
+    unfinished_jets = [name for name in jet_names
+                       if name + suffix not in eventWise.columns]
+    MassPeaks.correct_pairs(eventWise, unfinished_jets[:batch_length],
+                            hard_event_pids, jet_pt_cut=jet_pt_cut,
+                            signal_background=sig_bg, recalculate=False,
+                            silent=True)
+    return len(unfinished_jets) <= batch_length
+
+
+def run_correct_masses(eventWise_path, end_time, jet_pt_cut):
+    batch_length = 10
+    args = [jet_pt_cut, batch_length]
+    generate_pool(eventWise_path, batch_correct_masses,
+                  function_args=args, end_time=end_time)
 
 # control flow -----------------------------------------------------
 
 def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
-                      fix_parameters=None, z_cut=None, dijet_mass=None, irc_prep=False,
+                      fix_parameters=None, z_cuts=None, dijet_mass=None, 
+                      jet_pt_cut=None, irc_prep=False,
                       add_benchmarks=True, recombine=False):
     """
     Scan over all combinations of a range of options. then score the result
@@ -944,8 +1277,13 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
         # then the scan should be coppied from another eventWise
         eventWise_to_copy = scan_parameters
         name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
+    elif scan_parameters is None:
+        name_list = []
+        class_list = []
+        param_list = []
     else:
-        name_list, class_list, param_list = scan_inputs(jet_class, scan_parameters, fix_parameters)
+        name_list, class_list, param_list = \
+            create_scan_lists(eventWise_path, jet_class, scan_parameters, fix_parameters)
     if add_benchmarks:
         b_name, b_class, b_param = benchmark_inputs()
         name_list += b_name
@@ -958,39 +1296,76 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # make pileup free jets
-    if z_cut is not None:
-        run_modified_mass_drop(eventWise_path, end_time, z_cut)
+    if z_cuts is not None:
+        run_modified_mass_drop(eventWise_path, end_time, z_cuts)
     if time.time() > end_time:
         return
     # score clusterings
     run_score(eventWise_path, end_time, dijet_mass)
     if time.time() > end_time:
         return
-    # recombine jets
-    if not recombine:
-        return
-    fragment_path = eventWise_path.replace(".parquet", "_fragment")
-    fragments = [os.path.join(fragment_path, name) for name in os.listdir(fragment_path)]
-    hyper_columns = Components.EventWise.from_file(fragments[0]).hyperparameter_columns
-    average_columns = [name for name in hyper_columns
-                       if name.split('_', 1)[1] in CompareClusters.SCORE_COLS]
-    new_ew = Components.EventWise.combine(fragment_path, "", weighted_average=average_columns)
+    # calculate mass peaks
+    if jet_pt_cut is not None:
+        run_correct_masses(eventWise_path, end_time, jet_pt_cut)
     if time.time() > end_time:
         return
-    new_path = os.path.join(new_ew.dir_name, new_ew.save_name)
-    os.replace(new_path, eventWise_path)
+    # recombine jets
+    if not recombine or isinstance(eventWise_path, list):
+        return
+    new_path = combine_completed(eventWise_path, only_hyper=False)
+    if time.time() > end_time:
+        return
     # remove incomplete attempts
-    remove_partial([eventWise_path])
+    remove_partial([new_path])
     if time.time() > end_time:
         return
     # do irc prep if required
     if irc_prep:
-        CompareDatasets.append_all(eventWise_path, end_time)
+        CompareDatasets.append_all(new_path, end_time)
+
+
+def combine_completed(eventWise_path, only_hyper):
+    if isinstance(eventWise_path, list):
+        fragment_path = os.path.split(eventWise_path[0])[0]
+        fragments = eventWise_path
+    else:
+        fragments = find_fragments(eventWise_path)
+        fragment_path = os.path.split(fragments[0])[0]
+    example = Components.EventWise.from_file(fragments[0])
+    hyper_columns = example.hyperparameter_columns
+
+    if only_hyper:
+        def check_wanted(name):
+            if name == "Event_n":
+                return True
+            if "_Correct" in name and name.endswith("bothMass"):
+                return True
+            if name.endswith("_SeperateJets"):
+                return True
+            if (name.startswith("DescendantMass") or
+                    name.startswith("DescendantTags")):
+                return True
+            return name in hyper_columns
+    else:
+        check_wanted = None
+
+    def check_weighted_average(name):
+        suffix = name.split('_', 1)[1]
+        return suffix in CompareClusters.SCORE_COLS
+    
+    new_ew = Components.EventWise.combine(
+        fragment_path, "", fragments,
+        check_weighted_average=check_weighted_average,
+        check_wanted=check_wanted)
+    return new_ew.path_name
 
 
 if __name__ == '__main__':
-    eventWise_path = InputTools.get_file_name("Where is the eventwise of collection fo eventWise? ", '.parquet')
-    duration = InputTools.get_time("How long to make clusters for (negative for unending)? ")
+    eventWise_path = InputTools.get_file_name(
+        "Where is the eventwise of collection fo eventWise? ",
+        Components.EventWise.FILE_EXTENTION)
+    duration = InputTools.get_time(
+        "How long to make clusters for (negative for unending)? ")
     if duration < 0:
         end_time = np.Inf
     else:

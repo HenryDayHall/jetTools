@@ -62,7 +62,7 @@ def test_combine():
 
         # simplist addition
         returns = AddPileup.combine(simple, simple, [[0]])
-        returns.selected_index = 0
+        returns.selected_event = 0
         parents = ak.from_iter([[], [0], [], [2]])
         assert np.all(returns.Parents == parents)
         children = ak.from_iter([[1], [], [3], []])
@@ -102,7 +102,7 @@ def test_combine():
         # check we can add it in a non trivial pattern
         returns = AddPileup.combine(comple, comple, [[], [1, 0]])
         # the first event should be unchanged
-        returns.selected_index = 0
+        returns.selected_event = 0
         for col in returns.columns:
             found = getattr(returns, col)
             if col == "Is_pileup":
@@ -113,7 +113,7 @@ def test_combine():
                 assert np.all(found == ak.from_iter(content[col][0]))
         assert np.all(~returns.Is_pileup)
         # the second event shoudl have additions
-        returns.selected_index = 1
+        returns.selected_event = 1
         parents = ak.from_iter([[], [0], [1], [], [3], [4], [], [6]])
         assert np.all(returns.Parents == parents)
         children = ak.from_iter([[1], [2], [], [4], [5], [], [7], []])
@@ -169,7 +169,7 @@ def test_shifted_data():
         # simplist addition
         max_z_shift = 3.
         returns = AddPileup.combine(simple, simple, [[0]], max_z_shift)
-        returns.selected_index = 0
+        returns.selected_event = 0
         z = ak.from_iter([0., 3., 0., 3.])
         assert np.all(abs(returns.Z - z) <= max_z_shift)
 

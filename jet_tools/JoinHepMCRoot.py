@@ -32,7 +32,7 @@ def marry(hepmc, root_particles):
         root_particles = Components.RootReadout(root_particles,
                                                 ['Particle', 'Track', 'Tower'])
     if isinstance(hepmc, str):
-        if hepmc.endswith('parquet'):
+        if Components.EventWise.pottential_file(hepmc):
             hepmc = ReadHepmc.Hepmc.from_file(hepmc)
         else:
             hepmc = ReadHepmc.Hepmc(hepmc)
@@ -49,8 +49,8 @@ def marry(hepmc, root_particles):
                         ('Energy', 'Energy'),
                         ('Generated_mass', 'Mass')]
     for event_n in range(n_events):
-        hepmc.selected_index = event_n
-        root_particles.selected_index = event_n
+        hepmc.selected_event = event_n
+        root_particles.selected_event = event_n
         # the particles are expected to have the same order in both files
         for hepmc_name, root_name in precicely_equivalent:
             assert np.all(root_particles.__getattr__(root_name)
@@ -63,8 +63,8 @@ def marry(hepmc, root_particles):
                                        err_msg=f"{root_name} in root file not close" +
                                        "to {hepmc_name} in hepmc file")
     # remove all selected indices
-    hepmc.selected_index = None
-    root_particles.selected_index = None
+    hepmc.selected_event = None
+    root_particles.selected_event = None
     # we will keep all of the root columns, but only a selection of the hepmc columns
     # ensure a copy is made
     columns = [name for name in root_particles.columns]
@@ -104,9 +104,10 @@ def marry(hepmc, root_particles):
     contents['per_vertex'] = ak.from_iter(per_vertex_hepmc_cols.values())
     contents['per_particle'] = ak.from_iter(per_particle_root_cols + per_particle_hepmc_cols)
     # make the new object and save it
-    save_name = root_particles.save_name.split('.', 1)[0] + '_particles.parquet'
+    file_name = (root_particles.file_name.split('.', 1)[0] +
+                 '_particles' + Components.EventWise.FILE_EXTENTION)
     dir_name = root_particles.dir_name
-    path_name = os.path.join(dir_name, save_name)
+    path_name = os.path.join(dir_name, file_name)
     new_eventWise = Components.EventWise(path_name, columns, contents)
     new_eventWise.write()
     return new_eventWise

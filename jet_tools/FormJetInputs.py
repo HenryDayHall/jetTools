@@ -25,7 +25,7 @@ def filter_obs(eventWise, existing_idx_selection):
     new_selection : list of ints
         the indices of the selected particles
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     has_track = eventWise.Particle_Track[existing_idx_selection.tolist()] >= 0
     has_tower = eventWise.Particle_Tower[existing_idx_selection.tolist()] >= 0
     observable = np.logical_or(has_track, has_tower)
@@ -50,7 +50,7 @@ def filter_ends(eventWise, existing_idx_selection):
     new_selection : list of ints
         the indices of the selected particles
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     is_end = [len(c) == 0 for c in
               eventWise.Children[existing_idx_selection.tolist()]]
     new_selection = existing_idx_selection[is_end]
@@ -74,7 +74,7 @@ def filter_neutrinos(eventWise, existing_idx_selection):
     new_selection : list of ints
         the indices of the selected particles
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     neutrio_pids = [12, 14, 16, 18]
     not_neutrio = [i not in neutrio_pids for i in
                    eventWise.MCPID[existing_idx_selection.tolist()]]
@@ -105,7 +105,7 @@ def filter_pt_eta(eventWise, existing_idx_selection, min_pt=.5, max_eta=2.5):
     new_selection : list of ints
         the indices of the selected particles
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     # filter PT
     sufficient_pt = eventWise.PT[existing_idx_selection.tolist()] > min_pt
     updated_selection = existing_idx_selection[sufficient_pt]
@@ -147,7 +147,7 @@ def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf,
         filter_functions = [filter_ends, filter_neutrinos, filter_pt_eta,
                             RemovePileup.filter_pileup]
     # decide on run range
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.Energy)
     start_point = len(getattr(eventWise, "JetInputs_Energy", []))
     if start_point >= n_events:
@@ -173,7 +173,7 @@ def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf,
     for event_n in range(start_point, end_point):
         if not silent and event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         idx_selection = np.arange(len(eventWise.PT))
         for filter_func in filter_functions:
             idx_selection = filter_func(eventWise, idx_selection)
@@ -182,7 +182,7 @@ def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf,
         mask_here[idx_selection] = True
         mask.append(mask_here)
     mask = ak.from_iter(mask)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     for name, source_name in zip(columns, sources):
         contents[name] += list(getattr(eventWise, source_name)[start_point:end_point][mask])
     contents = {k: ak.from_iter(v) for k, v in contents.items()}

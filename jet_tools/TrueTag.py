@@ -110,7 +110,7 @@ def tag_particle_indices(eventWise, hard_interaction_pids=None, tag_pids=None,
         from a root of the event.
     
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     # if no tag pids given, anything that contains a b
     if hard_interaction_pids is None:
         if 25 in eventWise.MCPID and 35 in eventWise.MCPID:
@@ -180,7 +180,7 @@ def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, incl
         (Default value = False)
     
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     name = "TagIndex"
     creator_name = "TagCreators"
     n_events = len(eventWise.MCPID)
@@ -199,7 +199,7 @@ def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, incl
         if os.path.exists("stop"):
             print(f"Completed event {event_n-1}")
             break
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         t, c = tag_particle_indices(eventWise, tag_pids=tag_pids,
                                     hard_interaction_pids=hard_interaction_pids,
                                     include_antiparticles=include_antiparticles)
@@ -208,7 +208,7 @@ def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, incl
     content = {name: ak.from_iter(tags), creator_name: ak.from_iter(creators)}
     if append:
         eventWise.append(**content)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     return content
 
 
@@ -216,7 +216,7 @@ def semileptonic_top_tag_particles(eventWise, silent=True):
     """ Semileptonic tops involves two distinct tags,
     one for the jets from a non-leptonic W, and one more b directly
     from each import top"""
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     if "TagIndex" in eventWise.columns:
         # may have already run this
         for i, tags in enumerate(eventWise.TagIndex):
@@ -268,7 +268,7 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
         (Default value = 100)
     min_tracks : int
         the minimum number of track for a jet to eb considered for tagging.
-        If None then max_angle is drawn from Constants.py
+        If None then min_tracks is drawn from Constants.py
         (Default value = None)
     silent : bool
         Should the progress be printed?
@@ -294,9 +294,9 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
         min_tracks = Constants.min_ntracks
     if max_angle is None:
         max_angle = Constants.max_tagangle
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     name = jet_name + "_Tags"
-    namePID = jet_name+f"_TagPIDs"
+    namePID = jet_name + "_TagPIDs"
     n_events = len(getattr(eventWise, jet_name+"_Energy", []))
     if "DetectableTag_Roots" not in eventWise.columns:
         add_detectable_fourvector(eventWise, silent=silent)
@@ -307,7 +307,7 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
         jet_tags = list(getattr(eventWise, name, []))
         jet_tagpids = list(getattr(eventWise, namePID, []))
     start_point = len(jet_tags)
-    name_tagangle = jet_name + f"_TagAngle"
+    name_tagangle = jet_name + "_TagAngle"
     hyperparameter_content = {name_tagangle: max_angle}
     if start_point >= n_events:
         print("Finished")
@@ -330,7 +330,7 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
         if os.path.exists("stop"):
             print(f"Completed event {event_n-1}")
             break
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         # get the tags
         tags = ak.flatten(eventWise.DetectableTag_Roots).tolist()
         #  Jacan need this to not be a BQuark!!!
@@ -353,7 +353,6 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
         if len(tags) > 0 and len(valid_jets) > 0:
             # there may not be any of the particles we wish to tag in the event
             # or there may not be any jets
-            jet_roots = getattr(eventWise, jet_name+"_Parent") == -1
             jet_phis = ak.flatten(getattr(eventWise, jet_name+"_Phi")[jet_roots])
             jet_raps = ak.flatten(getattr(eventWise, jet_name+"_Rapidity")[jet_roots])
             closest_matches = allocate(jet_phis, jet_raps, tag_phis, tag_raps,
@@ -491,7 +490,7 @@ def add_inheritance(eventWise, jet_name, batch_length=100, silent=False, append=
 
     
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     name = jet_name + "_Inheritance"
     tag_name = jet_name + "_ITags"
     n_events = len(getattr(eventWise, jet_name+"_Energy", []))
@@ -516,7 +515,7 @@ def add_inheritance(eventWise, jet_name, batch_length=100, silent=False, append=
         if os.path.exists("stop"):
             print(f"Completed event {event_n-1}")
             break
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         jets_idxs = getattr(eventWise, jet_name + "_Label")
         inhs_here = []
         tags_here = [[] for _ in jets_idxs]
@@ -583,7 +582,7 @@ def add_mass_share(eventWise, jet_name, batch_length=100, silent=False, append=T
 
     
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     name = jet_name + "_TagMass"
     tag_name = jet_name + "_MTags"
     n_events = len(getattr(eventWise, jet_name+"_Label", []))
@@ -608,7 +607,7 @@ def add_mass_share(eventWise, jet_name, batch_length=100, silent=False, append=T
         if os.path.exists("stop"):
             print(f"Completed event {event_n-1}")
             break
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         jets_idxs = getattr(eventWise, jet_name + "_Label")
         tags_here = [[] for _ in jets_idxs]
         mass2_here = [[] for _ in jets_idxs]
@@ -661,7 +660,7 @@ def add_detectable_fourvector(eventWise, tag_name="TagIndex", silent=False):
         indices of the tags that we wish to use
         (Default="TagIndex")
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     name = "DetectableTag"
     if "TagIndex" not in eventWise.columns and tag_name=="TagIndex":
         add_tag_particles(eventWise, silent=silent)
@@ -671,7 +670,7 @@ def add_detectable_fourvector(eventWise, tag_name="TagIndex", silent=False):
     leaves = []; roots = []; invisible = []
     px = []; py = []; pz = []; energy = []
     for i, tag_idxs in enumerate(tag_particles):
-        eventWise.selected_index = i
+        eventWise.selected_event = i
         shower_inputs = set(eventWise.JetInputs_SourceIdx)
         all_energy = eventWise.Energy
         all_px = eventWise.Px
@@ -734,7 +733,7 @@ if display:  # have to comment out to run without display
         eventWise = Components.EventWise.from_file("megaIgnore/deltaRp4_akt.awkd")
         jet_name = "HomeJet"
         while repeat:
-            eventWise.selected_index = int(input("Event num: "))
+            eventWise.selected_event = int(input("Event num: "))
             outer_pos, tower_pos = DrawBarrel.plot_tracks_towers(eventWise)
             tags_by_jet = from_hard_interaction(eventWise, jet_name)
             tag_particle_idxs = []
@@ -798,7 +797,7 @@ def tags_to_quarks(eventWise, tag_idxs, quark_pdgids=[-5, 5]):
         the idx of the quark parents as found in the EventWise
 
     """
-    assert eventWise.selected_index is not None
+    assert eventWise.selected_event is not None
     if np.all([pid in quark_pdgids for pid in eventWise.MCPID[tag_idxs]]):
         # check if the tags are already quarks
         return tag_idxs
@@ -836,7 +835,7 @@ def tags_to_quarks(eventWise, tag_idxs, quark_pdgids=[-5, 5]):
                                 Components.angular_distance(phi[this_qparents], phi[tag_idx])**2)
             quark_distances.append(distances.tolist())
         else:
-            raise RuntimeError(f"Why does this tag have no quark parents? event_n = {eventWise.selected_index}, tag_idx = {tag_idx}.")
+            raise RuntimeError(f"Why does this tag have no quark parents? event_n = {eventWise.selected_event}, tag_idx = {tag_idx}.")
     # go through the quark distances, assigning each quark to its closest tag
     remaining = list(range(len(quark_parents)))
     while remaining:

@@ -388,7 +388,7 @@ def test_Traditional():
         empty_name = "empty.parquet"
         empty_path = os.path.join(dir_name, empty_name)
         empty_ew = Components.EventWise(os.path.join(dir_name, empty_name))
-        empty_ew.selected_index = 0
+        empty_ew.selected_event = 0
         # method 1
         def make_jets1(eventWise, DeltaR, ExpofPTMultiplier, ints, floats):
             pseudojets = FormJets.Traditional(eventWise, DeltaR=DeltaR, ExpofPTMultiplier=ExpofPTMultiplier, ints_floats=(ints, floats))
@@ -398,7 +398,7 @@ def test_Traditional():
         # method 2
         def make_jets2(eventWise, DeltaR, ExpofPTMultiplier, ints, floats):
             set_JetInputs(eventWise, floats)
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
             pseudojets = FormJets.Traditional(eventWise, DeltaR=DeltaR, ExpofPTMultiplier=ExpofPTMultiplier)
             pseudojets.assign_parents()
             return pseudojets
@@ -417,7 +417,7 @@ def test_Traditional():
         SimpleClusterSamples.match_ints_floats(test_inp['ints'], test_inp['floats'], jets[0]._ints, jets[0]._floats)
         # test collective properties
         test_inp = SimpleClusterSamples.empty_inp
-        empty_ew.selected_index = 0
+        empty_ew.selected_event = 0
         test_jet = FormJets.Traditional(empty_ew, DeltaR=1., ExpofPTMultiplier=-1., ints_floats=(test_inp['ints'], test_inp['floats']))
         expected_summaries = np.full(10, np.nan)
         found_summaries = np.array([test_jet.PT, test_jet.Rapidity, test_jet.Phi, test_jet.Energy,
@@ -444,7 +444,7 @@ def make_simple_jets(floats, jet_params={}, jet_class=FormJets.PseudoJet, assign
     with TempTestDir("tst") as dir_name:
         ew = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(ew, floats)
-        ew.selected_index = 0
+        ew.selected_event = 0
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         jets = jet_class(ew, dict_jet_params=jet_params, assign=assign, **kwargs)
@@ -974,7 +974,7 @@ def test_write_event():
         floats = SimpleClusterSamples.close_join['floats']
         ew = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(ew, floats)
-        ew.selected_index = 0
+        ew.selected_event = 0
         jets = FormJets.Spectral(ew, dict_jet_params=jet_params, assign=False)
         jets._ints = ints.tolist()
         jets._floats = floats.tolist()
@@ -1602,7 +1602,7 @@ def test_produce_summary():
         empty_ew = Components.EventWise(path)
         jet_inputs = np.array([]).reshape((-1, n_jet_inputs))
         set_JetInputs(empty_ew, jet_inputs)
-        empty_ew.selected_index = 0
+        empty_ew.selected_event = 0
         FormJets.produce_summary(empty_ew)
         with open(path, 'r') as summary_file:
             text = summary_file.readlines()
@@ -1613,7 +1613,7 @@ def test_produce_summary():
         num_tracks = 20
         jet_inputs = np.zeros((num_tracks, n_jet_inputs))
         set_JetInputs(empty_ew, jet_inputs)
-        empty_ew.selected_index = 0
+        empty_ew.selected_event = 0
         FormJets.produce_summary(empty_ew)
         with open(path, 'r') as summary_file:
             text = summary_file.readlines()
@@ -1627,7 +1627,7 @@ def test_produce_summary():
         num_tracks = 20
         jet_inputs = np.random.rand(num_tracks, n_jet_inputs)
         set_JetInputs(empty_ew, jet_inputs)
-        empty_ew.selected_index = 0
+        empty_ew.selected_event = 0
         FormJets.produce_summary(empty_ew)
         with open(path, 'r') as summary_file:
             text = summary_file.readlines()
@@ -1651,12 +1651,12 @@ def test_produce_summary():
 #            # can run fast jets via summary files or the pipe
 #            def make_jets3(eventWise, DeltaR, ExpofPTMultiplier, ints, floats):
 #                set_JetInputs(eventWise, floats)
-#                eventWise.selected_index = 0
+#                eventWise.selected_event = 0
 #                return FormJets.run_FastJet(eventWise, DeltaR, ExpofPTMultiplier, use_pipe=False)
 #            clustering_algorithm(empty_ew, make_jets3, compare_distance=False)
 #            def make_jets4(eventWise, DeltaR, ExpofPTMultiplier, ints, floats):
 #                set_JetInputs(eventWise, floats)
-#                eventWise.selected_index = 0
+#                eventWise.selected_event = 0
 #                return FormJets.run_FastJet(eventWise, DeltaR, ExpofPTMultiplier, use_pipe=True)
 #            clustering_algorithm(empty_ew, make_jets4, compare_distance=False)
 
@@ -1683,7 +1683,7 @@ def test_cluster_multiapply():
         with TempTestDir("tst") as dir_name:
             eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
             set_JetInputs(eventWise, floats1)
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             jets = jet_class(eventWise, dict_jet_params=jet_params, assign=True)
@@ -1693,7 +1693,7 @@ def test_cluster_multiapply():
         with TempTestDir("tst") as dir_name:
             eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
             set_JetInputs(eventWise, floats2)
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             jets = jet_class(eventWise, dict_jet_params=jet_params, assign=True)
@@ -1762,7 +1762,7 @@ def test_get_jet_names_params():
     with TempTestDir("tst") as dir_name:
         eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         set_JetInputs(eventWise, floats)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             jets = jet_class(eventWise, dict_jet_params=jet_paramsA, assign=True)
@@ -1771,7 +1771,7 @@ def test_get_jet_names_params():
             jet_paramsB = {k: v for k, v in jet_paramsA.items()}
             jet_paramsB['CutoffKNN'] = None
             jet_paramsB['CutoffDistance'] = None
-            eventWise.selected_index = 0
+            eventWise.selected_event = 0
             jets = jet_class(eventWise, dict_jet_params=jet_paramsB, assign=True)
             jets = jets.split()
             jets[0].write_event(jets, jet_name="BBJet", event_index=0)
@@ -1832,8 +1832,8 @@ def test_filter_jets():
     params = {key: ak.from_iter(val) for key,val in params.items()}
     with TempTestDir("tst") as dir_name:
         # this will raise a value error if given an empty eventWise
-        save_name = "test.parquet"
-        ew = Components.EventWise(os.path.join(dir_name, save_name))
+        file_name = "test.parquet"
+        ew = Components.EventWise(os.path.join(dir_name, file_name))
         ew.append(**params)
         # using defaults
         jet_idxs = FormJets.filter_jets(ew, "Jet")

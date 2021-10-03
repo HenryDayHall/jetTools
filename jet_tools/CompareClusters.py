@@ -9,8 +9,9 @@ import sklearn.preprocessing
 from matplotlib import pyplot as plt
 import numpy as np
 import jet_tools
+import functools
 from jet_tools import Components, TrueTag, InputTools, FormJets, Constants,\
-                      JetQuality, PlottingTools
+        JetQuality, PlottingTools, RemovePileup, TypeTools
 
 SCORE_COLS = ["QualityWidth", "QualityFraction",
               "AveSignalMassRatio", "AveBGMassRatio",
@@ -21,69 +22,6 @@ SCORE_COLS = ["QualityWidth", "QualityFraction",
               "SeperateAveDistancePT", "SeperateAveDistancePhi",
               "SeperateAveDistanceRapidity",
               "SeperateAveDistanceBG", "SeperateAveDistanceSignal"]
-
-
-def is_non_str_iterable(x):
-    """
-    Check if the given object is any kind of iterable besides a string.
-
-    Parameters
-    ----------
-    x : object
-        Thing to check
-
-    Returns
-    -------
-    : bool
-        is it a non-string iterable?
-
-    """
-    return hasattr(x, '__iter__') and not isinstance(x, str)
-
-
-def soft_equality(a, b):
-    """
-    Check if all elements of a and b are approximatly equal.
-    Either a, b or both may be iterable, apropreate projecttion will be used.
-
-    Parameters
-    ----------
-    a : object
-        to be compared
-        
-    b : object
-        to be compared
-        
-
-    Returns
-    -------
-    : bool or array of bool
-        where do a and b match?
-
-    """
-    a_iterable = is_non_str_iterable(a)
-    b_iterable = is_non_str_iterable(b)
-    try:
-        aa = np.array(list(a)) if a_iterable else a
-        bb = np.array(list(b)) if b_iterable else b
-        return np.isclose(aa, bb, equal_nan=True)
-    except TypeError:
-        if a_iterable and b_iterable:
-            if len(a) == len(b):
-                return np.fromiter((aa == bb for aa, bb in zip(a, b)),
-                                   dtype=bool)
-            else:
-                problem = f"Could not compare length {len(a)} to {len(b)}"
-                raise ValueError(problem)
-        elif a_iterable:
-            return np.fromiter((aa == b for aa in a),
-                               dtype=bool)
-        elif b_iterable:
-            return np.fromiter((bb == a for bb in b),
-                               dtype=bool)
-        else:
-            return a == b
-
 
 def get_best(eventWise, jet_class):
     """
@@ -113,7 +51,7 @@ def get_best(eventWise, jet_class):
     except ValueError as e:
         # this amy be becuase there are no jets of this class
         if not scored_names:
-            err_message = f"no jets of class {jet_class} in {eventWise.save_name}"
+            err_message = f"no jets of class {jet_class} in {eventWise.file_name}"
             raise ValueError(err_message)
         # or it may be becuase all the scores were nan
         if np.all(np.isnan(score)):
@@ -142,12 +80,12 @@ def get_particle_jet_labels(eventWise, jet_name):
         the jet index of each JetInput particle in each event
 
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     # the labels will have the same shape as the jet inputs
     labels = eventWise.JetInputs_Px.tolist()
     n_events = len(labels)
     for event_n in range(n_events):
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         for jet_n, jet in enumerate(getattr(eventWise, jet_name + "_Label")):
             for j in jet[jet < len(labels[event_n])]:
                 labels[event_n][j] = jet_n
@@ -157,7 +95,7 @@ def get_particle_jet_labels(eventWise, jet_name):
 def get_rand_scores(base_eventWise, compare_eventWises, jet_name):
     if isinstance(base_eventWise, str):
         base_eventWise = Components.EventWise.from_file(base_eventWise)
-    base_eventWise.selected_index = None
+    base_eventWise.selected_event = None
     n_events = len(base_eventWise.JetInputs_SourceIdx)
     n_comparisons = len(compare_eventWises)
     scores = np.full((n_comparisons, n_events), np.nan)
@@ -169,7 +107,8 @@ def get_rand_scores(base_eventWise, compare_eventWises, jet_name):
             other_labels = get_particle_jet_labels(other, jet_name)
         except AttributeError:
             continue
-        for event_n, (labels1, labels2) in enumerate(zip(base_labels, other_labels)):
+        for event_n, (labels1, labels2) in enumerate(zip(base_labels,
+                                                         other_labels)):
             # need to trim off the extra particles,
             # they will always be at the end of the list
             labels2 = labels2[:len(labels1)]
@@ -236,13 +175,14 @@ def plot_comparison(base_eventWise=None, comparison_eventWise=None, jet_name=Non
             i += 1
         if i<0:
             break
-        base_eventWise.selected_index = i
-        comparison_eventWise.selected_index = i
+        base_eventWise.selected_event = i
+        comparison_eventWise.selected_event = i
         # set up the plots
         fig, (ax1, ax2) = plt.subplots(1, 2, sharex=True, sharey=True)
         fig.suptitle(f"Rand score = {scores[i]}")
         ax1.set_title("No change")
-        ax2.set_title("Soft radiation" if "soft" in comparison_eventWise.save_name.lower()
+        ax2.set_title("Soft radiation" if "soft" in
+                      comparison_eventWise.file_name.lower()
                       else "Colinear splitting")
         for ax in [ax1, ax2]:
             ax.set_xlabel("rapidity")
@@ -250,19 +190,21 @@ def plot_comparison(base_eventWise=None, comparison_eventWise=None, jet_name=Non
         # add the data
         num_jets = len(set(base_labels[i]))
         base_colours = cmap(base_labels[i]/num_jets)
-        ax1.scatter(base_eventWise.JetInputs_Rapidity, base_eventWise.JetInputs_Phi,
+        ax1.scatter(base_eventWise.JetInputs_Rapidity,
+                    base_eventWise.JetInputs_Phi,
                     s=4*np.sqrt(base_eventWise.JetInputs_Energy), alpha=0.5,
                     c=base_colours)
         num_comp_jets = len(set(comparison_labels[i]))
         comparison_colours = cmap(comparison_labels[i]/num_comp_jets)
-        ax2.scatter(comparison_eventWise.JetInputs_Rapidity, comparison_eventWise.JetInputs_Phi,
-                    s=4*np.sqrt(comparison_eventWise.JetInputs_Energy), alpha=0.5,
-                    c=comparison_colours)
+        ax2.scatter(comparison_eventWise.JetInputs_Rapidity,
+                    comparison_eventWise.JetInputs_Phi,
+                    s=4*np.sqrt(comparison_eventWise.JetInputs_Energy),
+                    alpha=0.5, c=comparison_colours)
         # put rings round the new items
         start_new = len(base_labels[i])
         ax2.scatter(comparison_eventWise.JetInputs_Rapidity[start_new:],
                     comparison_eventWise.JetInputs_Phi[start_new:],
-                    s=80, color=[[0,0,0,0]], marker='o', edgecolors='k')
+                    s=80, color=[[0, 0, 0, 0]], marker='o', edgecolors='k')
 
         plt.show()
 
@@ -281,17 +223,19 @@ def add_bg_mass(eventWise):
         
 
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(eventWise.TagIndex)
     all_bg_mass = np.zeros(n_events)
     for event_n in range(n_events):
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         source_idx = eventWise.JetInputs_SourceIdx
         detectable_idx = eventWise.DetectableTag_Leaves
         # rember that each tag gets it's own list of detectables
-        bg = list(set(source_idx)  - set(ak.flatten(detectable_idx)))
-        all_bg_mass[event_n] = np.sum(eventWise.Energy[bg])**2 - np.sum(eventWise.Px[bg])**2 -\
-                               np.sum(eventWise.Py[bg])**2 - np.sum(eventWise.Pz[bg])**2
+        bg = list(set(source_idx) - set(ak.flatten(detectable_idx)))
+        all_bg_mass[event_n] = (np.sum(eventWise.Energy[bg])**2
+                                - np.sum(eventWise.Px[bg])**2
+                                - np.sum(eventWise.Py[bg])**2
+                                - np.sum(eventWise.Pz[bg])**2)
     all_bg_mass = np.sqrt(all_bg_mass)
     eventWise.append(DetectableBG_Mass=ak.from_iter(all_bg_mass))
 
@@ -331,7 +275,8 @@ def match_jets(tag_idxs, event_jet_tags, event_tags, tag_mass, jet_idxs):
     for jet_n, jet_tags in enumerate(event_jet_tags):
         if jet_n not in jet_idxs or len(jet_tags) == 0:
             continue  # jet not sutable or has no tags
-        # if we get here the jet has at least one tag on it and is in the required list
+        # if we get here the jet has at least one tag
+        # on it and is in the required list
         seperate_jets += 1
         if len(jet_tags) == 1:
             # no chosing to be done, the jet just has one tag
@@ -341,11 +286,13 @@ def match_jets(tag_idxs, event_jet_tags, event_tags, tag_mass, jet_idxs):
             # dimension 0 of tagmass is which jet
             # dimension 1 of tagmass is which tag
             tag_position = np.argmax(tag_mass[jet_n])
-            # this is the particle index of the tag with greatest massshare in the jet
+            # this is the particle index of the
+            # tag with greatest massshare in the jet
             tag_idx = tag_idxs[tag_position]
         # which group does the tag belong to
         try:
-            group_position = next(i for i, group in enumerate(event_tags) if tag_idx in group)
+            group_position = next(i for i, group in enumerate(event_tags)
+                                  if tag_idx in group)
         except StopIteration:
             # jet has a tag that is not actually observable
             continue  # just skip it
@@ -414,13 +361,13 @@ def event_detectables(tag_leaves, jets, input_idx, source_idx,
         bg_in_jet = list(jet_inputs - tag_in_jet)
         tag_in_jet = list(tag_in_jet)
         tag_mass2 = np.sum(energy[tag_in_jet])**2 -\
-                   np.sum(px[tag_in_jet])**2 -\
-                   np.sum(py[tag_in_jet])**2 -\
-                   np.sum(pz[tag_in_jet])**2
+                    np.sum(px[tag_in_jet])**2 -\
+                    np.sum(py[tag_in_jet])**2 -\
+                    np.sum(pz[tag_in_jet])**2
         bg_mass2 = np.sum(energy[bg_in_jet])**2 -\
-                  np.sum(px[bg_in_jet])**2 -\
-                  np.sum(py[bg_in_jet])**2 -\
-                  np.sum(pz[bg_in_jet])**2
+                   np.sum(px[bg_in_jet])**2 -\
+                   np.sum(py[bg_in_jet])**2 -\
+                   np.sum(pz[bg_in_jet])**2
         if not mass_only:
             # get the whole jets mass
             jet_inputs = list(jet_inputs)
@@ -436,17 +383,19 @@ def event_detectables(tag_leaves, jets, input_idx, source_idx,
                                                     np.sum(energy[jet_inputs]))
             # then for just the tagged parts
             tag_phi, tag_pt = Components.pxpy_to_phipt(np.sum(px[tag_in_jet]),
-                                               np.sum(py[tag_in_jet]))
+                                                       np.sum(py[tag_in_jet]))
             tag_rapidity = Components.ptpze_to_rapidity(pt, np.sum(pz[tag_in_jet]),
-                                                np.sum(energy[tag_in_jet]))
+                                                        np.sum(energy[tag_in_jet]))
     else:
         # no jets in this group
         tag_mass2 = bg_mass2 = all_mass2 = 0
         phi = pt = rapidity = np.nan
         tag_phi = tag_pt = tag_rapidity = np.nan
     if mass_only:
-        all_mass2 = phi = pt = rapidity = tag_phi = tag_pt = tag_rapidity = np.nan
-    return tag_mass2, bg_mass2, all_mass2, phi, pt, rapidity, tag_phi, tag_pt, tag_rapidity
+        all_mass2 = phi = pt = rapidity = tag_phi =\
+                tag_pt = tag_rapidity = np.nan
+    return tag_mass2, bg_mass2, all_mass2, phi, pt, rapidity,\
+        tag_phi, tag_pt, tag_rapidity
 
 
 def per_event_detectables(eventWise, jet_name, jet_idxs):
@@ -524,7 +473,7 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
         Components.add_mass(eventWise, "DetectableTag")
     if "DetectableBG_Mass" not in eventWise.columns:
         add_bg_mass(eventWise)
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     tag_groups = eventWise.DetectableTag_Roots
     n_events = len(tag_groups)
     tag_mass = getattr(eventWise, jet_name + "_TagMass")
@@ -550,9 +499,9 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
         if len(event_tags) == 0:
             # if there isn't anything to be found then ignore this event
             percent_found[event_n] = np.nan
-            continue # then skip
+            continue  # then skip
         # if we get here, there are detectable particles from the tags
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         energy = eventWise.Energy
         px = eventWise.Px
         py = eventWise.Py
@@ -561,19 +510,24 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
         input_idx = getattr(eventWise, jet_name + "_Label")
         tag_idx = eventWise.TagIndex
         event_jet_tags = getattr(eventWise, jet_name + "_Tags")
-        seperate_here, matched_jets = match_jets(tag_idx, event_jet_tags, event_tags, 
-                                                 tag_mass[event_n], jet_idxs[event_n])
+        seperate_here, matched_jets = match_jets(tag_idx, event_jet_tags,
+                                                 event_tags, 
+                                                 tag_mass[event_n],
+                                                 jet_idxs[event_n])
         seperate_jets[event_n] += seperate_here
-        mask[event_n] = [len(jets) >= len(tags) for jets, tags in zip(matched_jets, event_tags)]
+        mask[event_n] = [len(jets) >= len(tags) for jets, tags
+                         in zip(matched_jets, event_tags)]
         # the tag fragment accounts only for tags that could be found
-        num_found = sum(len(group) for group, matched in zip(event_tags, matched_jets)
-                                 if len(matched))
+        num_found = sum(len(group) for group, matched
+                        in zip(event_tags, matched_jets)
+                        if len(matched))
         percent_found[event_n] = num_found/len(ak.flatten(event_tags))
         for group_n, jets in enumerate(matched_jets):
             tag_leaves = eventWise.DetectableTag_Leaves[group_n]
-            tag_mass2, bg_mass2, all_mass2, phi, pt, rapidity, tag_phi, tag_pt, tag_rapidity\
-                    = event_detectables(tag_leaves, jets, input_idx, source_idx,
-                                        energy, px, py, pz)
+            tag_mass2, bg_mass2, all_mass2, phi, pt, rapidity, tag_phi,\
+                tag_pt, tag_rapidity \
+                = event_detectables(tag_leaves, jets, input_idx,
+                                    source_idx, energy, px, py, pz)
             tag_mass2_in[event_n].append(tag_mass2)
             all_mass2_in[event_n].append(all_mass2)
             bg_mass2_in[event_n].append(bg_mass2)
@@ -583,9 +537,11 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
             tag_phi_in[event_n].append(tag_phi)
             tag_pt_in[event_n].append(tag_pt)
             tag_rapidity_in[event_n].append(tag_rapidity)
-    eventWise.selected_index = None
-    to_return = [tag_mass2_in, all_mass2_in, bg_mass2_in, rapidity_in, phi_in, pt_in, mask,
-                 tag_rapidity_in, tag_phi_in, tag_pt_in, percent_found, seperate_jets]
+    eventWise.selected_event = None
+    to_return = [tag_mass2_in, all_mass2_in, bg_mass2_in,
+                 rapidity_in, phi_in, pt_in, mask,
+                 tag_rapidity_in, tag_phi_in, tag_pt_in,
+                 percent_found, seperate_jets]
     return to_return
 
 
@@ -614,21 +570,24 @@ def get_detectable_comparisons(eventWise, jet_name, jet_idxs, append=False):
     Returns
     -------
     content : dictionary
-        dictionary of awkward arrays containing scores and detectable quantaties
+        dictionary of awkward arrays containing
+        scores and detectable quantaties
 
     """
     tag_mass2_in, all_mass2_in, bg_mass2_in, rapidity_in, phi_in, pt_in, mask,\
-            _, _, _, percent_found, seperate_jets, \
-            = per_event_detectables(eventWise, jet_name, jet_idxs)
+        _, _, _, percent_found, seperate_jets, \
+        = per_event_detectables(eventWise, jet_name, jet_idxs)
     content = {}
-    rapidity_distance = ak.from_iter(rapidity_in) - eventWise.DetectableTag_Rapidity
+    rapidity_distance = ak.from_iter(rapidity_in) - \
+        eventWise.DetectableTag_Rapidity
     pt_distance = ak.from_iter(pt_in) - eventWise.DetectableTag_PT
     phi_distance = ak.from_iter(phi_in) - eventWise.DetectableTag_Phi
     content[jet_name + "_DistanceRapidity"] = np.abs(rapidity_distance)
     content[jet_name + "_DistancePT"] = np.abs(pt_distance)
     content[jet_name + "_DistancePhi"] = np.abs(phi_distance)
     tag_mass_in = np.sqrt(ak.from_iter(tag_mass2_in))
-    content[jet_name + "_SignalMassRatio"] = tag_mass_in/eventWise.DetectableTag_Mass
+    content[jet_name + "_SignalMassRatio"] = \
+        tag_mass_in/eventWise.DetectableTag_Mass
     bg_mass_in = np.sqrt(ak.from_iter(bg_mass2_in))
     content[jet_name + "_BGMassRatio"] = bg_mass_in/eventWise.DetectableBG_Mass
     content[jet_name + "_PercentFound"] = ak.from_iter(percent_found)
@@ -702,12 +661,12 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
         eventWise = Components.EventWise.from_file(eventWise)
     if dijet_mass is None:
         dijet_mass = Constants.dijet_mass
-    eventWise_path = os.path.join(eventWise.dir_name, eventWise.save_name)
+    eventWise_path = eventWise.path_name
     new_hyperparameters = {}
     new_contents = {}
     names = FormJets.get_jet_names(eventWise)
     num_names = len(names)
-    save_interval = 20
+    save_interval = 50
     if end_time is None:
         end_time = duration + time.time()
     if "DetectableTag_Idx" not in eventWise.columns:
@@ -773,7 +732,8 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
                 print("Adding scores")
             # now the mc truth based scores
             jet_idxs = FormJets.filter_jets(eventWise, name)
-            content_here.update(get_detectable_comparisons(eventWise, name, jet_idxs, False))
+            content_here.update(get_detectable_comparisons(eventWise, name,
+                                                           jet_idxs, False))
         # get the mask for seperate jets
         mask_name = name + "_SeperateMask"
         try:
@@ -808,11 +768,11 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
                 new_averages[key.replace('_', '_SeperateAve')] = filtered_value
         new_contents.update(content_here)
         new_hyperparameters.update(new_averages)
-        if not os.path.exists('continue') or time.time() > end_time:
+        if time.time() > end_time:  # TODO update this to use any stopping condition
             eventWise.append_hyperparameters(**new_hyperparameters)
             eventWise.append(**new_contents)
             return False
-        if (i+1)%save_interval == 0 and new_contents:
+        if (i+1) % save_interval == 0 and new_contents:
             eventWise.append_hyperparameters(**new_hyperparameters)
             eventWise.append(**new_contents)
             new_hyperparameters = {}
@@ -824,85 +784,8 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
     return True
 
 
-def multiprocess_append_scores(eventWise_paths, dijet_mass, end_time, overwrite=False, leave_one_free=True):
-    """
-    Works on difereent threads on multiple data files.
-    Calculate scores (as in get_detectable_comparisons) and
-    averages for all jet clustering algorithms in datafiles.
-    Save in the data files.
-    
-
-    Parameters
-    ----------
-    eventWise_paths : list of string
-        paths to the data files with the particle data
-    dijet_mass : float
-        mass of the dijet object (peak quality scores use this)
-        defaults to 40GeV
-         (Default value = None)
-    end_time : float
-        unicode time to stop calculating scores regardless of state reached
-         (Default value = None)
-    overwrite : bool
-        should old scores be recalculated?
-         (Default value = True)
-    leave_one_free : bool
-        should one core be left unused?
-         (Default value = True)
-
-    Returns
-    -------
-    : bool
-        did all threads close cleanly?
-
-    """
-    n_paths = len(eventWise_paths)
-    # cap this out at 20, more seems to create a performance hit
-    n_threads = np.min((multiprocessing.cpu_count()-leave_one_free, 20, n_paths))
-    if n_threads < 1:
-        n_threads = 1
-    wait_time = 24*60*60 # in seconds
-    # note that the longest wait will be n_cores time this time
-    print("Running on {} threads".format(n_threads))
-    job_list = []
-    # now each segment makes a worker
-    args = [(path, dijet_mass, end_time, None, overwrite, True)
-            for path in eventWise_paths]
-    #args = [(path,) for path in eventWise_paths]
-    # set up some initial jobs
-    for _ in range(n_threads):
-        job = multiprocessing.Process(target=append_scores, args=args.pop())
-        #job = multiprocessing.Process(target=remove_scores, args=args.pop())
-        job.start()
-        job_list.append(job)
-    processed = 0
-    for dataset_n in range(n_paths):
-        job = job_list[dataset_n]
-        job.join(wait_time)
-        processed += 1
-        # check if we shoudl stop
-        if end_time - time.time() < wait_time/10:
-            break
-        if args:  # make a new job
-            job = multiprocessing.Process(target=append_scores, args=args.pop())
-            job.start()
-            job_list.append(job)
-    # check they all stopped
-    stalled = [job.is_alive() for job in job_list]
-    if np.any(stalled):
-        # stop everything
-        for job in job_list:
-            job.terminate()
-            job.join()
-        print(f"Problem in {sum(stalled)} out of {len(stalled)} threads")
-        return False
-    print("All processes ended")
-    remaining_paths = eventWise_paths[:-len(args)]
-    print(f"Num remaining jobs {len(remaining_paths)}")
-    print(remaining_paths)
-    return True
-
 # plotting code
+
 
 def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
     """
@@ -935,14 +818,10 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
     """
     if not isinstance(eventWise_paths, list):
         eventWise_paths = [eventWise_paths]
+    if variable_cols is None:
+        variable_cols = sorted(FormJets.get_jet_input_params())
     if score_cols is None:
         score_cols = SCORE_COLS
-    if variable_cols is None:
-        classes = ["GeneralisedKT", "Spectral", "IterativeCone"]
-        variable_cols = set()
-        for name in classes:
-            variable_cols.update(getattr(FormJets, name).default_params.keys())
-        variable_cols = sorted(variable_cols)
     # also record jet class, eventWise.svae_name and jet_name
     all_cols = ["jet_name", "jet_class", "eventWise_name"] + variable_cols + score_cols
     table = []
@@ -951,20 +830,25 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
             eventWise = Components.EventWise.from_file(path)
         else:
             eventWise = path
-        eventWise_name = eventWise.save_name
+        eventWise_name = eventWise.file_name
         jet_names = FormJets.get_jet_names(eventWise)
-        for name in jet_names:
+        # there may be "score only" jets too;
+        jet_names += [name.split('_', 1)[0]
+                      for name in eventWise.hyperparameter_columns
+                      if "Jet_" in name and name.endswith(SCORE_COLS[0])]
+        for name in sorted(set(jet_names)):
             row = [name, name.split("Jet", 1)[0], eventWise_name]
-            row += [getattr(eventWise, name+'_'+var, np.nan) for var in variable_cols]
-            row += [getattr(eventWise, name+'_'+sco, np.nan) for sco in score_cols]
+            for part in variable_cols + score_cols:
+                value = getattr(eventWise, f"{name}_{part}", "Undefined")
+                row.append(value)
             table.append(row)
-    table = ak.from_iter(table)
+    table = TypeTools.StringyArray(table)
     return all_cols, variable_cols, score_cols, table
 
 
 def filter_table(*args):
     """
-    Apply filters to table to select only SpectralMean jets and 
+    Apply filters to table to select only SpectralMean jets and
     remove jets with nan values
     
 
@@ -1001,7 +885,7 @@ def filter_table(*args):
     #    args = quality_filter_table(*args)
     #    print(f"Length after quality filter = {len(args[-1])}")
     # remove spectral mean
-    mask = filter_matching(args[0], table, exact={'jet_class':'SpectralMean'})
+    mask = filter_matching(args[0], table, exact={'jet_class': 'SpectralMean'})
     table = table[~mask]
     args = [*args[:-1], table]
     return args
@@ -1054,7 +938,8 @@ def nan_filter_table(all_cols, variable_cols, score_cols, table):
         table = table[~all_nan]
         nan_mask = nan_mask[~all_nan]
         # then drop any cols where all values are np.nan
-        drop_cols = np.fromiter((np.all(nan_mask[:, i]) for i, name in enumerate(all_cols)),
+        drop_cols = np.fromiter((np.all(nan_mask[:, i]) for i, name
+                                 in enumerate(all_cols)),
                                 dtype=bool)
         for i in np.where(drop_cols)[0][::-1]:
             name = all_cols.pop(i)
@@ -1190,11 +1075,15 @@ def filter_matching(all_cols, table, exact=None, approx=None):
     mask = np.full(len(table), True, dtype=bool)
     if exact is not None:
         for name in exact:
-            column = [row[all_cols.index(name)] == exact[name] for row in table]
+            column = [row[all_cols.index(name)] ==
+                      TypeTools.restring(exact[name])
+                      for row in table]
             mask *= column
     if approx is not None:
         for name in approx:
-            column = [soft_equality(row[all_cols.index(name)], approx[name]) for row in table]
+            column = [TypeTools.soft_equality(row[all_cols.index(name)],
+                                              approx[name])
+                      for row in table]
             mask *= column
     return mask
 
@@ -1222,7 +1111,8 @@ def plot_mass_gaps(eventWise_paths, jet_name=None,
         should the graph be focased on the highest scores
          (Default value = False)
     labels : bool
-        should the names of the jet clustering algoithms be written on the graph?
+        should the names of the jet clustering algoithms
+        be written on the graph?
          (Default value = True)
 
     """
@@ -1230,13 +1120,23 @@ def plot_mass_gaps(eventWise_paths, jet_name=None,
     cluster_comparison = isinstance(eventWise_paths, list)
     if cluster_comparison:
         plt.title("Cluster methods")
-        all_cols, variable_cols, score_cols, table = filter_table(*tabulate_scores(eventWise_paths))
-        signal_gap = np.fromiter((row[all_cols.index("SeperateAveDistanceSignal")] for row in table), dtype=float)
-        background_gap = np.fromiter((row[all_cols.index("SeperateAveDistanceBG")] for row in table), dtype=float)
-        percent_found = np.fromiter((row[all_cols.index("AvePercentFound")] for row in table), dtype=float)
-        seperate_jets = np.fromiter((row[all_cols.index("AveSeperateJets")] for row in table), dtype=float)
+        all_cols, variable_cols, score_cols, table = \
+            filter_table(*tabulate_scores(eventWise_paths))
+        signal_gap = np.fromiter(
+            (row[all_cols.index("SeperateAveDistanceSignal")]
+             for row in table), dtype=float)
+        background_gap = np.fromiter(
+            (row[all_cols.index("SeperateAveDistanceBG")]
+             for row in table), dtype=float)
+        percent_found = np.fromiter(
+            (row[all_cols.index("AvePercentFound")]
+             for row in table), dtype=float)
+        seperate_jets = np.fromiter(
+            (row[all_cols.index("AveSeperateJets")]
+             for row in table), dtype=float)
         if highlight_fn is not None:
-            highlight = highlight_fn(all_cols, variable_cols, score_cols, table)
+            highlight = highlight_fn(all_cols, variable_cols,
+                                     score_cols, table)
         else:
             highlight = np.full_like(signal_gap, False, dtype=bool)
     else:  # just all the events for one jet
@@ -1247,9 +1147,11 @@ def plot_mass_gaps(eventWise_paths, jet_name=None,
         else:
             eventWise = eventWise_paths
         mask = getattr(eventWise, jet_name + "_SeperateMask")
-        signal_gap = np.fromiter((np.mean(d[m]) for m, d in
-                                  zip(mask, getattr(eventWise, jet_name + "_DistanceSignal"))),
-                                 dtype=float)
+        signal_gap = \
+            np.fromiter((np.mean(d[m]) for m, d in
+                         zip(mask, getattr(eventWise,
+                                           jet_name + "_DistanceSignal"))),
+                        dtype=float)
         background_gap = np.fromiter((np.mean(d[m]) for m, d in
                                       zip(mask, getattr(eventWise, jet_name + "_DistanceBG"))),
                                  dtype=float)
@@ -1460,8 +1362,8 @@ def plot_scores(eventWise_paths, save_prefix=None):
                 plt.show()
                 input()
             else:
-                save_name = save_prefix + '_' + title.replace(' ', '') + str(i) + ".png"
-                plt.savefig(save_name)
+                file_name = save_prefix + '_' + title.replace(' ', '') + str(i) + ".png"
+                plt.savefig(file_name)
             plt.close(fig)
 
 
@@ -1474,8 +1376,8 @@ def score_corrilation(eventWise_paths, save_prefix=None):
         plt.show()
         input()
     else:
-        save_name = save_prefix + '_' + title.replace(' ', '') + ".png"
-        plt.savefig(save_name)
+        file_name = save_prefix + '_' + title.replace(' ', '') + ".png"
+        plt.savefig(file_name)
     plt.close(fig)
 
 
@@ -1488,8 +1390,8 @@ def input_corrilation(eventWise_paths, save_prefix=None):
         plt.show()
         input()
     else:
-        save_name = save_prefix + '_' + title.replace(' ', '') + ".png"
-        plt.savefig(save_name)
+        file_name = save_prefix + '_' + title.replace(' ', '') + ".png"
+        plt.savefig(file_name)
     plt.close(fig)
 
 
@@ -1518,7 +1420,8 @@ def make_scale(content):
         # this it's probably a cutoff type, convert to tuple
         if hasattr(val, '__iter__') and len(val) == 2 and isinstance(val[0], str):
             val = tuple(val)
-            likely_tuples = [hasattr(x, '__iter__') and len(x) == 2 for x in content]
+            likely_tuples = [hasattr(x, '__iter__') and len(x) == 2
+                             for x in content]
             # make the tuples into tuples
             content = [tuple(x) if (hasattr(x, '__iter__') and len(x) == 2) else x
                        for x in content]
@@ -1562,7 +1465,8 @@ def make_float_scale(content, num_increments=11):
     positions = np.copy(content.tolist())  # and the llist will be needed later
     has_none = None in content or np.any(np.isnan(positions))
     has_inf = np.any(np.isinf(positions))
-    numbers = set(content[np.isfinite(content)]) - {None, np.nan, np.inf, - np.inf}
+    numbers = set(content[np.isfinite(content)]) - \
+              {None, np.nan, np.inf, - np.inf}
     # now work out how the scale should work
     if len(numbers) < 2:  # there may be no numbers present, or just one
         numeric_positions = list(numbers)
@@ -1573,7 +1477,8 @@ def make_float_scale(content, num_increments=11):
     else:
         start, stop = min(numbers), max(numbers)
         step = (stop - start)/num_increments
-        if stop - start > 2: # if it's large enough make the ticks be integer values
+        if stop - start > 2:  
+            # if it's large enough make the ticks be integer values
             step = int(np.ceil(step))
             numeric_positions = np.arange(start, stop+step, step, dtype=int)
             stop = np.max(numeric_positions)  # the stop should always be the last numertic point
@@ -1631,7 +1536,8 @@ def make_ordinal_scale(content, max_entries=14):
         content_names.append(name)
     scale_labels = sorted(set(content_names))
     scale_positions = np.arange(len(scale_labels))
-    positions = np.fromiter((scale_labels.index(name) for name in content_names),
+    positions = np.fromiter((scale_labels.index(name) for name
+                             in content_names),
                             dtype=int)
     # now this set may be too long
     if len(scale_positions) > max_entries:  # thin it out
@@ -1661,7 +1567,8 @@ def make_ordinal_scale(content, max_entries=14):
     return positions, scale_positions, scale_labels
 
 
-def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table, print_best=True):
+def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
+               table, print_best=True):
     """
     Give the loss values along a 2d slice in two input parameters.
     Location of the slices can be preset or 
@@ -1697,6 +1604,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         signal mass lost values in the slice
     image_bg : array of floats
         background contamination values in the slice
+    image_mult : array of floats
+        signal jet multiplicity values in the slice
     combined : array of floats
         combined loss value sin the slice
     show_params : list of 2 strings
@@ -1713,18 +1622,23 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         show_params = [first.strip(), second.strip()]
     assert len(show_params) == 2
     show_indices = [all_cols.index(s) for s in show_params]
-    try:
-        distinct_values = [np.array(sorted(set(table[:, i]))) for i in show_indices]
-    except TypeError:
-        distinct_values = [np.array(sorted(set(table[:, i]), key=str)) for i in show_indices]
+    distinct_values = []
+    for i in show_indices:
+        values = table[:, i]
+        distinct_values.append(np.array(TypeTools.generic_sort(set(values))))
         
     bg_index = all_cols.index("SeperateAveDistanceBG")
     sg_index = all_cols.index("SeperateAveDistanceSignal")
+    mult_index = all_cols.index("AveSeperateJets")
     # if we are taking the best slice remove all other table rows
     if best_slice:
-        combined2 = 0.73*table[:, bg_index]**2 + table[:, sg_index]**2
+        #combined2 = (0.73*np.array(ak.to_list(table[:, bg_index]))**2 +
+        #             np.array(ak.to_list(table[:, sg_index]))**2)
+        combined = (np.sqrt(1.*np.array(ak.to_list(table[:, bg_index]))**2 +
+                     np.array(ak.to_list(table[:, sg_index]))**2))#/
+                     #np.array(ak.to_list(table[:, mult_index]))**2)
         if isinstance(best_slice, bool):
-            best_idx = np.nanargmin(combined2.tolist())
+            best_idx = np.nanargmin(combined.tolist())
         elif isinstance(best_slice, dict):
             # then is is the values of the best slice
             mask = filter_matching(all_cols, table, approx=best_slice)
@@ -1741,34 +1655,41 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, tab
         else:
             raise NotImplementedError
         if print_best:
-            print(f"best score; {np.sqrt(combined2[best_idx])}")
+            print(f"best score; {combined[best_idx]}")
             print(f"best row={best_idx};", end=' ')
-            print({v: table[best_idx, all_cols.index(v)] for v in variable_cols})
+            print({v: table[best_idx, all_cols.index(v)] for v in
+                   ["jet_name", "eventWise_name"] + variable_cols})
             print()
             print_best = False
         close_filter = np.ones(num_configurations, dtype=bool)
         for i in variable_idxs:
             if i not in show_indices:
-                close_filter *= soft_equality(table[:, i], table[best_idx, i])
-            if not close_filter[best_idx]:  # the best must be close to the best...
-                raise ValueError(f"Failed to find the {all_cols[i]} that match {table[best_idx, i]}")
+                close_filter *= TypeTools.soft_equality(table[:, i],
+                                                        table[best_idx, i])
+            if not close_filter[best_idx]:
+                # the best must be close to the best...
+                raise ValueError(
+                    f"Failed to find the {all_cols[i]} that match {table[best_idx, i]}")
         table = table[close_filter]
     # make the images
     image_sg = np.full(tuple(len(val) for val in distinct_values), np.nan)
     image_bg = np.full(tuple(len(val) for val in distinct_values), np.nan)
+    image_mult = np.full(tuple(len(val) for val in distinct_values), np.nan)
     x_values = np.array(table[:, show_indices[0]].tolist())
     y_values = np.array(table[:, show_indices[1]].tolist())
     for x, x_val in enumerate(distinct_values[0]):
-        matches_x = soft_equality(x_values, x_val)
+        matches_x = TypeTools.soft_equality(x_values, x_val)
         for y, y_val in enumerate(distinct_values[1]):
-            matches_y = soft_equality(y_values, y_val)
+            matches_y = TypeTools.soft_equality(y_values, y_val)
             matches = matches_x*matches_y
             image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
-    combined = np.sqrt(0.73*image_bg**2 + image_sg**2)
+            image_mult[x, y] = np.nanmean(table[matches, mult_index].tolist())
+    #combined = np.sqrt(0.73*image_bg**2 + image_sg**2)
+    combined = np.sqrt(1.*image_bg**2 + image_sg**2)#/image_mult**2
     show_mappings = [{v:i for i, v in enumerate(dis)}
                      for dis in distinct_values]
-    return image_sg, image_bg, combined, show_params, show_mappings
+    return image_sg, image_bg, image_mult, combined, show_params, show_mappings
 
 
 def make_label(content):
@@ -1795,8 +1716,8 @@ def make_label(content):
     return f"{content:.3g}"
         
 
-def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
-                 x_mapping=None, y_mapping=None):
+def plot_heatmap(ax, image, x_name=None, y_name=None,
+                 x_mapping=None, y_mapping=None, **kwargs):
     """
     Plot a 2d slice of loss.
 
@@ -1806,10 +1727,6 @@ def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
         axis on which to plot
     image : array of floats
         values to plot
-    vmin : float
-        minimum for colourbar
-    vmax : float
-        maximum for colourbar
     x_name : string
         label for the x axis
          (Default value = None)
@@ -1822,6 +1739,8 @@ def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
     y_mapping : dict
         tick labels for the y axis
          (Default value = None)
+    **kwargs : dict,
+        all passed to imshow
 
     Returns
     -------
@@ -1829,7 +1748,7 @@ def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
         the plotted heatmap for constructing colourbars
 
     """
-    img = ax.imshow(image.T, aspect='auto', origin='lower', vmin=vmin, vmax=vmax)
+    img = ax.imshow(image.T, aspect='auto', origin='lower', **kwargs)
     if x_mapping is not None:
         ax.set_xticks(sorted(x_mapping.values()))
         try:
@@ -1851,7 +1770,7 @@ def plot_heatmap(ax, image, vmin, vmax, x_name=None, y_name=None,
     return img
 
 
-def tabulate_matching_scores(eventWise, jet_name_base):
+def tabulate_matching_scores(eventWise, jet_name_base, jet_PS_mask=None):
     """
     Make a table consisting of jet clustering configurations whose
     name starts with jet_name_base.
@@ -1862,6 +1781,9 @@ def tabulate_matching_scores(eventWise, jet_name_base):
         data file containng particle data
     jet_name_base : string
         start of the jet names to be selected
+    jet_PS_mask : string (optional)
+        name of the pileup subtraction mask,
+        None for no mask
 
     Returns
     -------
@@ -1878,7 +1800,20 @@ def tabulate_matching_scores(eventWise, jet_name_base):
     """
     all_cols, variable_cols, score_cols, table = tabulate_scores(eventWise)
     name_col = all_cols.index("jet_name")
-    matches = np.fromiter((n.startswith(jet_name_base) for n in table[:, name_col]),
+    if jet_PS_mask is None:
+        def test(name):
+            name = str(name)
+            if "PS" in name:
+                return False
+            return name.startswith(jet_name_base)
+    else:
+        def test(name):
+            name = str(name)
+            if ("PS" + jet_PS_mask) not in name:
+                return False
+            return name.startswith(jet_name_base)
+
+    matches = np.fromiter((test(n) for n in table[:, name_col]),
                           dtype=bool)
     table = table[matches]
     return all_cols, variable_cols, score_cols, table
@@ -1911,8 +1846,8 @@ def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=
 
     """
     all_cols, variable_cols, score_cols, table =\
-            tabulate_matching_scores(eventWise, jet_name_base)
-    image_sg, image_bg, combined, show_names, show_mappings = project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table)
+        tabulate_matching_scores(eventWise, jet_name_base)
+    image_sg, image_bg, _, combined, show_names, show_mappings = project_2d(show_params, best_slice, all_cols, variable_cols, score_cols, table)
     images = [image_sg, combined, image_bg]
     titles = ["Signal lost", "Euclidien combination", "Background loss"]
 
@@ -1925,15 +1860,17 @@ def plot_2d(eventWise, jet_name_base, show_params=None, best_slice=True, ax_arr=
     x_mapping, y_mapping = show_mappings
     x_name, y_name = show_names
     for ax, img, title in zip(ax_arr, images, titles):
-        img = plot_heatmap(ax, img, vmin, vmax, x_name, y_name, x_mapping, y_mapping)
+        img = plot_heatmap(ax, img, x_name, y_name, x_mapping, y_mapping,
+                           vmin=vmin, vmax=vmax)
         ax.set_title(title)
     plt.colorbar(img, ax=ax_arr[1])
 
 
-def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
-                       best_slice=True, name_dict=None):
+def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
+                        show_names=None,
+                        best_slice=True, name_dict=None):
     """
-    Plot a triangle of 2d slices, displaying variation in 
+    Plot a triangle of 2d slices, displaying variation in
     pairs of input parameters.
     Includes signal mass lost, background contamination
     and combined loss.
@@ -1949,9 +1886,11 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
          (Default value = None)
     best_slice : bool or int
         if an int is given the 2d slice containing the table row
-        row at that index is used (other variables are fixed at values in that row).
+        row at that index is used 
+        (other variables are fixed at values in that row).
         if True is given the 2d slice containing the table row
-        with the lowest loss is used (other variables are fixed at optimum values).
+        with the lowest loss is used 
+        (other variables are fixed at optimum values).
         if False is given the 2d slice is a mean of all
         other parameter choices (the other variables are integrated out).
          (Default value = True)
@@ -1961,7 +1900,7 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
 
     """
     all_cols, variable_cols, score_cols, table =\
-            tabulate_matching_scores(eventWise, jet_name_base)
+        tabulate_matching_scores(eventWise, jet_name_base, jet_PS_mask)
     if show_names is None:
         show_names = []
         for name in variable_cols:
@@ -1975,7 +1914,7 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
     
     single_width = 2
     single_height = 2
-    spacing = 0.5
+    spacing = 1.5
     fig_width = single_width*num_vars*2 + spacing*3
     fig_height = single_height*num_vars + spacing*2
     single_width /= fig_width
@@ -1986,6 +1925,7 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
     bg_axes = []
     sig_axes = []
     combined_axes = []
+    multiplicity_axes = []
 
     # get left hand coordinates
     lefts = np.arange(0, single_width*num_vars*2+0.1, single_width)
@@ -1997,8 +1937,9 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
     bottoms += vertical_space
-    comb_vmin, comb_vmax = 2.3, 3.3
-    vmin, vmax = 1., 3.3
+    sig_bg_kwargs = {'vmin': 0., 'vmax': 6, 'cmap': 'spring'}
+    combined_kwargs = {'vmin': 0., 'vmax': 6, 'cmap': 'viridis'}
+    multiplicity_kwargs = {'vmin': 0., 'vmax': 4., 'cmap': 'autumn'}
     comb_min = np.inf
     comb_max = 0
     for var_index1 in range(num_vars):
@@ -2006,6 +1947,7 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
         bg_axes.append([])
         sig_axes.append([])
         combined_axes.append([])
+        multiplicity_axes.append([])
         for var_index2 in range(var_index1):
             print(f"\t{show_names[var_index2]} ({var_index1}/{num_vars}), ({var_index2}/{var_index1})")
             # background axis
@@ -2039,6 +1981,13 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
             sig_ax = fig.add_axes([sig_left, sig_bottom, single_width, single_height],
                                  sharex=sg_share_x_with, sharey=sg_share_y_with)
             sig_axes[-1].append(sig_ax)
+            # multiplicity axis
+            multiplicity_left = lefts[num_vars + var_index2]
+            multiplicity_bottom = bottoms[num_vars - 1 - var_index1]
+            multiplicity_ax = fig.add_axes([multiplicity_left, multiplicity_bottom,
+                                            single_width, single_height],
+                                           sharex=bg_ax, sharey=bg_ax)
+            multiplicity_axes[-1].append(multiplicity_ax)
 
             # combined axis
             combined_left = lefts[num_vars + var_index1]
@@ -2050,25 +1999,38 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
             # generate and fill data
             show_here = show_names[var_index1], show_names[var_index2]
             print_best = (var_index1 == 1) * (var_index2 == 0)
-            (image_sg, image_bg, combined,
+            (image_sg, image_bg, image_mult, combined,
              show_here, show_mappings) =\
                      project_2d(show_here, best_slice,
                                 all_cols, variable_cols, score_cols, table,
                                 print_best=print_best)
             comb_min = min(comb_min, np.nanmin(combined))
             comb_max = max(comb_max, np.nanmax(combined))
-            for img in [image_sg, image_bg, combined]:
-                np.clip(img, vmin, vmax, out=img)
+            np.clip(image_sg, sig_bg_kwargs['vmin'], sig_bg_kwargs['vmax'],
+                    out=image_sg)
+            np.clip(image_bg, sig_bg_kwargs['vmin'], sig_bg_kwargs['vmax'],
+                    out=image_bg)
+            np.clip(image_mult, multiplicity_kwargs['vmin'],
+                    multiplicity_kwargs['vmax'],
+                    out=image_mult)
+            np.clip(combined, combined_kwargs['vmin'], combined_kwargs['vmax'],
+                    out=combined)
             # only give ticks/labels on the diagonals
             v1_mapping, v2_mapping = show_mappings
             #v1_name, v2_name = show_here
             v1_name, v2_name = None, None
-            plot_heatmap(sig_ax, image_sg, vmin, vmax,
-                         v1_name, v2_name, v1_mapping, v2_mapping)
-            bg_img = plot_heatmap(bg_ax, image_bg.T, vmin, vmax,
-                         v2_name, v1_name, v2_mapping, v1_mapping)
-            comb_img = plot_heatmap(combined_ax, combined, comb_vmin, comb_vmax,
-                               v1_name, v2_name, v1_mapping, v2_mapping)
+            plot_heatmap(sig_ax, image_sg,
+                         v1_name, v2_name, v1_mapping, v2_mapping,
+                         **sig_bg_kwargs)
+            bg_img = plot_heatmap(bg_ax, image_bg.T, 
+                         v2_name, v1_name, v2_mapping, v1_mapping,
+                         **sig_bg_kwargs)
+            mult_img = plot_heatmap(multiplicity_ax, image_mult.T, 
+                         v2_name, v1_name, v2_mapping, v1_mapping,
+                         **multiplicity_kwargs)
+            comb_img = plot_heatmap(combined_ax, combined,
+                               v1_name, v2_name, v1_mapping, v2_mapping,
+                               **combined_kwargs)
             
             # which ticks should each axis have
             diagonal = abs(var_index1 - var_index2) == 1
@@ -2083,6 +2045,11 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
                                left=diagonal, right=var_index1==num_vars-1,
                                labeltop=var_index2==0, labelbottom=diagonal,
                                labelleft=diagonal, labelright=var_index1==num_vars-1)
+            multiplicity_ax.tick_params(**common_params,
+                              top=diagonal, bottom=var_index1==num_vars-1,
+                              left=var_index2==0, right=diagonal,
+                              labeltop=diagonal, labelbottom=var_index1==num_vars-1,
+                              labelleft=var_index2==0, labelright=diagonal)
             combined_ax.tick_params(**common_params,
                                top=var_index2==0, bottom=diagonal,
                                left=diagonal, right=var_index1==num_vars-1,
@@ -2107,8 +2074,15 @@ def plot_scan_triangles(eventWise, jet_name_base, show_names=None,
         ax.text(0.5, 0.5, name, **text_params)
     # finally add a colourbar for the signal
     cbar_height = min(3, num_vars-1)*single_height
-    colourbar_ax = fig.add_axes([lefts[num_vars], bottoms[0], single_width/5, cbar_height])
-    cbar = plt.colorbar(comb_img, cax=colourbar_ax)
+    cbar_width = horizonal_space/4
+    sig_bg_colourbar_ax = fig.add_axes([0.5*cbar_width, bottoms[0], cbar_width, cbar_height])
+    cbar = plt.colorbar(bg_img, cax=sig_bg_colourbar_ax)
+    mult_colourbar_ax = fig.add_axes([lefts[num_vars]-cbar_width*3,
+                                      bottoms[0], cbar_width, cbar_height])
+    cbar = plt.colorbar(mult_img, cax=mult_colourbar_ax)
+    comb_colourbar_ax = fig.add_axes([lefts[num_vars*2]+1.5*cbar_width,
+                                      bottoms[0], cbar_width, cbar_height])
+    cbar = plt.colorbar(comb_img, cax=comb_colourbar_ax)
     #cbar.set_label('Loss (GeV)', rotation=270)
     print(f"Combined minimum = {comb_min}, Combined maximum = {comb_max}")
 
@@ -2203,7 +2177,7 @@ def plot_scan_triangle(eventWise, jet_name_base, show_names=None,
             # generate and fill data
             show_here = show_names[var_index1], show_names[var_index2]
             print_best = (var_index1 == 1) * (var_index2 == 0)
-            (image_sg, image_bg, combined,
+            (image_sg, image_bg, image_mult, combined,
              show_here, show_mappings) =\
                      project_2d(show_here, best_slice,
                                 all_cols, variable_cols, score_cols, table,
@@ -2274,7 +2248,7 @@ if __name__ == '__main__':
     path = True
     while path:
         path = InputTools.get_file_name(f"EventWise file {len(ew_paths)+1}? (empty to complete list) ").strip()
-        if path.endswith(".awkd"):
+        if Components.EventWise.possible(path):
             ew_paths.append(path)
         elif os.path.isdir(path):
             inside = [os.path.join(path, name) for name in os.listdir(path)
