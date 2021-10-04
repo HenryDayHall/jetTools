@@ -4,7 +4,7 @@ import os, sys, time, shutil
 user_name=sys.argv[1]
 end_time = int(sys.argv[2])*60*60 + time.time()
 
-directory = f"/scratch/hadh1g17/{user_name}"
+directory = f"/scratch/hadh1g17/container2/{user_name}"
 
 unfinished = []
 for name in os.listdir(directory):
