@@ -6,7 +6,7 @@ import numpy.testing as tst
 import numpy as np
 from test.tools import TempTestDir
 import pytest
-import awkward
+import awkward as ak
 
 
 def test_Shower():
@@ -95,9 +95,9 @@ def test_descendant_idxs():
     #           0   1       2    3       4   5   6          7   8   9   10
     children = [[], [2, 3], [5], [6, 5], [], [], [7, 8, 9], [], [], [], []]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-        eventWise.append(Children=[awkward.fromiter(children)])
-        eventWise.selected_index = 0
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+        eventWise.append(Children=[ak.from_iter(children)])
+        eventWise.selected_event = 0
         tst.assert_allclose(list(FormShower.descendant_idxs(eventWise, 0)), [0])
         tst.assert_allclose(list(FormShower.descendant_idxs(eventWise, 2)), [5])
         tst.assert_allclose(sorted(FormShower.descendant_idxs(eventWise, 1)),
@@ -110,13 +110,13 @@ def test_append_b_idxs():
     mcpid =    [4,  5,      5,   3,      2,  1,  -5,        1,  7,  11, 12]
     expected = [2, 6]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-        eventWise.append(Children=[awkward.fromiter(children)],
-                         MCPID=[awkward.fromiter(mcpid)])
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+        eventWise.append(Children=[ak.from_iter(children)],
+                         MCPID=[ak.from_iter(mcpid)])
         found = FormShower.append_b_idxs(eventWise, append=False)
         tst.assert_allclose(sorted(found['BQuarkIdx'][0]), expected)
         found = FormShower.append_b_idxs(eventWise, silent=False, append=True)
-        eventWise.selected_index = 0
+        eventWise.selected_event = 0
         tst.assert_allclose(sorted(eventWise.BQuarkIdx), expected)
         found = FormShower.append_b_idxs(eventWise, silent=False, append=True)
         assert found == True
@@ -132,35 +132,39 @@ def test_upper_layers():
     expected = [2, 6]
     labeler = PDGNames.IDConverter()
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-        eventWise.append(Children=[awkward.fromiter(children)],
-                         Parents=[awkward.fromiter(parents)],
-                         MCPID=[awkward.fromiter(mcpid)])
-        eventWise.selected_index = 0
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+        eventWise.append(Children=[ak.from_iter(children)],
+                         Parents=[ak.from_iter(parents)],
+                         MCPID=[ak.from_iter(mcpid)])
+        eventWise.selected_event = 0
         expected_particle_idx = [0, 1, 2, 3, 4, 10]
-        expected_children = awkward.fromiter([children[i] for i in expected_particle_idx]).flatten()
-        expected_parents = awkward.fromiter([parents[i] for i in expected_particle_idx]).flatten()
+        expected_children = ak.from_iter([c for i in expected_particle_idx
+                                          for c in children[i]])
+        expected_parents = ak.from_iter([p for i in expected_particle_idx
+                                         for p in parents[i]])
         expected_labels = [labeler[mcpid[i]] for i in expected_particle_idx]
         shower = FormShower.upper_layers(eventWise, n_layers=2)
         order = np.argsort(shower.particle_idxs)
         tst.assert_allclose(shower.particle_idxs[order], expected_particle_idx)
-        tst.assert_allclose(awkward.fromiter(shower.children[order]).flatten(),
+        tst.assert_allclose(ak.flatten(ak.from_iter(shower.children[order])),
                             expected_children)
-        tst.assert_allclose(awkward.fromiter(shower.parents[order]).flatten(),
+        tst.assert_allclose(ak.flatten(ak.from_iter(shower.parents[order])),
                             expected_parents)
         for a, b in zip(shower.labels[order], expected_labels):
             assert a == b
         # try with capture pids
         expected_particle_idx = [0, 1, 2, 3, 4, 5, 6, 10]
-        expected_children = awkward.fromiter([children[i] for i in expected_particle_idx]).flatten()
-        expected_parents = awkward.fromiter([parents[i] for i in expected_particle_idx]).flatten()
+        expected_children = ak.from_iter([c for i in expected_particle_idx
+                                          for c in children[i]])
+        expected_parents = ak.from_iter([p for i in expected_particle_idx
+                                         for p in parents[i]])
         expected_labels = [labeler[mcpid[i]] for i in expected_particle_idx]
         shower = FormShower.upper_layers(eventWise, n_layers=2, capture_pids=[1])
         order = np.argsort(shower.particle_idxs)
         tst.assert_allclose(shower.particle_idxs[order], expected_particle_idx)
-        tst.assert_allclose(awkward.fromiter(shower.children[order]).flatten(),
+        tst.assert_allclose(ak.flatten(ak.from_iter(shower.children[order])),
                             expected_children)
-        tst.assert_allclose(awkward.fromiter(shower.parents[order]).flatten(),
+        tst.assert_allclose(ak.flatten(ak.from_iter(shower.parents[order])),
                             expected_parents)
         for a, b in zip(shower.labels[order], expected_labels):
             assert a == b
@@ -195,11 +199,11 @@ def test_get_roots():
 def test_get_showers():
     def check(children, parents, mcpid, exclude_pids, expected):
         with TempTestDir("tst") as dir_name:
-            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-            eventWise.append(Children=[awkward.fromiter(children)],
-                             Parents=[awkward.fromiter(parents)],
-                             MCPID=[awkward.fromiter(mcpid)])
-            eventWise.selected_index = 0
+            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+            eventWise.append(Children=[ak.from_iter(children)],
+                             Parents=[ak.from_iter(parents)],
+                             MCPID=[ak.from_iter(mcpid)])
+            eventWise.selected_event = 0
             showers = FormShower.get_showers(eventWise, exclude_pids)
             err_msg = f"Showers with parentage {parents}, expected {expected}, found {[set(s.particle_idxs) for s in showers]}"
             assert len(showers) == len(expected), err_msg
@@ -238,12 +242,12 @@ def test_event_shared_ends():
     def check(children, parents, mcpid, all_roots, expected_roots, expected_shared):
         with TempTestDir("tst") as dir_name:
             is_leaf = [len(c) == 0 for c in children]
-            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-            eventWise.append(Children=[awkward.fromiter(children)],
-                             Parents=[awkward.fromiter(parents)],
-                             Is_leaf=[awkward.fromiter(is_leaf)],
-                             MCPID=[awkward.fromiter(mcpid)])
-            eventWise.selected_index = 0
+            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+            eventWise.append(Children=[ak.from_iter(children)],
+                             Parents=[ak.from_iter(parents)],
+                             Is_leaf=[ak.from_iter(is_leaf)],
+                             MCPID=[ak.from_iter(mcpid)])
+            eventWise.selected_event = 0
             shared_counts = np.zeros((len(all_roots), len(all_roots))).tolist()
             all_roots, shared_counts = FormShower.event_shared_ends(eventWise, all_roots, shared_counts)
             if len(all_roots) == 0:  # don't really care about the dimensions for 0 length
@@ -306,12 +310,12 @@ def test_event_shared_ends():
 def test_shared_ends():
     def check(children, parents, is_leaf, mcpid, expected_roots, expected_shared):
         with TempTestDir("tst") as dir_name:
-            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-            eventWise.append(Children=awkward.fromiter(children),
-                             Parents=awkward.fromiter(parents),
-                             Is_leaf=awkward.fromiter(is_leaf),
-                             MCPID=awkward.fromiter(mcpid))
-            eventWise.selected_index = 0
+            eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+            eventWise.append(Children=ak.from_iter(children),
+                             Parents=ak.from_iter(parents),
+                             Is_leaf=ak.from_iter(is_leaf),
+                             MCPID=ak.from_iter(mcpid))
+            eventWise.selected_event = 0
             all_roots, shared_counts = FormShower.shared_ends(eventWise)
             if len(all_roots) == 0:  # don't really care about the dimensions for 0 length
                 assert len(expected_roots) == 0
@@ -333,12 +337,12 @@ def test_shared_ends():
     check(children, parents, is_leaf, mcpid, expected_roots, expected_shared)
     # shared root twice over
     # idx                        0   1       2    3       4   5       6          7   8   9   10
-    children = awkward.fromiter([[], [2, 3], [5], [6, 5], [], [],     [7, 8, 9], [], [], [], []])
+    children = ak.from_iter([[], [2, 3], [5], [6, 5], [], [],     [7, 8, 9], [], [], [], []])
     children = [children, children]
-    parents =  awkward.fromiter([[], [],     [0, 1], [1],    [], [2, 3], [3],       [6],[6],[6],[]])
+    parents =  ak.from_iter([[], [],     [0, 1], [1],    [], [2, 3], [3],       [6],[6],[6],[]])
     parents = [parents, parents]
-    is_leaf = [awkward.fromiter([len(c) == 0 for c in chi]) for chi in children]
-    mcpid =    awkward.fromiter([5,  2,      1,   1,      3,  1,      1,         1,  1,  1,  4 ])
+    is_leaf = [ak.from_iter([len(c) == 0 for c in chi]) for chi in children]
+    mcpid =    ak.from_iter([5,  2,      1,   1,      3,  1,      1,         1,  1,  1,  4 ])
     mcpid = [mcpid, mcpid]
     expected_roots = [2, 3, 4, 5]
     expected_shared = np.zeros((4, 4))

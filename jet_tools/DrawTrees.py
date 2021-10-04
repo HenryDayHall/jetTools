@@ -30,7 +30,7 @@ class DotGraph:
         if shower is not None:
             eventWise = kwargs.get('eventWise', None)
             if eventWise is not None:
-                assert isinstance(eventWise.selected_index, int), "Must specify one event in the eventWise object"
+                assert isinstance(eventWise.selected_event, int), "Must specify one event in the eventWise object"
             use_TracksTowers = kwargs.get('use_TracksTowers', False)
             jet_name = kwargs.get('jet_name', None)
             jet_num = kwargs.get('jet_num', None)
@@ -120,7 +120,7 @@ class DotGraph:
                 # MC Particles
                 # if the pseudojet lacks a child1 (or 2) it is observable
                 jet_ends_internalIdx = np.where(getattr(eventWise, jet_name+"_Child1")[jet_num] < 0)[0]
-                jet_ends_inputIdx = getattr(eventWise, jet_name+"_InputIdx")[jet_num][jet_ends_internalIdx]
+                jet_ends_inputIdx = getattr(eventWise, jet_name+"_Label")[jet_num][jet_ends_internalIdx]
                 jet_particles = eventWise.JetInputs_SourceIdx[jet_ends_inputIdx]
                 if use_TracksTowers:
                     jet_tracks = [eventWise.Particle_Track[i] for i in jet_particles
@@ -167,7 +167,7 @@ class DotGraph:
                                   initial=first_obs_id)) + 1
              
         if jet_name is not None:
-            inputIdx = getattr(eventWise, jet_name+"_InputIdx")[jet_num]
+            inputIdx = getattr(eventWise, jet_name+"_Label")[jet_num]
             distance = getattr(eventWise, jet_name+"_JoinDistance")[jet_num]
             for inpIdx, dis in zip(inputIdx, distance):
                 label = "input"
@@ -297,7 +297,7 @@ def main():
     eventWise = Components.EventWise.from_file(eventWise_path)
     while repeat:
         from jet_tools import FormShower
-        eventWise.selected_index = int(input("Event number: "))
+        eventWise.selected_event = int(input("Event number: "))
         showers = FormShower.get_showers(eventWise)
         jet_name = "HomeJet"
         chosen_showers = []
@@ -315,7 +315,7 @@ def main():
             picked_jet = 0
             for i in range(len(eventWise.HomeJet_Parent)):
                 is_external = getattr(eventWise, jet_name + "_Child1")[i] < 0
-                input_idx = getattr(eventWise, jet_name + "_InputIdx")[i][is_external]
+                input_idx = getattr(eventWise, jet_name + "_Label")[i][is_external]
                 jet_particles = eventWise.JetInputs_SourceIdx[input_idx]
                 matches_here = sum([p in end_ids for p in jet_particles])
                 if matches_here > largest_overlap:
@@ -325,7 +325,7 @@ def main():
             graph = DotGraph(shower=shower, eventWise=eventWise,
                              jet_name=jet_name, jet_num=picked_jet,
                              use_TracksTowers=True)
-            base_name = f"event{eventWise.selected_index}_plot"
+            base_name = f"event{eventWise.selected_event}_plot"
             dotName = base_name + str(i) + ".dot"
             legendName = base_name + str(i) + "_ledg.dot"
             with open(dotName, 'w') as dotFile:
@@ -338,7 +338,7 @@ def main():
         #        amalgam_shower.amalgamate(shower)
         #print("Drawing the amalgam of all b showers")
         #graph = DotGraph(shower=amalgam_shower, observables=obs)
-        #dotName = f"event{eventWise.selected_index}_mixing_plot.dot"
+        #dotName = f"event{eventWise.selected_event}_mixing_plot.dot"
         #legendName ="mixing_ledg.dot"
         #with open(dotName, 'w') as dotFile:
         #    dotFile.write(str(graph))

@@ -1,63 +1,67 @@
 """ A module to test the Parameter investigations module"""
 import os
-#from ipdb import set_trace as st
-import awkward
+import jet_tools
+import awkward as ak
 from test.tools import TempTestDir
 from jet_tools import Components, ParameterInvestigation
 import numpy.testing as tst
 import numpy as np
 
+
 def test_create_eigenvectors():
     params = {}
     # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['JetInputs_Energy'] = [awkward.fromiter([])]
-    params['JetInputs_Px'] = [awkward.fromiter([])]
-    params['JetInputs_Py'] = [awkward.fromiter([])]
-    params['JetInputs_Pz'] = [awkward.fromiter([])]
+    params['X'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['JetInputs_Energy'] = [ak.from_iter([])]
+    params['JetInputs_Px'] = [ak.from_iter([])]
+    params['JetInputs_Py'] = [ak.from_iter([])]
+    params['JetInputs_Pz'] = [ak.from_iter([])]
     # event 1  # just one particle should still work
-    params['X'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3.])]
+    params['X'] += [ak.from_iter(np.arange(1))]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(1))]
+    params['JetInputs_Energy'] += [ak.from_iter([30.])]
+    params['JetInputs_Px'] += [ak.from_iter([3.])]
+    params['JetInputs_Py'] += [ak.from_iter([3.])]
+    params['JetInputs_Pz'] += [ak.from_iter([3.])]
     # event 2  # two totally seperated particles shoudl produce totaly sperated results
-    params['X'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30., 40.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3., 3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3., -3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3., -3.])]
+    params['X'] += [ak.from_iter(np.arange(1))]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(1))]
+    params['JetInputs_Energy'] += [ak.from_iter([30., 40.])]
+    params['JetInputs_Px'] += [ak.from_iter([3., 3.])]
+    params['JetInputs_Py'] += [ak.from_iter([3., -3.])]
+    params['JetInputs_Pz'] += [ak.from_iter([3., -3.])]
     # event 3  # standard event
-    params['X'] += [awkward.fromiter(np.arange(6))]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(6))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30., 10., 20., 70., 20., 10.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3., 0., 2., 1., 2., -1.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3., 0., 2., 2., 2., 1.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3., 0., 2., 0., 2., 2.])]
-    # invarient_mass                      873  100  388   4859, 388, 94
+    params['X'] += [ak.from_iter(np.arange(6))]
+    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(6))]
+    params['JetInputs_Energy'] += [ak.from_iter([30., 10., 20., 70., 20., 10.])]
+    params['JetInputs_Px'] += [ak.from_iter([3., 1. ,2., 1., 2., -1.])]
+    params['JetInputs_Py'] += [ak.from_iter([3., 1. ,2., 2., 2., 1.])]
+    params['JetInputs_Pz'] += [ak.from_iter([3., 0., 2., 0., 2., 2.])]
+    # invarient_mass                      873 sqrt99 388   4859, 388, 94
     # shifted energy                       30   10   20   70 sqrt(393) sqrt(103)
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         Components.add_phi(eventWise, "JetInputs")
         Components.add_PT(eventWise, "JetInputs")
         Components.add_rapidity(eventWise, "JetInputs")
-        jet_params = dict(CutoffDistance=1.)
+        #TODO renitroduce this
+        #jet_params = dict(CutoffDistance=1.)
+        jet_params = {"EigenvalueLimit": np.inf}
         values, vectors = ParameterInvestigation.create_eigenvectors(eventWise, jet_params)
         # first event was empty
         assert len(values[0]) == 0
         assert len(vectors[0]) == 0
         # second event only had one object
-        assert len(values[1]) == 1
-        assert len(vectors[1]) == 1
+        assert len(values[1]) == 0
+        tst.assert_allclose(vectors[1].shape, [1, 0])
         # third event should be totaly seperated
-        assert len(values[2]) == 2
-        assert len(vectors[2]) == 2
-        tst.assert_allclose(vectors[2][0, 1], 0)
-        tst.assert_allclose(vectors[2][1, 0], 0)
+        assert len(values[2]) == 1
+        tst.assert_allclose(vectors[2].shape, [2, 1])
+        # TODO need the CutoffDistance for this
+        #tst.assert_allclose(vectors[2][0, 1], 0)
+        #tst.assert_allclose(vectors[2][1, 0], 0)
         # forth event is regular
         assert len(values[3]) == 5
         assert len(vectors[3]) == 6
@@ -68,37 +72,37 @@ def test_label_parings():
     # will need BQuarkIdx, Children, Parents, X, JetInputs_SourceIdx
     params = {}
     # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['BQuarkIdx'] = [awkward.fromiter([])]
-    params['Children'] = [awkward.fromiter([])]
-    params['Parents'] = [awkward.fromiter([])]
+    params['X'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['BQuarkIdx'] = [ak.from_iter([])]
+    params['Children'] = [ak.from_iter([])]
+    params['Parents'] = [ak.from_iter([])]
     # event 1  # no jet inputs
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([])]
-    params['BQuarkIdx'] += [awkward.fromiter([0])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([])]
+    params['BQuarkIdx'] += [ak.from_iter([0])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 2 all b decendents, but only one jet input
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['BQuarkIdx'] += [awkward.fromiter([0])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['BQuarkIdx'] += [ak.from_iter([0])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 no b decendents
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['BQuarkIdx'] += [awkward.fromiter([])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['BQuarkIdx'] += [ak.from_iter([])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 some b decendents
-    params['X'] += [awkward.fromiter([3,4,5,1,1,1])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2, 4, 5])]
-    params['BQuarkIdx'] += [awkward.fromiter([3])]
-    params['Children'] += [awkward.fromiter([[1], [2], [], [4, 5], [], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1], [], [3], [3]])]
+    params['X'] += [ak.from_iter([3,4,5,1,1,1])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2, 4, 5])]
+    params['BQuarkIdx'] += [ak.from_iter([3])]
+    params['Children'] += [ak.from_iter([[1], [2], [], [4, 5], [], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1], [], [3], [3]])]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         labels = ParameterInvestigation.label_parings(eventWise)
         # first 2 should contain nothing
@@ -122,32 +126,32 @@ def test_closest_relative():
     # need X, JetInputs_SourceIdx, Children
     params = {}
     # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['Children'] = [awkward.fromiter([])]
-    params['Parents'] = [awkward.fromiter([])]
+    params['X'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['Children'] = [ak.from_iter([])]
+    params['Parents'] = [ak.from_iter([])]
     # event 1  # no jet inputs
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 2 # only one jet input
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 no b decendents
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([1, 2])]
-    params['Children'] += [awkward.fromiter([[1,2], [], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [0]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([1, 2])]
+    params['Children'] += [ak.from_iter([[1,2], [], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [0]])]
     # event 3 some b decendents
-    params['X'] += [awkward.fromiter([3,4,5,1,1,1])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2, 4, 5])]
-    params['Children'] += [awkward.fromiter([[1, 5], [2, 3], [], [4, 5], [], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1], [1], [3], [3]])]
+    params['X'] += [ak.from_iter([3,4,5,1,1,1])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2, 4, 5])]
+    params['Children'] += [ak.from_iter([[1, 5], [2, 3], [], [4, 5], [], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1], [1], [3], [3]])]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         relatives = ParameterInvestigation.closest_relative(eventWise)
         # first 2 should contain nothing
@@ -225,37 +229,37 @@ def test_label_crossings():
     # will need BQuarkIdx, Children, Parents, X, JetInputs_SourceIdx
     params = {}
     # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['BQuarkIdx'] = [awkward.fromiter([])]
-    params['Children'] = [awkward.fromiter([])]
-    params['Parents'] = [awkward.fromiter([])]
+    params['X'] = [ak.from_iter([])]
+    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['BQuarkIdx'] = [ak.from_iter([])]
+    params['Children'] = [ak.from_iter([])]
+    params['Parents'] = [ak.from_iter([])]
     # event 1  # no jet inputs
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([])]
-    params['BQuarkIdx'] += [awkward.fromiter([0])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([])]
+    params['BQuarkIdx'] += [ak.from_iter([0])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 2 all b decendents, but only one jet input
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['BQuarkIdx'] += [awkward.fromiter([0])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['BQuarkIdx'] += [ak.from_iter([0])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 no b decendents
-    params['X'] += [awkward.fromiter([3,4,5])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2])]
-    params['BQuarkIdx'] += [awkward.fromiter([])]
-    params['Children'] += [awkward.fromiter([[1], [2], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1]])]
+    params['X'] += [ak.from_iter([3,4,5])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2])]
+    params['BQuarkIdx'] += [ak.from_iter([])]
+    params['Children'] += [ak.from_iter([[1], [2], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1]])]
     # event 3 some b decendents
-    params['X'] += [awkward.fromiter([3,4,5,1,1,1])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter([2, 4, 5])]
-    params['BQuarkIdx'] += [awkward.fromiter([3])]
-    params['Children'] += [awkward.fromiter([[1], [2], [], [4, 5], [], []])]
-    params['Parents'] += [awkward.fromiter([[], [0], [1], [], [3], [3]])]
+    params['X'] += [ak.from_iter([3,4,5,1,1,1])]
+    params['JetInputs_SourceIdx'] += [ak.from_iter([2, 4, 5])]
+    params['BQuarkIdx'] += [ak.from_iter([3])]
+    params['Children'] += [ak.from_iter([[1], [2], [], [4, 5], [], []])]
+    params['Parents'] += [ak.from_iter([[], [0], [1], [], [3], [3]])]
     with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
+        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
         eventWise.append(**params)
         labels = ParameterInvestigation.label_parings(eventWise)
         crossings = ParameterInvestigation.label_crossings(labels)
@@ -357,177 +361,177 @@ def test_physical_distances():
     assert np.any(distances0[3] > distancesm1[3])
     assert np.all(distances0[3] >= distancesm1[3])
 
-
-def test_get_linked():
-    params = {}
-    # event 0  # no particles, should not have issues
-    params['X'] = [awkward.fromiter([])]
-    params['JetInputs_SourceIdx'] = [awkward.fromiter([])]
-    params['JetInputs_Energy'] = [awkward.fromiter([])]
-    params['JetInputs_Px'] = [awkward.fromiter([])]
-    params['JetInputs_Py'] = [awkward.fromiter([])]
-    params['JetInputs_Pz'] = [awkward.fromiter([])]
-    # event 1  # just one particle should still work
-    params['X'] += [awkward.fromiter([0.])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(1))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3.])]
-    # event 2  # two totally identical particles
-    params['X'] += [awkward.fromiter([0., 0.])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(2))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30., 30.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3., 3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3., 3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3., 3.])]
-    # event 3  # two totally seperated particles should get cut off by distance
-    params['X'] += [awkward.fromiter([0., 0.])]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(2))]
-    params['JetInputs_Energy'] += [awkward.fromiter([30., 40.])]
-    params['JetInputs_Px'] += [awkward.fromiter([3., 3.])]
-    params['JetInputs_Py'] += [awkward.fromiter([3., -3.])]
-    params['JetInputs_Pz'] += [awkward.fromiter([3., -3.])]
-    # event 4 particles progressivly futher apart
-    params['X'] += [awkward.fromiter(np.arange(6).astype(float))]
-    params['JetInputs_SourceIdx'] += [awkward.fromiter(np.arange(6))]
-    params['JetInputs_Energy'] += [awkward.fromiter(np.arange(6)*50. + 1.)]
-    params['JetInputs_Px'] += [awkward.fromiter(np.arange(6.))]
-    params['JetInputs_Py'] += [awkward.fromiter(np.arange(6., 0., -1.))]
-    params['JetInputs_Pz'] += [awkward.fromiter(np.arange(6)*5.)]
-    with TempTestDir("tst") as dir_name:
-        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.awkd"))
-        eventWise.append(**params)
-        Components.add_phi(eventWise, "JetInputs")
-        Components.add_PT(eventWise, "JetInputs")
-        Components.add_rapidity(eventWise, "JetInputs")
-        # first try no cutoff
-        eventWise.selected_index = None
-        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
-                          PhyDistance='angular',
-                          CutoffDistance=None, CutoffKNN=None)
-        is_linked, percent_sparcity = ParameterInvestigation.get_linked(eventWise, jet_params)
-        expected_sparsity = [np.nan, 0., 0., 0., 0.]
-        tst.assert_allclose(percent_sparcity, expected_sparsity)
-        for linked in is_linked:
-            assert np.all(linked)
-        # now try a v small distance cutoff
-        eventWise.selected_index = None
-        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
-                          PhyDistance='angular',
-                          CutoffDistance=0.1, CutoffKNN=None)
-        is_linked, percent_sparcity = ParameterInvestigation.get_linked(eventWise, jet_params)
-        expected_sparsity = [np.nan, 0., 0., .5, 5/6]
-        tst.assert_allclose(percent_sparcity, expected_sparsity)
-        assert len(is_linked[0]) == 0.
-        assert np.all(is_linked[1].flatten() == np.array([True]))
-        assert np.all(is_linked[2].flatten() == np.array([True]*4))
-        assert np.all(is_linked[3] == np.array([[True, False], [False, True]]))
-        # now two nearest neighbours
-        eventWise.selected_index = None
-        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
-                          PhyDistance='angular',
-                          CutoffKNN=2, CutoffDistance=None)
-        is_linked, percent_sparcity = ParameterInvestigation.get_linked(eventWise, jet_params)
-        expected4 = np.array([[True, True, True, False, False, False],
-                              [True, True, True, False, False, False],
-                              [True, True, True, True, False, False],
-                              [False, False, True, True, True, True],
-                              [False, False, False, True, True, True],
-                              [False, False, False, True, True, True]])
-        expected_sparsity = [np.nan, 0., 0., 0., np.sum(~expected4)/(6*6)]
-        tst.assert_allclose(percent_sparcity, expected_sparsity)
-        assert len(is_linked[0]) == 0.
-        assert np.all(is_linked[1].flatten() == np.array([True]))
-        assert np.all(is_linked[2].flatten() == np.array([True]*4))
-        assert np.all(is_linked[3].flatten() == np.array([True]*4))
-        assert np.all(is_linked[4] == expected4)
-
-
-def test_get_isolated():
-    is_linked = []
-    labels = []
-    expected_isolated = []
-    expected_percent = []
-    # 0 should not choke on a n empty set
-    empty = np.array([], dtype=bool).reshape((0, 0))
-    is_linked.append(empty)
-    labels.append(empty)
-    expected_isolated.append(empty.flatten())
-    expected_percent.append(np.nan)
-    # 1 one particle
-    is_linked.append(np.array([[True]]))
-    labels.append(np.array([[True]]))
-    expected_isolated.append(np.array([False]))
-    expected_percent.append(0.)
-    # 2 if it's not labeled it shouldn't matter if it's linked
-    is_linked.append(np.array([[False]]))
-    labels.append(np.array([[False]]))
-    expected_isolated.append(np.array([False]))
-    expected_percent.append(np.nan)
-    # 3 if it's labeled and not linked to itself then it is isolated
-    is_linked.append(np.array([[False]]))
-    labels.append(np.array([[True]]))
-    expected_isolated.append(np.array([True]))
-    expected_percent.append(1.)
-    # 4 two particles
-    is_linked.append(np.array([[True, True],
-                               [True, True]]))
-    labels.append(np.array([[True, True],
-                            [True, True]]))
-    expected_isolated.append(np.array([False, False]))
-    expected_percent.append(0.)
-    # 5 not linked
-    is_linked.append(np.array([[True, False],
-                               [False, True]]))
-    labels.append(np.array([[True, True],
-                            [True, True]]))
-    expected_isolated.append(np.array([True, True]))
-    expected_percent.append(1.)
-    # 6 not linked, only one in b jet
-    is_linked.append(np.array([[True, False],
-                               [False, True]]))
-    labels.append(np.array([[False, False],
-                            [False, True]]))
-    expected_isolated.append(np.array([False, False]))
-    expected_percent.append(0.)
-    # 7 not linked, not in b jet
-    is_linked.append(np.array([[True, False],
-                               [False, True]]))
-    labels.append(np.array([[False, False],
-                            [False, False]]))
-    expected_isolated.append(np.array([False, False]))
-    expected_percent.append(np.nan)
-    # 8 not labeled
-    is_linked.append(np.array([[True, True],
-                               [True, True]]))
-    labels.append(np.array([[False, False],
-                            [False, False]]))
-    expected_isolated.append(np.array([False, False]))
-    expected_percent.append(np.nan)
-    # 9 complex event
-    is_linked.append(np.array([[True, True, False],
-                               [True, True, False],
-                               [False, False, True]]))
-    labels.append(np.array([[False, False, False],
-                            [False, True, True],
-                            [False, True, True]]))
-    expected_isolated.append(np.array([False, True, True]))
-    expected_percent.append(1.)
-    # 10 complex event 2
-    is_linked.append(np.array([[True, True, False],
-                               [True, True, False],
-                               [False, False, True]]))
-    labels.append(np.array([[True, True, False],
-                            [True, True, True],
-                            [False, True, True]]))
-    expected_isolated.append(np.array([False, False, True]))
-    expected_percent.append(1/3)
-    found = ParameterInvestigation.get_isolated(is_linked, labels)
-    for i, (found_isolated, found_percent) in enumerate(zip(*found)):
-        tst.assert_allclose(found_isolated, expected_isolated[i], err_msg=f"isolated {i} not as exspected")
-        tst.assert_allclose(found_percent, expected_percent[i], err_msg=f"percent {i} not as exspected")
-
+#TODO - need KNN and CutoffDistance for these
+#def test_get_linked():
+#    params = {}
+#    # event 0  # no particles, should not have issues
+#    params['X'] = [ak.from_iter([])]
+#    params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+#    params['JetInputs_Energy'] = [ak.from_iter([])]
+#    params['JetInputs_Px'] = [ak.from_iter([])]
+#    params['JetInputs_Py'] = [ak.from_iter([])]
+#    params['JetInputs_Pz'] = [ak.from_iter([])]
+#    # event 1  # just one particle should still work
+#    params['X'] += [ak.from_iter([0.])]
+#    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(1))]
+#    params['JetInputs_Energy'] += [ak.from_iter([30.])]
+#    params['JetInputs_Px'] += [ak.from_iter([3.])]
+#    params['JetInputs_Py'] += [ak.from_iter([3.])]
+#    params['JetInputs_Pz'] += [ak.from_iter([3.])]
+#    # event 2  # two totally identical particles
+#    params['X'] += [ak.from_iter([0., 0.])]
+#    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(2))]
+#    params['JetInputs_Energy'] += [ak.from_iter([30., 30.])]
+#    params['JetInputs_Px'] += [ak.from_iter([3., 3.])]
+#    params['JetInputs_Py'] += [ak.from_iter([3., 3.])]
+#    params['JetInputs_Pz'] += [ak.from_iter([3., 3.])]
+#    # event 3  # two totally seperated particles should get cut off by distance
+#    params['X'] += [ak.from_iter([0., 0.])]
+#    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(2))]
+#    params['JetInputs_Energy'] += [ak.from_iter([30., 40.])]
+#    params['JetInputs_Px'] += [ak.from_iter([3., 3.])]
+#    params['JetInputs_Py'] += [ak.from_iter([3., -3.])]
+#    params['JetInputs_Pz'] += [ak.from_iter([3., -3.])]
+#    # event 4 particles progressivly futher apart
+#    params['X'] += [ak.from_iter(np.arange(6).astype(float))]
+#    params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(6))]
+#    params['JetInputs_Energy'] += [ak.from_iter(np.arange(6)*50. + 1.)]
+#    params['JetInputs_Px'] += [ak.from_iter(np.arange(6.))]
+#    params['JetInputs_Py'] += [ak.from_iter(np.arange(6., 0., -1.))]
+#    params['JetInputs_Pz'] += [ak.from_iter(np.arange(6)*5.)]
+#    with TempTestDir("tst") as dir_name:
+#        eventWise = Components.EventWise(os.path.join(dir_name, "tmp.parquet"))
+#        eventWise.append(**params)
+#        Components.add_phi(eventWise, "JetInputs")
+#        Components.add_PT(eventWise, "JetInputs")
+#        Components.add_rapidity(eventWise, "JetInputs")
+#        # first try no cutoff
+#        eventWise.selected_event = None
+#        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
+#                          PhyDistance='angular',
+#                          CutoffDistance=None, CutoffKNN=None)
+#        is_linked, percent_sparcity = ParameterInvestigation.get_linked(eventWise, jet_params)
+#        expected_sparsity = [np.nan, 0., 0., 0., 0.]
+#        tst.assert_allclose(percent_sparcity, expected_sparsity)
+#        for linked in is_linked:
+#            assert np.all(linked)
+#        # now try a v small distance cutoff
+#        eventWise.selected_event = None
+#        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
+#                          PhyDistance='angular',
+#                          CutoffDistance=0.1, CutoffKNN=None)
+#        is_linked, percent_sparcity = ParameterInvestigation.get_linked(eventWise, jet_params)
+#        expected_sparsity = [np.nan, 0., 0., .5, 5/6]
+#        tst.assert_allclose(percent_sparcity, expected_sparsity)
+#        assert len(is_linked[0]) == 0.
+#        assert np.all(is_linked[1].flatten() == np.array([True]))
+#        assert np.all(is_linked[2].flatten() == np.array([True]*4))
+#        assert np.all(is_linked[3] == np.array([[True, False], [False, True]]))
+#        # now two nearest neighbours
+#        eventWise.selected_event = None
+#        jet_params = dict(ExpofPTPosition='input', ExpofPTMultiplier=0.,
+#                          PhyDistance='angular',
+#                          CutoffKNN=2, CutoffDistance=None)
+#        is_linked, percent_sparcity = ParameterInvestigation.get_linked(eventWise, jet_params)
+#        expected4 = np.array([[True, True, True, False, False, False],
+#                              [True, True, True, False, False, False],
+#                              [True, True, True, True, False, False],
+#                              [False, False, True, True, True, True],
+#                              [False, False, False, True, True, True],
+#                              [False, False, False, True, True, True]])
+#        expected_sparsity = [np.nan, 0., 0., 0., np.sum(~expected4)/(6*6)]
+#        tst.assert_allclose(percent_sparcity, expected_sparsity)
+#        assert len(is_linked[0]) == 0.
+#        assert np.all(is_linked[1].flatten() == np.array([True]))
+#        assert np.all(is_linked[2].flatten() == np.array([True]*4))
+#        assert np.all(is_linked[3].flatten() == np.array([True]*4))
+#        assert np.all(is_linked[4] == expected4)
+#
+#
+#def test_get_isolated():
+#    is_linked = []
+#    labels = []
+#    expected_isolated = []
+#    expected_percent = []
+#    # 0 should not choke on a n empty set
+#    empty = np.array([], dtype=bool).reshape((0, 0))
+#    is_linked.append(empty)
+#    labels.append(empty)
+#    expected_isolated.append(empty.flatten())
+#    expected_percent.append(np.nan)
+#    # 1 one particle
+#    is_linked.append(np.array([[True]]))
+#    labels.append(np.array([[True]]))
+#    expected_isolated.append(np.array([False]))
+#    expected_percent.append(0.)
+#    # 2 if it's not labeled it shouldn't matter if it's linked
+#    is_linked.append(np.array([[False]]))
+#    labels.append(np.array([[False]]))
+#    expected_isolated.append(np.array([False]))
+#    expected_percent.append(np.nan)
+#    # 3 if it's labeled and not linked to itself then it is isolated
+#    is_linked.append(np.array([[False]]))
+#    labels.append(np.array([[True]]))
+#    expected_isolated.append(np.array([True]))
+#    expected_percent.append(1.)
+#    # 4 two particles
+#    is_linked.append(np.array([[True, True],
+#                               [True, True]]))
+#    labels.append(np.array([[True, True],
+#                            [True, True]]))
+#    expected_isolated.append(np.array([False, False]))
+#    expected_percent.append(0.)
+#    # 5 not linked
+#    is_linked.append(np.array([[True, False],
+#                               [False, True]]))
+#    labels.append(np.array([[True, True],
+#                            [True, True]]))
+#    expected_isolated.append(np.array([True, True]))
+#    expected_percent.append(1.)
+#    # 6 not linked, only one in b jet
+#    is_linked.append(np.array([[True, False],
+#                               [False, True]]))
+#    labels.append(np.array([[False, False],
+#                            [False, True]]))
+#    expected_isolated.append(np.array([False, False]))
+#    expected_percent.append(0.)
+#    # 7 not linked, not in b jet
+#    is_linked.append(np.array([[True, False],
+#                               [False, True]]))
+#    labels.append(np.array([[False, False],
+#                            [False, False]]))
+#    expected_isolated.append(np.array([False, False]))
+#    expected_percent.append(np.nan)
+#    # 8 not labeled
+#    is_linked.append(np.array([[True, True],
+#                               [True, True]]))
+#    labels.append(np.array([[False, False],
+#                            [False, False]]))
+#    expected_isolated.append(np.array([False, False]))
+#    expected_percent.append(np.nan)
+#    # 9 complex event
+#    is_linked.append(np.array([[True, True, False],
+#                               [True, True, False],
+#                               [False, False, True]]))
+#    labels.append(np.array([[False, False, False],
+#                            [False, True, True],
+#                            [False, True, True]]))
+#    expected_isolated.append(np.array([False, True, True]))
+#    expected_percent.append(1.)
+#    # 10 complex event 2
+#    is_linked.append(np.array([[True, True, False],
+#                               [True, True, False],
+#                               [False, False, True]]))
+#    labels.append(np.array([[True, True, False],
+#                            [True, True, True],
+#                            [False, True, True]]))
+#    expected_isolated.append(np.array([False, False, True]))
+#    expected_percent.append(1/3)
+#    found = ParameterInvestigation.get_isolated(is_linked, labels)
+#    for i, (found_isolated, found_percent) in enumerate(zip(*found)):
+#        tst.assert_allclose(found_isolated, expected_isolated[i], err_msg=f"isolated {i} not as exspected")
+#        tst.assert_allclose(found_percent, expected_percent[i], err_msg=f"percent {i} not as exspected")
+#
     
 
 

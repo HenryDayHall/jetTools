@@ -46,10 +46,7 @@ JetInputs_Px                 constructed   per_jetinput  Px to be used by jet cl
 JetInputs_Py                 constructed   per_jetinput  Py to be used by jet clustering
 JetInputs_Pz                 constructed   per_jetinput  Pz to be used by jet clustering
 ~~~~~~
-FastJet_size                 constructed   per_jet       Number of particles in the jet
-FastJet_DeltaRs              constructed   per_jet       DeltaR parameter used to construct the jet
-FastJet_ExponentMulti        constructed   per_jet       -1 = antikt, 1= kt, 0 = cambridge aachen
-FastJet_RootInputIdx         constructed   per_jet       InputIdx of the pseudojet that remains after clustering
+FastJet_ExpofPTInput         constructed   per_jet       -1 = antikt, 1= kt, 0 = cambridge aachen
 ~~~~~~
 FastJet_PT                   constructed   per_pseudojet PT of this pseudojet
 FastJet_Rapidity             constructed   per_pseudojet Rapidity of this pseudojet
@@ -58,8 +55,8 @@ FastJet_Energy               constructed   per_pseudojet Energy of this pseudoje
 FastJet_Px                   constructed   per_pseudojet Px of this pseudojet
 FastJet_Py                   constructed   per_pseudojet Py of this pseudojet
 FastJet_Pz                   constructed   per_pseudojet Pz of this pseudojet
-FastJet_InputIdx             constructed   per_pseudojet Id assigned to pseudojet, if this pseudojet is not a combined object this corresponds to the index of the JetInput used to create it
-FastJet_Parent               constructed   per_pseudojet Parent of this pseudojet as a InputIdx, -1 if no parent
-FastJet_Child1               constructed   per_pseudojet Child1 of this pseudojet as a InputIdx, -1 if no child
-FastJet_Child2               constructed   per_pseudojet Child2 of this pseudojet as a InputIdx, -1 if no child
+FastJet_Label             constructed   per_pseudojet Id assigned to pseudojet, if this pseudojet is not a combined object this corresponds to the index of the JetInput used to create it
+FastJet_Parent               constructed   per_pseudojet Parent of this pseudojet as a Label, -1 if no parent
+FastJet_Child1               constructed   per_pseudojet Child1 of this pseudojet as a Label, -1 if no child
+FastJet_Child2               constructed   per_pseudojet Child2 of this pseudojet as a Label, -1 if no child
 FastJet_Rank                 constructed   per_pseudojet rank of this pseudojet

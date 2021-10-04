@@ -27,7 +27,7 @@ def discribe_jet(eventWise=None, jet_name=None, properties_dict=None, ax=None, f
 
     """
     if eventWise is not None:
-        eventWise.selected_index = None
+        eventWise.selected_event = None
     create_ax = ax is None
     if create_ax:
         fig, (ax, ax2) = plt.subplots(1, 2)
@@ -43,7 +43,7 @@ def discribe_jet(eventWise=None, jet_name=None, properties_dict=None, ax=None, f
             score_starts = ["Ave", "Seperate", "Quality"]
             properties_dict = {name: value for name, value in properties_dict.items()
                                if not np.any([name.startswith(s) for s in score_starts])}
-        text += f"In file {eventWise.save_name}\n"
+        text += f"In file {eventWise.file_name}\n"
     elif properties_dict is not None:
         jet_name = properties_dict.get('jet_name', jet_name)
         if jet_name is None:
@@ -184,6 +184,31 @@ def label_scatter(x, y, labels, s=None, c=None, **kwargs):
     if kwargs.get('add_points', False):
         ax.scatter(x, y, s=s, c=c, **kwargs)
 
+
+def fix_axis_scaling(ax, symmetric=False, equal=False,
+                     min_x_lim=None, min_y_lim=None):
+    x_lim = list(ax.get_xlim())
+    y_lim = list(ax.get_ylim())
+    if min_x_lim is not None:
+        if x_lim[0] > min_x_lim[0]:
+            x_lim[0] = min_x_lim[0]
+        if x_lim[1] < min_x_lim[1]:
+            x_lim[1] = min_x_lim[1]
+    if min_y_lim is not None:
+        if y_lim[0] > min_y_lim[0]:
+            y_lim[0] = min_y_lim[0]
+        if y_lim[1] < min_y_lim[1]:
+            y_lim[1] = min_y_lim[1]
+    if symmetric:
+        x_abs = max(-x_lim[0], x_lim[1])
+        x_lim = [-x_abs, x_abs]
+        y_abs = max(-y_lim[0], y_lim[1])
+        y_lim = [-y_abs, y_abs]
+    ax.set_xlim(*x_lim)
+    ax.set_ylim(*y_lim)
+    if equal:
+        ax.axis('equal')
+    return x_lim, y_lim
 
 
 

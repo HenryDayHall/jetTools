@@ -7,18 +7,28 @@ import os
 import collections
 from matplotlib import pyplot as plt
 import numpy as np
-import awkward
+import awkward as ak
 import scipy.spatial, scipy.stats
 
 
-def subsample_dissdiff(data1, data2, diff_function, n_subsamples=3):
+def subsample_dissdiff(data1, data2, diff_function, n_subsamples=10):
     # start be making subsamples
     n_subsamples = int(np.min([len(data1)/5, len(data2)/5, n_subsamples]))
+    sample_size = int(min(len(data1)/n_subsamples, 5))
     sub_sum = 0
-    for split_point in np.linspace(0, len(data1), n_subsamples, dtype=int)[1:-1]:
-        sub_sum += diff_function(data1[:split_point], data1[split_point:])
-    for split_point in np.linspace(0, len(data2), n_subsamples, dtype=int)[1:-1]:
-        sub_sum += diff_function(data2[:split_point], data2[split_point:])
+    all_indices1 = list(range(len(data1)))
+    all_indices2 = list(range(len(data2)))
+    for _ in range(n_subsamples):
+        idx1a = np.random.choice(all_indices1, sample_size)
+        idx1b = np.random.choice(all_indices1, sample_size)
+        sub_sum += diff_function(data1[idx1a], data1[idx1b])
+        idx2a = np.random.choice(all_indices2, sample_size)
+        idx2b = np.random.choice(all_indices2, sample_size)
+        sub_sum += diff_function(data2[idx2a], data2[idx2b])
+    #for split_point in np.linspace(0, len(data1), n_subsamples, dtype=int)[1:-1]:
+    #    sub_sum += diff_function(data1[:split_point], data1[split_point:])
+    #for split_point in np.linspace(0, len(data2), n_subsamples, dtype=int)[1:-1]:
+    #    sub_sum += diff_function(data2[:split_point], data2[split_point:])
     dissdiff = 2*n_subsamples*diff_function(data1, data2)/sub_sum
     return dissdiff
 
@@ -48,11 +58,13 @@ def probablility_vectors(data1, data2, bins=20):
     
 
 def jensen_shannon(data1, data2):
+    data1, data2 = ak.flatten(data1), ak.flatten(data2)
     probs1, probs2 = probablility_vectors(data1, data2)
     return scipy.spatial.distance.jensenshannon(probs1, probs2), None
 
 
 def kullback_Leibler(data1, data2):
+    data1, data2 = ak.flatten(data1), ak.flatten(data2)
     probs1, probs2 = probablility_vectors(data1, data2)
     return scipy.stats.entropy(probs1, probs2), None
 
@@ -64,7 +76,7 @@ metric_names = {'js': 'Jensen-Shannon', 'kl': 'Kullback-Leibler',
                 'es': 'Epps-Singleton',
                 'ks': "Kolmogrov-Smirnov"}
 
-def calculate_dissdiff_values(path1, path2, save_name=None, metric_name='js'):
+def calculate_dissdiff_values(path1, path2, file_name=None, metric_name='js'):
     eventWise1 = Components.EventWise.from_file(path1)
     jet_names = FormJets.get_jet_names(eventWise1)
     dissdiff_values = {}
@@ -78,8 +90,8 @@ def calculate_dissdiff_values(path1, path2, save_name=None, metric_name='js'):
         contents = [jet_name + end for end in desired_endings
                     if jet_name + end in eventWise1.columns]
         for content in contents:
-            data1 = getattr(eventWise1, content).flatten()
-            data2 = getattr(eventWise2, content).flatten()
+            data1 = ak.flatten(getattr(eventWise1, content))
+            data2 = ak.flatten(getattr(eventWise2, content))
             # remove nans
             data1 = data1[np.isfinite(data1)]
             data2 = data2[np.isfinite(data2)]
@@ -89,11 +101,11 @@ def calculate_dissdiff_values(path1, path2, save_name=None, metric_name='js'):
                 dissdiff_values[content] = metric(data1, data2)[0]
             except ZeroDivisionError:
                 pass
-    if save_name is None:
-        name1 = eventWise1.save_name[:-5].replace('_', '')
-        name2 = eventWise2.save_name[:-5].replace('_', '')
-        save_name = f"IRC_meta_dicts/{metric_name}_{name1}_{name2}.txt"
-    with open(save_name, 'w') as save_file:
+    if file_name is None:
+        name1 = eventWise1.file_name[:-5].replace('_', '')
+        name2 = eventWise2.file_name[:-5].replace('_', '')
+        file_name = f"IRC_meta_dicts/{metric_name}_{name1}_{name2}.txt"
+    with open(file_name, 'w') as save_file:
         save_file.write(str(dissdiff_values))
     return dissdiff_values
 
@@ -193,7 +205,7 @@ def get_low_pt_mask(eventWise, jet_name=None, low_pt=10.):
         # no idea why this won't work
         #low_pt_mask = getattr(eventWise, jet_name + "_PT")[jet_roots] < low_pt
         jet_pt = getattr(eventWise, jet_name + "_PT")
-        root_pt = awkward.fromiter([pt[root] for pt, root in zip(jet_pt, jet_roots)])
+        root_pt = ak.from_iter([pt[root] for pt, root in zip(jet_pt, jet_roots)])
         low_pt_mask = root_pt < low_pt
     return low_pt_mask, jet_roots, root_pt
 
@@ -205,14 +217,17 @@ def append_flat_IRC_variables(eventWise, jet_name=None, append=False):
         jet_str = jet_name
     # jet mass
     new_content = {}
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     jet_roots = getattr(eventWise, jet_name + "_Parent") == -1
-    pts = awkward.fromiter([p[r] for p, r in 
-                            zip(getattr(eventWise, jet_name + "_PT"), jet_roots)]).flatten()
-    pzs = awkward.fromiter([p[r] for p, r in 
-                            zip(getattr(eventWise, jet_name + "_Pz"), jet_roots)]).flatten()
-    es = awkward.fromiter([e[r] for e, r in 
-                           zip(getattr(eventWise, jet_name + "_Energy"), jet_roots)]).flatten()
+    pts = ak.from_iter([pp for p, r in 
+                        zip(getattr(eventWise, jet_name + "_PT"), jet_roots)
+                        for pp in p[r]])
+    pzs = ak.from_iter([pp for p, r in 
+                        zip(getattr(eventWise, jet_name + "_Pz"), jet_roots)
+                        for pp in p[r]])
+    es = ak.from_iter([ee for e, r in 
+                       zip(getattr(eventWise, jet_name + "_Energy"), jet_roots)
+                       for ee in e[r]])
     values = np.sqrt(es**2 - pts**2 - pzs**2)
     new_content[jet_str + "IRC_JetMass"] = values
     if append:
@@ -223,7 +238,7 @@ def append_flat_IRC_variables(eventWise, jet_name=None, append=False):
 
 def awkward_to_2d(array, depth=1):
     for _ in range(depth):
-        array = array.flatten()
+        array = ak.flatten(array)
     return np.array(array.tolist()).reshape((-1, 1))
 
 
@@ -241,18 +256,18 @@ def append_pairwise_IRC_variables(eventWise, jet_name=None, append=False):
         angles = [1-scipy.spatial.distance.pdist(np.stack((px, py)).T, metric='cosine')
                   for px, py in
                   zip(eventWise.Px[eventWise.Is_leaf], eventWise.Py[eventWise.Is_leaf])]
-        values = awkward.fromiter([angle*pt for angle, pt in zip(angles, pts)])
+        values = ak.from_iter([angle*pt for angle, pt in zip(angles, pts)])
     else:
         jet_pxs = getattr(eventWise, jet_name + "_Px")
         jet_pys = getattr(eventWise, jet_name + "_Py")
         jet_pts = getattr(eventWise, jet_name + "_PT")
-        pts = [scipy.spatial.distance.pdist(event.flatten().reshape((-1, 1)), metric=min)
+        pts = [scipy.spatial.distance.pdist(ak.flatten(event).reshape((-1, 1)), metric=min)
                for event in jet_pts]
-        angles = [1-scipy.spatial.distance.pdist(np.stack((px.flatten(), py.flatten())).T,
+        angles = [1-scipy.spatial.distance.pdist(np.stack((ak.flatten(px), ak.flatten(py))).T,
                                                  metric='cosine')
                   for px, py in zip(jet_pxs, jet_pys)]
-        values = awkward.fromiter([angle*pt for angle, pt in zip(angles, pts)])
-    values = awkward.fromiter(values).flatten().tolist()
+        values = ak.from_iter([angle*pt for angle, pt in zip(angles, pts)])
+    values = ak.flatten(ak.from_iter(values)).tolist()
     new_content[jet_str + "IRC_relativePT"] = values
     # delta R
     if jet_name is None:
@@ -262,7 +277,7 @@ def append_pairwise_IRC_variables(eventWise, jet_name=None, append=False):
         jet_rapidity = getattr(eventWise, jet_name + "_Rapidity")
         rapidity = [scipy.spatial.distance.pdist(awkward_to_2d(rap[root])) for rap, root in
                     zip(jet_rapidity, jet_roots)]
-    rapidity = awkward.fromiter(rapidity)
+    rapidity = ak.from_iter(rapidity)
     if jet_name is None:
         phi = [scipy.spatial.distance.pdist(awkward_to_2d(event), metric=Components.angular_distance)
                for event in
@@ -272,9 +287,9 @@ def append_pairwise_IRC_variables(eventWise, jet_name=None, append=False):
         phi = [scipy.spatial.distance.pdist(awkward_to_2d(ph[root]), metric=Components.angular_distance)
                for ph, root in
                zip(jet_phi, jet_roots)]
-    phi = awkward.fromiter(phi)
-    values = np.sqrt(awkward.fromiter(rapidity)**2 + awkward.fromiter(phi)**2)
-    values = values.flatten().tolist()
+    phi = ak.from_iter(phi)
+    values = np.sqrt(ak.from_iter(rapidity)**2 + ak.from_iter(phi)**2)
+    values = ak.flatten(values).tolist()
     new_content[jet_str + "IRC_DeltaR"] = values
     if append:
         eventWise.append(**new_content)
@@ -295,7 +310,7 @@ def append_all(path, end_time, overwrite=False):
         if found and not overwrite:
             continue
         if (i+1) % 10 == 0:  # reload to preserve ram
-            new_content = {key: awkward.fromiter(value) for key, value in new_content.items()}
+            new_content = {key: ak.from_iter(value) for key, value in new_content.items()}
             eventWise.append(**new_content)
             new_content = {}
             eventWise = Components.EventWise.from_file(path)
@@ -306,9 +321,9 @@ def append_all(path, end_time, overwrite=False):
         #new_content.update(new_c)
         new_c = append_flat_IRC_variables(eventWise, jet_name)
         new_content.update(new_c)
-    new_content = {key: awkward.fromiter(value) for key, value in new_content.items()}
+    new_content = {key: ak.from_iter(value) for key, value in new_content.items()}
     eventWise.append(**new_content)
-    print(f"\nDone {eventWise.save_name}\n", flush=True)
+    print(f"\nDone {eventWise.file_name}\n", flush=True)
 
 
 def multiprocess_append(eventWise_paths, end_time, overwrite=False, leave_one_free=True):
@@ -357,7 +372,7 @@ def multiprocess_append(eventWise_paths, end_time, overwrite=False, leave_one_fr
 
 
 def plot_catagory(eventWises, jet_name, ax_arr=None):
-    eventWise_name = ["NLO" if 'nlo' in eventWise.save_name.lower() else "LO"
+    eventWise_name = ["NLO" if 'nlo' in eventWise.file_name.lower() else "LO"
                       for eventWise in eventWises]
     desired_endings = ["IRC_JetMass"]
     # make the axis
@@ -374,9 +389,9 @@ def plot_catagory(eventWises, jet_name, ax_arr=None):
     for end in desired_endings:
         name = jet_name + end
         variable_name = end[4:]
-        values = [getattr(eventWise, name).flatten().tolist() for eventWise in eventWises]
+        values = [ak.flatten(getattr(eventWise, name)).tolist() for eventWise in eventWises]
         if end == "IRC_relativePT":
-            values = np.log(np.abs(awkward.fromiter(values)))
+            values = np.log(np.abs(ak.from_iter(values)))
             variable_name = "log(|relativePT|)"
         ax = ax_list.pop()
         bins = 30
@@ -423,7 +438,7 @@ def ordered_counts_comparison(eventWise1, eventWise2, ax=None, cbar=False):
         ax = plt.gca()
     pt1 = np.fromiter((np.sum(leaves) for leaves in eventWise1.Is_leaf), dtype=float)
     pt2 = np.fromiter((np.sum(leaves) for leaves in eventWise2.Is_leaf), dtype=float)
-    plot_comparison("counts", eventWise1.save_name[:-5], eventWise2.save_name[:-5], pt1, pt2, ax, cbar)
+    plot_comparison("counts", eventWise1.file_name[:-5], eventWise2.file_name[:-5], pt1, pt2, ax, cbar)
 
 
 def ordered_pt_comparison(eventWise1, eventWise2, ax=None, cbar=False):
@@ -432,7 +447,7 @@ def ordered_pt_comparison(eventWise1, eventWise2, ax=None, cbar=False):
         ax = plt.gca()
     pt1 = np.fromiter((np.mean(evt[leaves]) for evt, leaves in zip(eventWise1.PT, eventWise1.Is_leaf)), dtype=float)
     pt2 = np.fromiter((np.mean(evt[leaves]) for evt, leaves in zip(eventWise2.PT, eventWise2.Is_leaf)), dtype=float)
-    plot_comparison("PT", eventWise1.save_name[:-5], eventWise2.save_name[:-5], pt1, pt2, ax, cbar)
+    plot_comparison("PT", eventWise1.file_name[:-5], eventWise2.file_name[:-5], pt1, pt2, ax, cbar)
 
 
 def ordered_rapidity_comparison(eventWise1, eventWise2, ax=None, cbar=False):
@@ -441,15 +456,15 @@ def ordered_rapidity_comparison(eventWise1, eventWise2, ax=None, cbar=False):
         ax = plt.gca()
     rap1 = np.fromiter((np.mean(evt[leaves]) for evt, leaves in zip(eventWise1.Rapidity, eventWise1.Is_leaf)), dtype=float)
     rap2 = np.fromiter((np.mean(evt[leaves]) for evt, leaves in zip(eventWise2.Rapidity, eventWise2.Is_leaf)), dtype=float)
-    plot_comparison("Rapidity", eventWise1.save_name[:-5], eventWise2.save_name[:-5], rap1, rap2, ax, cbar)
+    plot_comparison("Rapidity", eventWise1.file_name[:-5], eventWise2.file_name[:-5], rap1, rap2, ax, cbar)
 
 
 def ordered_pid_comparison(eventWise1, eventWise2, ax=None, cbar=False):
     if ax is None:
         cbar = True
         ax = plt.gca()
-    flat_pids1 = eventWise1.MCPID.flatten()
-    flat_pids2 = eventWise2.MCPID.flatten()
+    flat_pids1 = ak.flatten(eventWise1.MCPID)
+    flat_pids2 = ak.flatten(eventWise2.MCPID)
     all_mcpids = sorted(set(flat_pids1).union(flat_pids2))
     # we only wish to consider th emost common particles
     counts = collections.Counter(flat_pids1)

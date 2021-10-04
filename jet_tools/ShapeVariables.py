@@ -6,7 +6,7 @@ import numpy as np
 #from ipdb import set_trace as st
 from jet_tools.stefano_shapes import shape as stefano
 from jet_tools import TrueTag, Constants, PlottingTools, Components
-import awkward
+import awkward as ak
 from matplotlib import pyplot as plt
 
 
@@ -303,7 +303,7 @@ def shape(energies, pxs, pys, pzs):
     
     """
     if len(energies) > 1 and len(energies) < 5:
-        return stefano.shape(energies, pxs, pys, pzs, my_dir="./src/stefano_shapes/")
+        return stefano.shape(energies, pxs, pys, pzs, my_dir="./jet_tools/stefano_shapes/")
     return None
 
 
@@ -332,8 +332,8 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
     
     """
     # name the vaiables to be cut on
-    inputidx_name = jet_name + "_InputIdx"
-    rootinputidx_name = jet_name+"_RootInputIdx"
+    inputidx_name = jet_name + "_Label"
+    parent_name = jet_name + "_Parent"
     # check this jet is tagged in this event
     if jet_pt_cut is None or tag_before_pt_cut:
         name_tags = jet_name + "_Tags"
@@ -358,7 +358,7 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
                    'Spherocity']
     append_names = {shape: jet_name + "_" + shape.replace(' ', '').replace('_', '').capitalize()
                     for shape in shape_names}
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     #content = {name: list(getattr(eventWise, name, []))
     #           for name in append_names.values()}
     content = {name: []
@@ -379,17 +379,18 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
     for event_n in range(start_point, end_point):
         if event_n % 10 == 0 and not silent:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         # select the jets that have been tagged
         jet_idx = [i for i, tags in enumerate(getattr(eventWise, name_tags))
                    if len(tags)>0]
         # Fortranwe cna ony work with events with at least two but less that 5 jets
         #if len(jet_idx) > 1 and len(jet_idx) < 5:
         if len(jet_idx) > 1:
-            jet_px = eventWise.match_indices(jet_name + "_Px", rootinputidx_name, inputidx_name).flatten()[jet_idx]
-            jet_py = eventWise.match_indices(jet_name + "_Py", rootinputidx_name, inputidx_name).flatten()[jet_idx]
-            jet_pz = eventWise.match_indices(jet_name + "_Pz", rootinputidx_name, inputidx_name).flatten()[jet_idx]
-            jet_e = eventWise.match_indices(jet_name + "_Energy", rootinputidx_name, inputidx_name).flatten()[jet_idx]
+            jet_roots = getattr(eventWise, parent_name) == -1
+            jet_e = ak.flatten(getattr(eventWise, jet_name + "_Energy")[jet_roots])[jet_idx]
+            jet_px = ak.flatten(getattr(eventWise, jet_name + "_Px")[jet_roots])[jet_idx]
+            jet_py = ak.flatten(getattr(eventWise, jet_name + "_Py")[jet_roots])[jet_idx]
+            jet_pz = ak.flatten(getattr(eventWise, jet_name + "_Pz")[jet_roots])[jet_idx]
             #call, shape_dict = shape(jet_e, jet_px, jet_py, jet_pz)
             #report = f"INPUT {call} OUTPUT {shape_dict}\n"
             #if shape_dict["thrust"] > 1.:
@@ -402,7 +403,7 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
         else:
             for name in content:
                 content[name].append(np.nan)
-    content = {name: awkward.fromiter(content[name]) for name in content}
+    content = {name: ak.from_iter(content[name]) for name in content}
     eventWise.append(**content)
     #with open("jet_thrust_problems.dat", 'w') as out_file:
     #    out_file.writelines(thrust_issues)
@@ -453,7 +454,7 @@ def append_tagshapes(eventWise, batch_length=100, silent=False, jet_pt_cut='defa
         name_tag = f"Tag{int(jet_pt_cut)}"
     append_names = {shape: name_tag + shape.replace(' ', '').replace('_', '').capitalize() 
                               for shape in shape_names}
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     #content = {name: list(getattr(eventWise, name, []))
     #           for name in append_names.values()}
     content = {name: [] for name in append_names.values()}
@@ -473,7 +474,7 @@ def append_tagshapes(eventWise, batch_length=100, silent=False, jet_pt_cut='defa
     for event_n in range(start_point, end_point):
         if event_n % 10 == 0 and not silent:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         tag_idx = eventWise.TagIndex
         # there shoudl always be 4 tags
         if len(tag_idx) != 4:
@@ -493,7 +494,7 @@ def append_tagshapes(eventWise, batch_length=100, silent=False, jet_pt_cut='defa
         #    hjm_issues.append(report)
         for name in shape_dict:
             content[append_names[name]].append(shape_dict[name])
-    content = {name: awkward.fromiter(content[name]) for name in content}
+    content = {name: ak.from_iter(content[name]) for name in content}
     eventWise.append(**content)
     #with open("tag_thrust_problems.dat", 'w') as out_file:
     #    out_file.writelines(thrust_issues)
@@ -528,7 +529,7 @@ def plot_shapevars(eventWise, jet_name=None, jet_pt_cut=None, save=False):
 
     
     """
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     shape_names = ['thrust', 'oblateness', 'sphericity',
                    'heavy_jet_mass2', 'light_jet_mass2',
                    'difference_jet_mass2', 'alpanarity',
@@ -542,7 +543,7 @@ def plot_shapevars(eventWise, jet_name=None, jet_pt_cut=None, save=False):
     n_cols = int(np.sqrt(len(append_names)))
     n_rows = int(np.ceil(len(append_names)/n_cols))
     fig, axarry = plt.subplots(n_rows, n_cols)
-    axarry = axarry.flatten()
+    axarry = ak.flatten(axarry)
     if jet_pt_cut is None:
         name_tag = "Tag"
     else:

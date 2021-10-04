@@ -2,7 +2,7 @@ from numpy import testing as tst
 import numpy as np
 from jet_tools import ReadHepmc, PDGNames
 from test.tools import generic_equality_comp, TempTestDir, data_dir
-#from ipdb import set_trace as st
+import jet_tools
 import os
 # overall momentum is conserved, but internal to the particle shower it isn't conserved
 
@@ -13,7 +13,7 @@ def void_test_ReadHepmc():
     idents = PDGNames.Identities()
     all_ids = set(idents.particle_data[:, idents.columns["id"]])
     for event_n in range(n_events):  # loop over out selection of events
-        hepmc.selected_index = event_n
+        hepmc.selected_event = event_n
         # sanity checks on the components
         assert hepmc.Event_n == event_n
         # check the beam particles
@@ -103,7 +103,7 @@ def void_test_ReadHepmc2():
     mom_diff = []
     all_ids = set(idents.particle_data[:, idents.columns["id"]])
     for event_n in range(n_events):  # loop over out selection of events
-        hepmc.selected_index = event_n
+        hepmc.selected_event = event_n
         # sanity checks on the components
         assert hepmc.Event_n == event_n
         # check the beam particles
@@ -170,15 +170,15 @@ def test_ReadHepmc():
     idents = PDGNames.Identities()
     all_ids = set(idents.particle_data[:, idents.columns["id"]])
     for event_n in range(n_events):  # loop over out selection of events
-        hepmc1.selected_index = event_n
+        hepmc1.selected_event = event_n
         # sanity checks on the components
         assert hepmc1.Event_n == event_n
         # again for the other one
         check_event_consistancy(hepmc1, all_ids)
         try:
-            hepmc2.selected_index = event_n
+            hepmc2.selected_event = event_n
             assert hepmc2.Event_n == event_n + 1
-        except IndexError:
+        except (IndexError, ValueError):
             assert event_n + start2 == n_events
             continue  # reach the end of 1
         check_event_consistancy(hepmc2, all_ids)
@@ -235,7 +235,7 @@ def check_lines():
     hepmc_file = os.path.join(data_dir, "mini.hepmc")
     n_events = 1
     hepmc = ReadHepmc.Hepmc(hepmc_file, 0, n_events)
-    hepmc.selected_index = 0
+    hepmc.selected_event = 0
     for particle in particles:
         index = np.where(hepmc.Particle_barcode == particle['barcode'])[0][0]
         assert particle['Start_vertex_barcode'] == hepmc.Start_vertex_barcode[index]

@@ -5,7 +5,7 @@ import gzip
 import collections
 #from ipdb import set_trace as st
 import numpy as np
-import awkward
+import awkward as ak
 
 from jet_tools import Components, InputTools
 
@@ -43,11 +43,10 @@ class Hepmc(Components.EventWise):
                             int, float, float,
                             int, int, int, int]  # cannot include the list of flow codes
                             # so do't include anythng after them
-    def __init__(self, file_name, start=0, stop=np.inf, **kwargs):
+    def __init__(self, file_path, start=0, stop=np.inf, **kwargs):
         expected_columns = Hepmc.event_information_cols + Hepmc.weight_cols + Hepmc.units_cols + \
                            Hepmc.cross_section_cols + Hepmc.vertex_cols + Hepmc.particle_cols
-        dir_name, save_name = os.path.split(file_name)
-        if 'columns' in kwargs: 
+        if 'columns' in kwargs:
             assert kwargs['columns'] == expected_columns, f'Expected; {expected_columns},'+\
                                                           f' in input; {kwargs["columns"]}'
             assert 'contents' in kwargs, 'Initilised with columns but no content.'
@@ -57,18 +56,17 @@ class Hepmc(Components.EventWise):
             # there are more but unfortunatly I cannot be bothered to add them right now
             # parse the event
             print("Parsing events")
-            self._parse_events(file_name, start, stop)
+            self._parse_events(file_path, start, stop)
             # figure out which particles created which other particles
             print("Assigning heritage")
             self._assign_heritage()
             print("Fixing column contents")
             self._fix_column_contents()
             # self.check_colour_flow()  # never worked... colour flow doesn't seem to be conserved
-            # change the savename to indicate the processing
-            save_name = save_name.split('.', 1)[0] + '_hepmc.awkd'
             kwargs["columns"] = self.columns
             kwargs["contents"] = self.prepared_contents
-        super().__init__(file_name, **kwargs)
+        file_path += Components.EventWise.FILE_EXTENTION
+        super().__init__(file_path, **kwargs)
         self.n_particles = sum([len(evt) for evt in self.Particle_barcode])
         self.n_vertices = sum([len(evt) for evt in self.Vertex_barcode])
         self.n_events = len(self.Event_n)
@@ -76,11 +74,11 @@ class Hepmc(Components.EventWise):
     def _fix_column_contents(self):
         """to be called once the collumns are filed out"""
         for name in self.prepared_contents:
-            self.prepared_contents[name] = awkward.fromiter(self.prepared_contents[name])
+            self.prepared_contents[name] = ak.from_iter(self.prepared_contents[name])
         self._loaded_contents = {}
 
     def __str__(self):
-        return f"Hepmc file {self.save_name} for event {self.Event_n[0]} to {self.Event_n[-1]}"
+        return f"Hepmc file {self.file_name} for event {self.Event_n[0]} to {self.Event_n[-1]}"
 
     def __repr__(self):
         return self.__str__()
@@ -88,9 +86,9 @@ class Hepmc(Components.EventWise):
     def _assign_heritage(self):
         """ """
         # this section requires numpy indexing on the barcodes
-        self.prepared_contents["Start_vertex_barcode"] = awkward.fromiter(self.prepared_contents["Start_vertex_barcode"])
-        self.prepared_contents["End_vertex_barcode"] = awkward.fromiter(self.prepared_contents["End_vertex_barcode"])
-        self.prepared_contents["Vertex_barcode"] = awkward.fromiter(self.prepared_contents["Vertex_barcode"])
+        self.prepared_contents["Start_vertex_barcode"] = ak.from_iter(self.prepared_contents["Start_vertex_barcode"])
+        self.prepared_contents["End_vertex_barcode"] = ak.from_iter(self.prepared_contents["End_vertex_barcode"])
+        self.prepared_contents["Vertex_barcode"] = ak.from_iter(self.prepared_contents["Vertex_barcode"])
         n_events = len(self.prepared_contents["Vertex_barcode"])
         # each event will have completely seperate heritage
         for event_index, (barcodes, start_barcodes, end_barcodes) in enumerate(zip(self.prepared_contents["Vertex_barcode"],
@@ -356,14 +354,15 @@ class Hepmc(Components.EventWise):
 def main():
     """ """
     input_file = InputTools.get_file_name("Input file? ", 'hepmc').strip()
-    new_name = InputTools.get_file_name("Output file? ", 'awkd').strip()
-    dir_name, save_name = os.path.split(input_file)
-    new_dir_name, new_save_name = os.path.split(new_name)
-    print(f"Reading {save_name}")
-    eventWise = Hepmc(dir_name, save_name, 0, 10000)
+    new_name = InputTools.get_file_name(
+        "Output file? ", Components.EventWise.FILE_EXTENTION).strip()
+    dir_name, file_name = os.path.split(input_file)
+    new_dir_name, new_file_name = os.path.split(new_name)
+    print(f"Reading {file_name}")
+    eventWise = Hepmc(dir_name, file_name, 0, 10000)
     eventWise.dir_name = new_dir_name
-    eventWise.save_name = new_save_name
-    print(f"Writing {eventWise.save_name}")
+    eventWise.file_name = new_file_name
+    print(f"Writing {eventWise.file_name}")
     eventWise.write()
 
 

@@ -1,0 +1,107 @@
+This text file will log out attempts to find an IR safe method
+
+Let's start!
+
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+First round; henry_10ghosts_check1.png
+
+Initial pass, comparing simple variations on the SpectralFull method.
+Also includes 6 types of GenKT, for reference, plus SpectralFullPaper,
+the one used in the paper.
+All other jets represent a single variation on a basic formula.
+The basic formula is;
+
+1. Calculate distance as for cambridge aachen.
+2. Calculate affinity using a_ij = exp(-d_ij^2/0.15)
+3. Apply KNN=5 to the affinity graph.
+4. Construct a symmetric laplacian, in later steps use the
+formula Z^-1/2(D-A)Z^-1/2. That is, the nodes are weighted by
+the sum of the initial affinities, rather than the current affinities
+as in the paper.
+5. Take up to 4 eigenvectors, no accounting for eigenvalue.
+6. Make the embedding space from the eigenvectors as they are, 
+no scaling with eigenvalue.
+7. Measure distance in terms of cosine of angle in embedding space.
+8. Stopping condition is distance to the 'beam particle'
+
+Each jet make a small variation to one of the steps, and the 
+name indicates it's variation.
+This is in the form "SF{Parameter_changed}{new_value}Jet"
+For example; SFPhyDistancetaxicabJet uses the taxicab distance
+for the physical space distance d_ij.
+
+This range of options indicates to me that there is no one 
+aspect of SpectralFull which can be altered to remove the effect.
+Though it is interesting to note that the effect can become very 
+subtle sometimes (only one problems in 51 events).
+This we should watch out for as it might trick us into thinking that
+a combination was IR safe.
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+First round; giorgio
+
+I have started looking at possible solution, without any good results.
+So far, I have just focused on distance's and affinity's def.
+Tried different powers of PT and log(PT).
+What I learnt from this first attempt is that it won't be that simple.
+We need to think of how these ghost particles change the ES and
+what's their role in there.
+
+Question: 'only one problems in 51 events' was considering 10ghosts?
+> Answer; yes - 10 ghosts per event, randomly placed.
+          so apparently this is enough to rule out most algorithms,
+          but probably not good enough to be sure there is no issue.
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+So far I have gone through 3 more variants.
+Spectral, SpectralKMeans and SpectralMean. 
+All these exist as classes in FormJets.py,
+but to summarise;
+
+Spectral Works using a rough update;
+- When two particles are combined, the new laplacian
+is created but instead of repeating the eigenvector calculation
+the location of the new point is found by multiplying the 
+previous eigenvector by the new row of the laplacian.
+
+SpectralKMeans creates an embedding space one time only,
+ and performs KMeans clustering in that embedding space.
+
+SpectralMean creates an embedding space one time only,
+and performs agglomerative clustering in that embedding space.
+
+All three of these were tested with varied parameter choices,
+as before for SpectralFull. None of them are IR safe.
+
+My next move is to try a slight change in when the PT factor is applied;
+I will;
+- Take a regular CA distance metric
+- Make affinities
+- Then apply the PT factor to the affinities
+   So a_{i,j} = min(pt_i, pt_j)*exp(-d_{i,j}^2/sigma)
+
+I think this should mean that a vanishing PT factor properly suppresses
+the problematic links.
+Also, collinear splitting should be scaled appropriately in the denominator
+of the NCut function
+
+Update; tried this.
+It can be done by setting ExpofPTPosition = 'affinity'
+It does not produce IR safety on it's own.
+
+Update; tried a bunch of other settings, this approach isn't leading anywhere.
+Full plot of all the things not working is henry_10ghosts_check4.png,
+and the data, including parameters is in ghost_ir_samples.parquet.
+
+Next attempt will be to create a toy model involving only 4 real particles
+and one ghost, see if I can recreate the issue in a toy.
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The best I could get so far is a 85% accuracy on 50 events with 50 ghosts each. 
+The changes that lead me there were the following:
+- min(PT_i**-2,PT_j**2) * affinity
+- reculatulation of weights every time
+- no K_nn
+- evecs are divided by eval without any beta power
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

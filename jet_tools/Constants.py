@@ -72,3 +72,5 @@ def is_numeric_class(param, permitted):
 
 dijet_mass = 40
 
+t_mass = 172.6
+W_mass = 80.4

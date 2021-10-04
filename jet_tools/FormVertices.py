@@ -1,7 +1,7 @@
 """ Create primary and secondary vertices """
 import numpy as np
 from numpy import testing as tst
-import awkward
+import awkward as ak
 ##from ipdb import set_trace as st
 from scipy.cluster import hierarchy
 import scipy.spatial
@@ -27,9 +27,9 @@ def truth_vertices(eventWise, jet_name, batch_length=np.inf):
     tag_idx_name = jet_name + "_Tags"
     tag_vertex_name = jet_name + "_TrueSecondaryVertex"
     # retreve number of events and the existing data
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(getattr(eventWise, tag_idx_name))
-    secondary_vertices = getattr(eventWise, tag_vertex_name, awkward.fromiter([]))
+    secondary_vertices = getattr(eventWise, tag_vertex_name, ak.from_iter([]))
     secondary_vertices = secondary_vertices.tolist()
     start_event = len(secondary_vertices)
     end_event = min(batch_length+start_event, n_events)
@@ -38,7 +38,7 @@ def truth_vertices(eventWise, jet_name, batch_length=np.inf):
     for event_n in range(start_event, end_event):
         if event_n % 10 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         end_bar_codes = eventWise.End_vertex_barcode
         start_bar_codes = eventWise.Start_vertex_barcode
         bar_codes = eventWise.Vertex_barcode
@@ -62,8 +62,8 @@ def truth_vertices(eventWise, jet_name, batch_length=np.inf):
                                z[vertex_indices]**2)
             assert np.all(dist_secondary2 > dist_primary2)
             vertices_here.append(vertex_indices)
-        secondary_vertices.append(awkward.fromiter(vertices_here))
-    secondary_vertices = awkward.fromiter(secondary_vertices)
+        secondary_vertices.append(ak.from_iter(vertices_here))
+    secondary_vertices = ak.from_iter(secondary_vertices)
     eventWise.append(**{tag_vertex_name: secondary_vertices})
 
 
@@ -109,7 +109,8 @@ def closest_approches(start_points, direction_vectors):
     return closest_multiples
 
 
-def distance2_midpoints(start_points, direction_vectors, closest_multiples, midpoint2_limit=900.):
+def distance2_midpoints(start_points, direction_vectors, closest_multiples,
+                        midpoint2_limit=900.):
     """
     At the point of closest approch between a set of lines
     find the distance squared between the lines and the midpoint.
@@ -170,6 +171,7 @@ def distance2_midpoints(start_points, direction_vectors, closest_multiples, midp
     midpoints[upper_triangle] = midpoints.transpose(1, 0, 2)[upper_triangle]
     return distances2, midpoints
 
+
 # for akt deltaR=0.4 this works best with threshold 0.02
 def find_vertices(eventWise, jet_name, vertex_name, batch_length=np.inf, threshold=0.02):
     """
@@ -199,19 +201,19 @@ def find_vertices(eventWise, jet_name, vertex_name, batch_length=np.inf, thresho
     """
     jet_vertex_name = f"{jet_name}_{vertex_name}Vertex"
     assignment_name = f"{jet_name}_{vertex_name}Assignment"
-    jet_inputidx_name = jet_name + "_InputIdx"
-    eventWise.selected_index = None
+    jet_inputidx_name = jet_name + "_Label"
+    eventWise.selected_event = None
     n_events = len(getattr(eventWise, jet_inputidx_name))
-    vertex_locations = getattr(eventWise, jet_vertex_name, awkward.fromiter([]))
+    vertex_locations = getattr(eventWise, jet_vertex_name, ak.from_iter([]))
     vertex_locations = vertex_locations.tolist()
-    track_assignment = getattr(eventWise, assignment_name, awkward.fromiter([]))
+    track_assignment = getattr(eventWise, assignment_name, ak.from_iter([]))
     track_assignment = track_assignment.tolist()
     start_event = len(vertex_locations)
     end_event = min(batch_length+start_event, n_events)
     for event_n in range(start_event, end_event):
         if event_n % 10 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         input_idx = getattr(eventWise, jet_inputidx_name)
         source_idx = eventWise.JetInputs_SourceIdx
         is_leaf = getattr(eventWise, jet_name + "_Child1") == -1
@@ -232,8 +234,8 @@ def find_vertices(eventWise, jet_name, vertex_name, batch_length=np.inf, thresho
             n_tracks = len(particle_idx)
             if n_tracks == 1:
                 # cannot have vertices with only one track
-                vertex_locations[-1].append(awkward.fromiter([]))
-                track_assignment[-1].append(awkward.fromiter([]))
+                vertex_locations[-1].append(ak.from_iter([]))
+                track_assignment[-1].append(ak.from_iter([]))
                 continue
             vertex_idx = np.array([np.where(bar_codes==code)[0][0]
                                    for code in start_bar_codes[particle_idx]])
@@ -274,12 +276,12 @@ def find_vertices(eventWise, jet_name, vertex_name, batch_length=np.inf, thresho
             clusters[clusters == place_holder] = primary_cid
             assignments[assignments != -1] = clusters[assignments[assignments != -1]]
             # now the lowest value assignment is the primary vertex
-            vertex_locations[-1].append(awkward.fromiter(cluster_midpoints))
-            track_assignment[-1].append(awkward.fromiter(assignments))
-        vertex_locations[-1] = awkward.fromiter(vertex_locations[-1])
-        track_assignment[-1] = awkward.fromiter(track_assignment[-1])
-    eventWise.append(**{jet_vertex_name: awkward.fromiter(vertex_locations),
-                      assignment_name: awkward.fromiter(track_assignment)})
+            vertex_locations[-1].append(ak.from_iter(cluster_midpoints))
+            track_assignment[-1].append(ak.from_iter(assignments))
+        vertex_locations[-1] = ak.from_iter(vertex_locations[-1])
+        track_assignment[-1] = ak.from_iter(track_assignment[-1])
+    eventWise.append(**{jet_vertex_name: ak.from_iter(vertex_locations),
+                      assignment_name: ak.from_iter(track_assignment)})
 
 
 def vertex_uncertanty(eventWise, jet_name, vertex_name):
@@ -305,8 +307,8 @@ def vertex_uncertanty(eventWise, jet_name, vertex_name):
     jet_vertex_name = f"{jet_name}_{vertex_name}Vertex"
     tag_vertex_name = jet_name + "_TrueSecondaryVertex"
     assignment_name = f"{jet_name}_{vertex_name}Assignment"
-    eventWise.selected_index = None
-    vertex_locations = getattr(eventWise, jet_vertex_name, awkward.fromiter([]))
+    eventWise.selected_event = None
+    vertex_locations = getattr(eventWise, jet_vertex_name, ak.from_iter([]))
     n_events = len(vertex_locations)
     track_assignment = getattr(eventWise, assignment_name)
     tag_locations = getattr(eventWise, tag_vertex_name)
@@ -336,7 +338,7 @@ def compare_vertices(eventWise, jet_name, vertex_name):
     """
     vertex_name = f"{jet_name}_{vertex_name}Vertex"
     tag_vertex_name = jet_name + "_TrueSecondaryVertex"
-    eventWise.selected_index = None
+    eventWise.selected_event = None
     n_events = len(getattr(eventWise, tag_vertex_name))
     imagined_vertices = []
     missed_vertices = []
@@ -345,7 +347,7 @@ def compare_vertices(eventWise, jet_name, vertex_name):
     for event_n in range(n_events):
         if event_n % 10 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
-        eventWise.selected_index = event_n
+        eventWise.selected_event = event_n
         x = eventWise.X
         y = eventWise.Y
         z = eventWise.Z

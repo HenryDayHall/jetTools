@@ -8,7 +8,7 @@ total_detectables = len(ew.DetectableTag_Roots.flatten().flatten())
 print(f"Total detectable Tags {total_detectables}")
 
 
-over20 = awkward.fromiter([False if not len(pt) else np.max(pt) > 20 for pt in ew.DetectableTag_PT])
+over20 = ak.from_iter([False if not len(pt) else np.max(pt) > 20 for pt in ew.DetectableTag_PT])
 num_over20 = len(ew.DetectableTag_Roots[over20].flatten().flatten())
 
 num_under20 = total_detectables - num_over20
@@ -20,7 +20,7 @@ num_under15 = len(ew.DetectableTag_Roots[over20][~sublead_over15].flatten().flat
 
 print(f"Of those with a lead jet over 20 GeV, {num_under15} have PT under 15GeV, {num_under15/total_detectables:.2%}")
 
-over2tracks = awkward.fromiter([[len(j) > 1 for j in e] for e in ew.DetectableTag_Leaves[over20][sublead_over15]])
+over2tracks = ak.from_iter([[len(j) > 1 for j in e] for e in ew.DetectableTag_Leaves[over20][sublead_over15]])
 num_under2tracks = np.sum(~over2tracks.flatten())
 
 print(f"Of those matching all PT requirements {num_under2tracks} do not have at least 2 tracks, {num_under2tracks/total_detectables:.2%}")
@@ -47,33 +47,33 @@ for i, event in enumerate(ew.DetectableTag_Roots):
             u15 += len(roots)*~keep_bundle
             over += len(roots)*keep_bundle
             possible_in_theory[-1].append([keep_bundle for _ in roots])
-possible_in_theory = awkward.fromiter(possible_in_theory)
+possible_in_theory = ak.from_iter(possible_in_theory)
 num_possible_in_thoery = np.sum(possible_in_theory.flatten().flatten())
 print(f"There are {num_possible_in_thoery} tags for which a jet could be constructed, this is from {total_detectables} which looses {u20} to the 20PT cut and {u15} to the 15PT cut")
 
-soljet_masses = np.sqrt(awkward.fromiter([[np.sum(e[i])**2-np.sum(x[i])**2 - np.sum(y[i])**2 - np.sum(z[i])**2 for i in idxs] for idxs, e, x, y, z in zip(ew.Solution, ew.Energy, ew.Px, ew.Py, ew.Pz)]))
-soljet_pts = np.sqrt(awkward.fromiter([[np.sum(x[i])**2 + np.sum(y[i])**2 - np.sum(z[i])**2 for i in idxs] for idxs, e, x, y, z in zip(ew.Solution, ew.Energy, ew.Px, ew.Py, ew.Pz)]))
+soljet_masses = np.sqrt(ak.from_iter([[np.sum(e[i])**2-np.sum(x[i])**2 - np.sum(y[i])**2 - np.sum(z[i])**2 for i in idxs] for idxs, e, x, y, z in zip(ew.Solution, ew.Energy, ew.Px, ew.Py, ew.Pz)]))
+soljet_pts = np.sqrt(ak.from_iter([[np.sum(x[i])**2 + np.sum(y[i])**2 - np.sum(z[i])**2 for i in idxs] for idxs, e, x, y, z in zip(ew.Solution, ew.Energy, ew.Px, ew.Py, ew.Pz)]))
 
 possible_roots = ew.DetectableTag_Roots[possible_in_theory]
 possible_leaves = []
 for i, event in enumerate(possible_roots):
-    ew.selected_index = i
+    ew.selected_event = i
     jetinputs = ew.JetInputs_SourceIdx
     possible_leaves.append([])
     for bundle in event:
         leaves = FormShower.descendant_idxs(ew, *bundle)
         possible_leaves[-1].append(sorted(leaves.intersection(jetinputs)))
-possible_leaves = awkward.fromiter(possible_leaves)
+possible_leaves = ak.from_iter(possible_leaves)
 
     
-ew.selected_index = None
+ew.selected_event = None
 possible_soljets = []
 for i, sol in enumerate(ew.Solution):
     possible_soljets.append([])
     leaves = set(possible_leaves[i].flatten())
     for jet in sol:
         possible_soljets[-1].append( len(leaves.intersection(jet)) > 0)
-possible_soljets = awkward.fromiter(possible_soljets)        
+possible_soljets = ak.from_iter(possible_soljets)        
 
 num_possible_soljets = np.sum(possible_soljets.flatten().flatten())
 print(f"Considering only jets that overlap with theroetically detectable tags the number of jets that may contain tag matterial is {num_possible_soljets}. This will inclue jets taht contain matterial from multiple tags and tags that have been split between jets")
@@ -83,7 +83,7 @@ root_in_soljet = []
 total_overlaps = []
 over_split = []
 for i, event in enumerate(possible_roots):
-    ew.selected_index = i
+    ew.selected_event = i
     here = []
     soljets = ew.Solution.tolist()
     for root in event.flatten():
@@ -96,7 +96,7 @@ for i, event in enumerate(possible_roots):
     while stack:
         seed = stack.pop()
         connected = np.array([len(set(seed).intersection(found_in))>0 for found_in in stack])
-        group = awkward.fromiter([seed] + [stack[i] for i in np.where(connected)[0]])
+        group = ak.from_iter([seed] + [stack[i] for i in np.where(connected)[0]])
         stack = [x for x, m in zip(stack, connected) if not m]
         jets_minus_roots = len(set(group.flatten())) - len(group)
         if jets_minus_roots>0:
@@ -104,7 +104,7 @@ for i, event in enumerate(possible_roots):
         else:
             total_overlaps[-1] -= jets_minus_roots
     root_in_soljet.append(here)
-root_in_soljet = awkward.fromiter(root_in_soljet)
+root_in_soljet = ak.from_iter(root_in_soljet)
 total_overlaps = np.array(total_overlaps)
 over_split = np.array(over_split)
 
@@ -120,8 +120,8 @@ num_soljet_over15 = np.sum(soljet_sublead_over15.flatten())
 num_soljet_under15 = num_soljet_over20 - num_soljet_over15
 print(f"Of those with a lead jet over 20 GeV, {num_soljet_under15} have PT under 15GeV, {num_soljet_under15/num_possible_soljets:.2%}")
 
-ew.selected_index = None
-soljet_tracks = awkward.fromiter([[len(i) for i in idxs] for idxs in ew.Solution])
+ew.selected_event = None
+soljet_tracks = ak.from_iter([[len(i) for i in idxs] for idxs in ew.Solution])
 soljet_enough_tracks = soljet_tracks[possible_soljets][soljet_over20][soljet_sublead_over15] > 1
 num_soljet_enough_tracks = np.sum(soljet_enough_tracks.flatten().flatten())
 num_soljet_undertracks = num_soljet_over15 - num_soljet_enough_tracks

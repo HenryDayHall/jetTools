@@ -1,7 +1,7 @@
 # some generic, unintresting imports
 import numpy as np
 import os
-from jet_tools import InputTools, FormJets, Components
+from jet_tools import InputTools, FormJets, Components, FormJetInputs
 from ipdb import set_trace # to allow interactiverty
 
 def interactive():
@@ -54,15 +54,15 @@ print("Give it a try, and press `c` then enter to continue when you are done.")
 interactive()
 
 print("As it is often desirable to work on one event at a time. "
-      "This can be done by changing eventWise.selected_index from None to the desired index.")
-print(" > eventWise.selected_index = 3")
-eventWise.selected_index = 3
+      "This can be done by changing eventWise.selected_event from None to the desired index.")
+print(" > eventWise.selected_event = 3")
+eventWise.selected_event = 3
 print(" > print(eventWise.Parents)")
 print(eventWise.Parents)
 print("Now only data from the third event is shown. "
-      "To undo this, set selected_index to None ")
-print(" > eventWise.selected_index = None")
-eventWise.selected_index = None
+      "To undo this, set selected_event to None ")
+print(" > eventWise.selected_event = None")
+eventWise.selected_event = None
 print("Give it a try, and press `c` when you are done")
 interactive()
 
@@ -71,7 +71,7 @@ print("Now a quick note on saving this format. "
       "Reading a hepmc file takes time, "
       "so it is convenient to save this format directly. "
       f"By default it will save as {new_path}.")
-print("this can be altered by changing the variable eventWise.save_name. ")
+print("this can be altered by changing the variable eventWise.file_name. ")
 print("To save the object, use the write method;")
 print(" > eventWise.write()")
 eventWise.write()
@@ -142,20 +142,18 @@ if InputTools.yesNo_question("Do you want to cluster the jets with Anti-kt? "):
         print("based on the particles that actually have been picked up by the detector.")
         print(" > filter1 = FormJets.filter_obs")
         filter1 = FormJets.filter_obs
+        print("Next, we select a filter that will remove particles with rapidity > 2.5")
+        print("(high rapidities will miss the silicon tracker)")
+        print("and PT < 0.5 (low PT is not reconstructed well enough to use)")
+        filter2 = FormJets.filter_pt_eta
+        filters = [filter1, filter2]
     else:
-        print("As there is no detector data to work on we will consider all particles that")
-        print("exist at the end of the shower.")
-        print(" > filter1 = FormJets.filter_ends")
-        filter1 = FormJets.filter_ends
-    input("press enter to continue\n...")
-    print("Next, we select a filter that will remove particles with rapidity > 2.5")
-    print("(high rapidities will miss the silicon tracker)")
-    print("and PT < 0.5 (low PT is not reconstructed well enough to use)")
-    filter2 = FormJets.filter_pt_eta
+        print("For pure HepMC data, the default settings are fine")
+        filters = None
     input("press enter to continue\n...")
     print("After applying these filters isolate the particles that can be used to form jets;")
-    print(" > FormJets.create_jetInputs(eventWise, [filter1, filter2], batch_length=np.inf)")
-    FormJets.create_jetInputs(eventWise, [filter1, filter2], batch_length=np.inf)
+    print(" > FormJetInputs.create_jetInputs(eventWise, filters, batch_length=np.inf)")
+    FormJetInputs.create_jetInputs(eventWise, filters, batch_length=np.inf)
     print("the eventwise now has various attributes that start with the word 'JetInputs_'")
     print("the clustering algorithm will look for these.")
     print(" > eventWise.JetInputs_Px")
@@ -165,17 +163,17 @@ if InputTools.yesNo_question("Do you want to cluster the jets with Anti-kt? "):
 
     print("~~ Example of clustering a single event ~~")
     print("Anti-KT, Cambridge-Aachen and KT jet clustering can all be created with")
-    print("FormJet.Traditonal which is a generalise method.")
+    print("FormJet.GeneralisedKT which is a generalise method.")
     print("To cluster a single event with Anti-KT first select the event ")
-    print(" > eventWise.selected_index = 0")
-    eventWise.selected_index = 0
-    print("Then create an object of type FormJet.Traditonal")
-    print("traditonal_jets = FormJets.Traditional(eventWise, DeltaR=0.8, ExpofPTMultiplier=-1., assign=True)")
-    traditonal_jets = FormJets.Traditional(eventWise, DeltaR=0.8, ExpofPTMultiplier=-1., assign=True)
+    print(" > eventWise.selected_event = 0")
+    eventWise.selected_event = 0
+    print("Then create an object of type FormJet.GeneralisedKT")
+    print("traditonal_jets = FormJets.GeneralisedKT(eventWise, DeltaR=0.8, ExpofPTInput=-1., assign=True)")
+    traditonal_jets = FormJets.GeneralisedKT(eventWise, DeltaR=0.8, ExpofPTInput=-1., assign=True)
     input("press enter to continue\n...")
     print("This object has clustered the event with anti-KT,")
     print("the key to this being anti-KT is the parameter ExpofPTMultiplier being -1.")
-    print("ExpofPTMultiplier equal to 0 is Cambridge-Aachen and 1 is KT.")
+    print("ExpofPTInput equal to 0 is Cambridge-Aachen and 1 is KT.")
     print("This object has some useful attributes;")
     print("This form of jet clustering puts the particles into binary trees")
     print("The form of these trees is given by the attributes")
@@ -206,20 +204,20 @@ if InputTools.yesNo_question("Do you want to cluster the jets with Anti-kt? "):
     print("It is also convenient to save the results back into the eventWise.")
     print("For this, the function FormJets.cluster_multiapply exists.")
     print("To use it, specify the clustering hyperparameters as a dict, so for anti-KT;")
-    print(" > hyperparameters = {'DeltaR': 0.8, 'ExpofPTMultiplier': -1}")
-    hyperparameters = {'DeltaR': 0.8, 'ExpofPTMultiplier': -1}
+    print(" > hyperparameters = {'DeltaR': 0.8, 'ExpofPTInput': -1}")
+    hyperparameters = {'DeltaR': 0.8, 'ExpofPTInput': -1}
     print("Then we can run this clustering")
-    print("FormJets.cluster_multiapply(eventWise, cluster_algorithm=FormJets.Traditional,")
+    print("FormJets.cluster_multiapply(eventWise, cluster_algorithm=FormJets.GeneralisedKT,")
     print("                            dict_jet_params=hyperparameters, jet_name='MyJet',")
     print("                            batch_length=np.inf)")
-    FormJets.cluster_multiapply(eventWise, cluster_algorithm=FormJets.Traditional,
+    FormJets.cluster_multiapply(eventWise, cluster_algorithm=FormJets.GeneralisedKT,
                                 dict_jet_params=hyperparameters, jet_name="MyJet",
                                 batch_length=np.inf)
     print("Now every event has been clustered with anti-KT.")
     print("The results are saved in the eventWise, and can be accessed as properties that")
     print("are named starting with <jet_name>_, so for us MyJet_")
-    print(" > eventWise.selected_index = None")
-    eventWise.selected_index = None
+    print(" > eventWise.selected_event = None")
+    eventWise.selected_event = None
     print(" > eventWise.MyJet_Parent")
     print(eventWise.MyJet_Parent)
     print("Each event is a list of lists,")
