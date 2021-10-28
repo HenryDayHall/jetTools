@@ -1039,6 +1039,60 @@ fix_newSpectralarxiv3 = {
                   'PhyDistance': 'angular',
                   }
 
+scan_newSpectralarxiv4 = {
+                        'EigenvalueLimit': [0.5, 1, 1.5, 2.],
+                    #    'Sigma': [0.05, 0.1, 0.15, 0.2],
+                        'MaxMeanDist': [1.15, 1.2, 1.25, 1.3, 1.35],
+                       }
+
+fix_newSpectralarxiv4 = {
+                  'Sigma': 0.1,
+                  'Beta': 1.,
+                  'CutoffKNN': None,
+                  #'MaxMeanDist': 1.25,
+                  'ExpofPTEmbedding': 0.,
+                  'SingularitySuppression': 0.01,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
+
+scan_newSpectralarxiv5 = {
+                    #    'EigenvalueLimit': [0.5, 1, 1.5, 2.],
+                        'Sigma': [0.05, 0.1, 0.15, 0.2],
+                        'MaxMeanDist': [1.15, 1.2, 1.25, 1.3, 1.35],
+                       }
+
+fix_newSpectralarxiv5 = {
+                  #'Sigma': 0.1,
+                  'Beta': 1.,
+                  'CutoffKNN': None,
+                  'EigenvalueLimit': 1.,
+                  #'MaxMeanDist': 1.25,
+                  'ExpofPTEmbedding': 0.,
+                  'SingularitySuppression': 0.01,
+                  'ClipBeta': 1e-3,
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0,
+                  'ExpofPhysDistance': 2.0,
+                  'Laplacian': 'symmetric_carried',
+                  'PhyDistance': 'angular',
+                  }
+
 
 newSpectralarxiv = {
                   'ExpofPTEmbedding': 0,
@@ -1340,7 +1394,7 @@ def combine_completed(eventWise_path, only_hyper):
                 return True
             if "_Correct" in name and name.endswith("bothMass"):
                 return True
-            if name.endswith("_SeperateJets"):
+            if name.endswith("_SeperateJets") or name.endswith("_Tags"):
                 return True
             if (name.startswith("DescendantMass") or
                     name.startswith("DescendantTags")):
