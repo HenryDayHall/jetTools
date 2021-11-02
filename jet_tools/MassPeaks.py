@@ -796,7 +796,7 @@ def draw_mass_line(ax, value, text_height=0.1):
 
 
 def create_bins(peak_value, max_bins):
-    bin_at_peak = int(max_bins*0.5) + 0.5
+    bin_at_peak = int(max_bins*0.5) + 0.5 # TODO reset
     bin_width = peak_value/bin_at_peak
     bins = np.arange(max_bins, dtype=float)*bin_width
     return bins
@@ -958,7 +958,7 @@ def plot_correct_top(eventWise, jet_names, show=True,
     else:
         ax_function = plot_correct_means_axis
     num_plots = 3
-    n_events = len(getattr(eventWise, jet_names[0]+'_Label'))
+    n_events = len(getattr(eventWise, jet_names[0]+'_Tags'))
     # prepare the hist parameters
     if len(jet_names) == 3:
         colours = ['red', 'gray', 'blue']
@@ -987,7 +987,10 @@ def plot_correct_top(eventWise, jet_names, show=True,
     eventWise.selected_event = None
     for jet_name in jet_names:
         print(jet_name, end=', ')
-        lep, non, w = semileptonic_reconstructed_masses(eventWise, jet_name)
+        content = semileptonic_reconstructed_masses(eventWise, jet_name)
+        lep = content[jet_name + "_LeptonicMass"]
+        non = content[jet_name + "_HadronicMass"]
+        w = content[jet_name + "_WMass"]
         lep = np.array(lep)
         non = np.array(non)
         w = np.array(w)
@@ -1323,7 +1326,7 @@ def find_additional_decay_product(eventWise, wanted_pid):
     return additional
 
 
-def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, use_jetInputs=True):
+def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, use_jetInputs=True, batch_length=np.inf):
     """
     From the JetInputs, calculate the masses of tags 
     as grouped by had process pid, or speperatly if no hard process pid given.
@@ -1358,20 +1361,37 @@ def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, 
     eventWise.selected_event = None
     tag_names = [f"DescendantTags{int(pid)}" for pid in hard_process_pids]
     mass_names = [f"DescendantMass{int(pid)}" for pid in hard_process_pids]
-    try:
-        allocated_tags = {pid: getattr(eventWise, k)
-                          for pid, k in zip(hard_process_pids, tag_names)}
-        descendants_mass = {pid: getattr(eventWise, k)
-                            for pid, k in zip(hard_process_pids, mass_names)}
+    n_events = len(eventWise.Event_n)
+    allocated_tags = {pid: getattr(eventWise, k, [])
+                      for pid, k in zip(hard_process_pids, tag_names)}
+    descendants_mass = {pid: getattr(eventWise, k, [])
+                        for pid, k in zip(hard_process_pids, mass_names)}
+    # check they all have the same number
+    num_completed = len(descendants_mass[hard_process_pids[0]])
+    for pid in hard_process_pids:
+        num_tags = len(allocated_tags[pid])
+        num_masses = len(descendants_mass[pid])
+        if num_masses != num_completed or num_tags != num_completed:
+            # eraise all
+            num_completed = 0
+            allocated_tags = {pid: [] for pid in allocated_tags}
+            descendants_mass = {pid: [] for pid in descendants_mass}
+            break
+    # if we finished return now
+    if num_completed == n_events:
         return allocated_tags, descendants_mass
-    except AttributeError:
-        pass
+    # if we haven't finished, work out how far to go
+    end_point = min(n_events, num_completed + batch_length)
+    print(f"Starting at {num_completed/n_events:.0%}, ending at {end_point/n_events:.0%}")
+    # and turn the dicts into dicts of lists
+    allocated_tags = {pid: ak.to_list(allocated_tags[pid])
+                      for pid in allocated_tags}
+    descendants_mass = {pid: ak.to_list(descendants_mass[pid])
+                        for pid in descendants_mass}
     if additional_decay_pid is not None:
-        additional = find_additional_decay_product(eventWise, additional_decay_pid)
-    allocated_tags = {k: [] for k in hard_process_pids}
-    descendants_mass = {k: [] for k in hard_process_pids}
-    n_events = len(eventWise.MCPID)
-    for event_n in range(n_events):
+        additional = find_additional_decay_product(eventWise,
+                                                   additional_decay_pid)
+    for event_n in range(num_completed, end_point):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_event = event_n
@@ -1614,14 +1634,14 @@ def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_sepera
     #return 7
 
 
-def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False):
+def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False, append=True):
     leptonic_name = jet_name + "_LeptonicMass"
     hadronic_name = jet_name + "_HadronicMass"
     w_name = jet_name + "_WMass"
     if leptonic_name in eventWise.columns and not recalculate:
-        return getattr(eventWise, leptonic_name),\
-               getattr(eventWise, hadronic_name),\
-               getattr(eventWise, w_name)
+        content = {name: getattr(eventWise, name) for name in
+                   [leptonic_name, hadronic_name, w_name]}
+        return content
     leptonic_top, hadronic_top = identify_leptonic_top(eventWise)
     n_events = len(leptonic_top)
     leptonic = np.zeros(n_events, dtype=float)
@@ -1718,10 +1738,12 @@ def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False):
             # pick the non tachionic mass
             leptonic[event_n] = np.sqrt(top_masses2[top_masses2>0])
         # else just continue to the next event
-    eventWise.append(**{leptonic_name: leptonic,
-                        hadronic_name: hadronic,
-                        w_name: w})
-    return leptonic, hadronic, w
+    content = {leptonic_name: leptonic,
+               hadronic_name: hadronic,
+               w_name: w}
+    if append:
+        eventWise.append(**content)
+    return content
 
 
 if __name__ == '__main__':

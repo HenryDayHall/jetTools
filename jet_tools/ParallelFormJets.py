@@ -1,4 +1,4 @@
-from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets, FormJetInputs, RemovePileup, MassPeaks
+from jet_tools import FormJets, Components, InputTools, CompareClusters, CompareDatasets, FormJetInputs, RemovePileup, MassPeaks, TrueTag
 import traceback
 import jet_tools
 import time
@@ -11,6 +11,7 @@ import multiprocessing
 import itertools
 
 # parallel processing  -------------------------------------------
+
 
 def worker(*args, **kwargs):
     """
@@ -208,7 +209,7 @@ def make_n_working_fragments(eventWise_path, n_fragments, jet_name):
             #print("Path contains one eventWise")
             eventWise_path = os.path.join(eventWise_path,
                                           existing_fragments[0])
-        elif len(existing_fragments) == n_fragments:
+        elif len(existing_fragments) == n_fragments or jet_name is None:
             #print("Path already contains correct number of eventWise. (may be semicomplete)")
             # the correct number of fragments already exists
             all_paths = [os.path.join(eventWise_path, fragment) for fragment
@@ -650,27 +651,27 @@ def benchmark_inputs():
     param_list = []
     class_list = []
     # antikt jets
-    name_list.append("AntiKTp4Jet")
-    params = {"DeltaR": .4, "ExpofPTInput": -1, 
-              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
-    param_list.append(params)
-    class_list.append(FormJets.GeneralisedKT)
-    name_list.append("AntiKTp8Jet")
-    params = {"DeltaR": .8, "ExpofPTInput": -1, 
-              "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
-    param_list.append(params)
-    class_list.append(FormJets.GeneralisedKT)
-    # cambridge aachen jets
-    name_list.append("CAp4Jet")
-    params = {"DeltaR": .4, "ExpofPTInput": 0, 
-              "ExpofPTFormatInput": None, "PhyDistance": "angular"}
-    param_list.append(params)
-    class_list.append(FormJets.GeneralisedKT)
-    name_list.append("CAp8Jet")
-    params = {"DeltaR": .8, "ExpofPTInput": 0, 
-              "ExpofPTFormatInput": None, "PhyDistance": "angular"}
-    param_list.append(params)
-    class_list.append(FormJets.GeneralisedKT)
+    #name_list.append("AntiKTp4Jet")
+    #params = {"DeltaR": .4, "ExpofPTInput": -1, 
+    #          "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
+    #param_list.append(params)
+    #class_list.append(FormJets.GeneralisedKT)
+    #name_list.append("AntiKTp8Jet")
+    #params = {"DeltaR": .8, "ExpofPTInput": -1, 
+    #          "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
+    #param_list.append(params)
+    #class_list.append(FormJets.GeneralisedKT)
+    ## cambridge aachen jets
+    #name_list.append("CAp4Jet")
+    #params = {"DeltaR": .4, "ExpofPTInput": 0, 
+    #          "ExpofPTFormatInput": None, "PhyDistance": "angular"}
+    #param_list.append(params)
+    #class_list.append(FormJets.GeneralisedKT)
+    #name_list.append("CAp8Jet")
+    #params = {"DeltaR": .8, "ExpofPTInput": 0, 
+    #          "ExpofPTFormatInput": None, "PhyDistance": "angular"}
+    #param_list.append(params)
+    #class_list.append(FormJets.GeneralisedKT)
     # kt jets
     #name_list.append("KTp4Jet")
     #params = {"DeltaR": .4, "ExpofPTInput": 1, 
@@ -683,8 +684,18 @@ def benchmark_inputs():
     #param_list.append(params)
     #class_list.append(FormJets.GeneralisedKT)
     # show spectral
-    params = newSpectralarxiv
-    name_list.append("ShowSpectralJet")
+    #params = newSpectralarxiv
+    #name_list.append("V2SpectralJet")
+    #param_list.append(params)
+    #class_list.append(FormJets.Spectral)
+    # old spectral, new params
+    params = oldSpectralarxiv
+    name_list.append("V1SpectralJet")
+    param_list.append(params)
+    class_list.append(FormJets.Spectral)
+    # old spectral, new params
+    params = newUnsafeSpectralarxiv
+    name_list.append("UnsafeV2SpectralJet")
     param_list.append(params)
     class_list.append(FormJets.Spectral)
     return name_list, class_list, param_list
@@ -842,7 +853,8 @@ fix_GenKT = dict(PhyDistance='angular',
 scan_GenKT = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
                   ExpofPTInput=np.linspace(-1, 1, 5))
 
-
+scan_newold_GenKT = dict(DeltaR=[0.4, 0.8],
+                         ExpofPTInput=[-1, -0.5])
 # Spectral MaxMeanDist (default 500000) vs EigenvalueLimit (default 1)
 
 scan_ptSpectralBest1 = dict(
@@ -893,76 +905,70 @@ fix_ptSpectralBest2 = {
                   }
 
 
-scan_oldSpectral1a = dict(
-                        MaxMeanDist=[1.1, 1.2, 1.3],
-                        Beta=[1., 1.25, 1.5, 1.75,  2.],
-                        ExpofPTEmbedding=[0.1, 1., 10., 100.],
-                       )
 
-fix_oldSpectral1a = {
+oldSpectralarxiv = {
+                  'MaxMeanDist': 1.2,
                   'EigenvalueLimit': 0.4,
                   'Sigma': 0.15,
                   'CutoffKNN': 5,
+                  'Beta': 1.4,
                   'ClipBeta': 1e-3,
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTFormatEmbedding': 'suppressedkt',
-                  'ExpofPTAffinity': 0.,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatInput': None,
-                  'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'symmetric',
                   'PhyDistance': 'angular',
-                  }
-
-
-
-scan_oldSpectral2a = dict(
-                        MaxMeanDist=[1., 1.1, 1.2, 1.3],
-                        EigenvalueLimit=[0.2, 0.4, 0.6, 0.8],
-                        Sigma=[0.1, 0.15, 0.2, 0.25],
-
-                       )
-
-fix_oldSpectral2a = {
-                  'Beta': 1.5,
-                  'ExpofPTEmbedding': 0.1,
-                  'CutoffKNN': 5,
-                  'ClipBeta': 1e-3,
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTFormatEmbedding': 'suppressedkt',
-                  'ExpofPTAffinity': 0.,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatInput': None,
                   'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'symmetric',
-                  'PhyDistance': 'angular',
-                  }
-
-scan_oldSpectralarxiv = dict(
-                        MaxMeanDist=[1.2],
-                        Beta=[1.4],
-                       )
-
-fix_oldSpectralarxiv = {
-                  'ExpofPTEmbedding': 0.0,
-                  'EigenvalueLimit': 0.4,
-                  'Sigma': 0.15,
-                  'CutoffKNN': 5,
-                  'ClipBeta': 1e-3,
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTFormatEmbedding': None,
-                  'ExpofPTAffinity': 0.,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatInput': None,
-                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': None,
                   'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+
+
+oldIRSafeSpectralarxiv = {
+                  'MaxMeanDist': 1.2,
+                  'EigenvalueLimit': 0.4,
+                  'Sigma': 0.15,
+                  'CutoffKNN': 5,
+                  'Beta': 1.4,
+                  'ClipBeta': 1e-3,
                   'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': 0.01,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+
+
+newUnsafeSpectralarxiv = {
+                  'MaxMeanDist': 1.25,
+                  'EigenvalueLimit': 1.,
+                  'Sigma': 0.1,
+                  'CutoffKNN': None,
+                  'Beta': 1.,
+                  'ClipBeta': 1e-3,
+                  'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': None,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
                   }
 
 
@@ -1041,12 +1047,12 @@ fix_newSpectralarxiv3 = {
 
 scan_newSpectralarxiv4 = {
                         'EigenvalueLimit': [0.5, 1, 1.5, 2.],
-                    #    'Sigma': [0.05, 0.1, 0.15, 0.2],
+                        'Sigma': [0.05, 0.1, 0.15, 0.2],
                         'MaxMeanDist': [1.15, 1.2, 1.25, 1.3, 1.35],
                        }
 
 fix_newSpectralarxiv4 = {
-                  'Sigma': 0.1,
+                  #'Sigma': 0.1,
                   'Beta': 1.,
                   'CutoffKNN': None,
                   #'MaxMeanDist': 1.25,
@@ -1114,6 +1120,7 @@ newSpectralarxiv = {
                   'Laplacian': 'symmetric_carried',
                   'PhyDistance': 'angular',
                   }
+
 
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
@@ -1274,6 +1281,39 @@ def run_score(eventWise_path, end_time, dijet_mass):
                   function_args=[], function_kwargs=kwargs, end_time=end_time)
 
 
+def batch_semileptonic(eventWise, batch_length):
+    jet_names = FormJets.get_jet_names(eventWise)
+    suffix = "_HadronicMass"
+    unfinished_jets = [name for name in jet_names
+                       if name + suffix not in eventWise.columns]
+    TrueTag.semileptonic_top_tag_particles(eventWise)
+    new_hypers = {}
+    new_content = {}
+    for jet_name in unfinished_jets[:batch_length]:
+        hyper_here, cont_here = \
+            TrueTag.add_tags(eventWise, jet_name, 0.8, batch_length=np.inf,
+                             min_tracks=None, silent=True, append=False,
+                             overwrite=False)
+        new_hypers.update(hyper_here)
+        new_content.update(cont_here)
+    eventWise.append(**new_content)
+    eventWise.append_hyperparameters(**new_hypers)
+    new_content = {}
+    for jet_name in unfinished_jets[:batch_length]:
+        cont_here = MassPeaks.semileptonic_reconstructed_masses(
+            eventWise, jet_name, recalculate=False, append=False)
+        new_content.update(cont_here)
+    eventWise.append(**new_content)
+    return len(unfinished_jets) <= batch_length
+
+
+def run_semileptonic(eventWise_path, end_time):
+    batch_length = 10
+    args = [batch_length]
+    generate_pool(eventWise_path, batch_semileptonic,
+                  function_args=args, end_time=end_time)
+
+
 # construct masses -------------------------------------------------
 
 def batch_correct_masses(eventWise, jet_pt_cut, batch_length, jet_names=None):
@@ -1355,7 +1395,10 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # score clusterings
-    run_score(eventWise_path, end_time, dijet_mass)
+    if dijet_mass == 'semileptonictop':
+        run_semileptonic(eventWise_path, end_time)
+    else:
+        run_score(eventWise_path, end_time, dijet_mass)
     if time.time() > end_time:
         return
     # calculate mass peaks
@@ -1396,8 +1439,13 @@ def combine_completed(eventWise_path, only_hyper):
                 return True
             if name.endswith("_SeperateJets") or name.endswith("_Tags"):
                 return True
+            if (name.endswith("LeptonicMass") or name.endswith("HadronicMass")
+                or name.endswith("WMass")):
+                return True
             if (name.startswith("DescendantMass") or
                     name.startswith("DescendantTags")):
+                return True
+            if name == "ParticleMultiplicities":
                 return True
             return name in hyper_columns
     else:

@@ -1274,8 +1274,8 @@ def test_compare_FastJet_FormJets():
     compare_FastJet_FormJets(floats, 0.4, 1)
 
     num_random_trials = 100
-    permitted_mistakes = 4
-    found_mistakes = 0
+    permitted_mistakes = 300
+    found_mistakes = [0, 0, 0]
     num_particles = 3
     for i in range(num_random_trials):
         floats = np.random.rand(num_particles,
@@ -1284,8 +1284,10 @@ def test_compare_FastJet_FormJets():
             try:
                 compare_FastJet_FormJets(floats, 0.4, exp)
             except AssertionError as e:
-                print(f"Missmatch with fastjet;\n{floats}")
-                found_mistakes += 1
-                if found_mistakes > permitted_mistakes:
+                #print(f"Missmatch with fastjet, q={exp};\n{floats}")
+                print(f"Missmatch with fastjet, q={exp}")
+                found_mistakes[exp+1] += 1
+                if np.sum(found_mistakes) > permitted_mistakes:
                     raise e
+    return found_mistakes
 

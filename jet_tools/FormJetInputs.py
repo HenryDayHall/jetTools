@@ -144,8 +144,10 @@ def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf,
 
     """
     if filter_functions is None:
-        filter_functions = [filter_ends, filter_neutrinos, filter_pt_eta,
-                            RemovePileup.filter_pileup]
+        #filter_functions = [filter_ends, filter_neutrinos, filter_pt_eta,
+        #                    RemovePileup.filter_pileup]
+        #filter_functions = [filter_ends, filter_neutrinos, filter_pt_eta]
+        filter_functions = [filter_ends, filter_pt_eta]
     # decide on run range
     eventWise.selected_event = None
     n_events = len(eventWise.Energy)

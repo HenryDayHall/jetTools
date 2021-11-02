@@ -138,7 +138,7 @@ def parity(identities_a, coordinates_a, identities_b, coordinates_b):
 
 class PseudoJet:
     """ Base class for jets, needs to be extended to be usable """
-    int_columns = ["InputIdx",
+    int_columns = ["Label",
                    "Parent", "Child1", "Child2",
                    "Rank"]
     float_columns = ["PT", "Rapidity", "Phi",
@@ -169,7 +169,7 @@ class PseudoJet:
             (Default; None)
         dict_jet_params : dict (optional)
             Settings for jet clustering. If not given defaults are used.
-        root_jetInputIdxs : list of ints (optional)
+        root_jetLabels : list of ints (optional)
             List of the indices of the roots of each jet.
         assign : bool (optional)
             Should the jets eb clustered immediatly?
@@ -207,7 +207,7 @@ class PseudoJet:
                 self._ints = self._ints.tolist()
             if isinstance(self._floats, np.ndarray):
                 self._floats = self._floats.tolist()
-            self.root_jetInputIdxs = list(kwargs.get('root_jetInputIdxs', []))
+            self.root_jetLabels = list(kwargs.get('root_jetLabels', []))
             n_inputs = 0  # there are no raw inputs
         else:
             assert "JetInputs_PT" in eventWise.columns,\
@@ -230,7 +230,7 @@ class PseudoJet:
             # transpose a list of iterables
             self._floats = list(map(list, zip(*self._floats)))
             # as we go note the root notes of the pseudojets
-            self.root_jetInputIdxs = []
+            self.root_jetLabels = []
         # define the physical distance measure
         # this requires that the class has had the attribute self.PhyDistance
         # set which should be done by the class that inherits
@@ -743,7 +743,7 @@ class PseudoJet:
             The data from existing events plus this one.
         """
         if arrays is None:
-            save_columns = [jet_name + "_RootInputIdx"]
+            save_columns = [jet_name + "_RootLabel"]
             int_columns = [jet_name + '_' + c for c in cls.int_columns]
             float_columns = [jet_name + '_' + c for c in cls.float_columns]
             save_columns += float_columns
@@ -760,8 +760,8 @@ class PseudoJet:
                 arrays[name].append([])
         for jet in pseudojets:
             assert jet.eventWise == pseudojets[0].eventWise
-            arrays[jet_name + "_RootInputIdx"][event_index].append(
-                ak.from_iter(jet.root_jetInputIdxs))
+            arrays[jet_name + "_RootLabel"][event_index].append(
+                ak.from_iter(jet.root_jetLabels))
             # if an array is deep it needs converting to an awkward array
             ints = ak.from_iter(jet._ints)
             for col_num, name in enumerate(jet.int_columns):
@@ -922,7 +922,7 @@ class PseudoJet:
         jets = []
         param_dict = get_jet_params(eventWise, jet_name)
         for i in range(batch_start, batch_end):
-            roots = getattr(eventWise, jet_name + "_RootInputIdx")[i]
+            roots = getattr(eventWise, jet_name + "_RootLabel")[i]
             # need to reassemble to ints and the floats
             int_values = []
             for name in int_columns:
@@ -944,23 +944,23 @@ class PseudoJet:
             new_jet = cls(eventWise=eventWise,
                           selected_event=event_idx,
                           ints_floats=(ints.tolist(), floats.tolist()),
-                          root_jetInputIdxs=roots,
+                          root_jetLabels=roots,
                           dict_jet_params=param_dict)
             new_jet.currently_avalible = 0  # assumed when reading from file
             jets.append(new_jet)
         return jets
 
     def _set_roots(self):
-        """ Set the root_jetInputIdxs by looking for parentless pseudojets """
-        self.root_jetInputIdxs = []
+        """ Set the root_jetLabels by looking for parentless pseudojets """
+        self.root_jetLabels = []
         # should only be needed for reading from file
         assert self.currently_avalible == 0,\
             "Assign parents before you calculate roots"
-        pseudojet_ids = self.InputIdx
+        pseudojet_ids = self.Label
         parent_ids = self.Parent
         for mid, pid in zip(parent_ids, pseudojet_ids):
             if (mid == -1 or mid not in pseudojet_ids or mid == pid):
-                self.root_jetInputIdxs.append(pid)
+                self.root_jetLabels.append(pid)
 
     def split(self):
         """
@@ -979,13 +979,13 @@ class PseudoJet:
         # all correct roots being known
         # A simple fix for this is to get the roots again before splitting
         # TODO consider abandoing tracking roots.
-        assert len(self.root_jetInputIdxs), \
+        assert len(self.root_jetLabels), \
             "A fully merged cluster should have at least one jet root"
         self.JetList = []
         # ensure the split has the same order every time
-        self.root_jetInputIdxs = sorted(self.root_jetInputIdxs)
-        for root in self.root_jetInputIdxs:
-            group = self.get_decendants(lastOnly=False, jetInputIdx=root)
+        self.root_jetLabels = sorted(self.root_jetLabels)
+        for root in self.root_jetLabels:
+            group = self.get_decendants(lastOnly=False, jetLabel=root)
             group_idx = [self.idx_from_inpIdx(ID) for ID in group]
             ints = [self._ints[i] for i in group_idx]
             floats = [self._floats[i] for i in group_idx]
@@ -995,7 +995,7 @@ class PseudoJet:
                              eventWise=self.eventWise,
                              dict_jet_params=self.jet_parameters)
             jet.currently_avalible = 0
-            jet.root_jetInputIdxs = [root]
+            jet.root_jetLabels = [root]
             self.JetList.append(jet)
         return self.JetList
 
@@ -1072,7 +1072,7 @@ class PseudoJet:
         pseudojet_floats = self._floats.pop(pseudojet_index)
         self._ints.append(pseudojet_ints)
         self._floats.append(pseudojet_floats)
-        self.root_jetInputIdxs.append(pseudojet_ints[self._InputIdx_col])
+        self.root_jetLabels.append(pseudojet_ints[self._Label_col])
         # delete the row and column
         self._distances2 = np.delete(self._distances2,
                                      (pseudojet_index), axis=0)
@@ -1081,31 +1081,31 @@ class PseudoJet:
         # one less pseudojet avalible
         self.currently_avalible -= 1
 
-    def idx_from_inpIdx(self, jetInputIdx):
+    def idx_from_inpIdx(self, jetLabel):
         """
-        Given a JetInputIdx, which may be an idx of one of the jet inputs,
+        Given a JetLabel, which may be an idx of one of the jet inputs,
         of an id ceated subsequently during clustering, find the idx
         of the corrisponding row in the ints/floats
 
         Parameters
         ----------
-        jetInputIdx : int
-            id of type JetInputIdx
+        jetLabel : int
+            id of type JetLabel
 
         Returns
         -------
         pseudojet_idx : int
-            the row number of this jetInputIdx
+            the row number of this jetLabel
         """
-        col = self._InputIdx_col
+        col = self._Label_col
         try:
             pseudojet_idx = next((idx for idx, row in enumerate(self._ints)
-                                  if row[col] == jetInputIdx))
+                                  if row[col] == jetLabel))
             return pseudojet_idx
         except StopIteration:
-            raise ValueError(f"No pseudojet with ID {jetInputIdx}")
+            raise ValueError(f"No pseudojet with ID {jetLabel}")
 
-    def get_decendants(self, lastOnly=True, jetInputIdx=None,
+    def get_decendants(self, lastOnly=True, jetLabel=None,
                        pseudojet_idx=None):
         """
         Get all decendants of a chosen particle
@@ -1116,27 +1116,27 @@ class PseudoJet:
         lastOnly : bool
             Only return the end point decendants
             (Default value = True)
-        jetInputIdx : int
-            jetInputIdx used to identify the starting particle
+        jetLabel : int
+            jetLabel used to identify the starting particle
             if not given pseudojet_idx required
             (Default value = None)
         pseudojet_idx : int
             Internal index to identify the particle
-            if not given jetInputIdx required
+            if not given jetLabel required
             (Default value = None)
 
         Returns
         -------
         decendants : list of ints
-            decendants identified by jetInputIdx
+            decendants identified by jetLabel
 
         """
-        if jetInputIdx is None and pseudojet_idx is None:
+        if jetLabel is None and pseudojet_idx is None:
             raise TypeError("Need to specify a pseudojet")
         if pseudojet_idx is None:
-            pseudojet_idx = self.idx_from_inpIdx(jetInputIdx)
-        elif jetInputIdx is None:
-            jetInputIdx = self._ints[pseudojet_idx][self._InputIdx_col]
+            pseudojet_idx = self.idx_from_inpIdx(jetLabel)
+        elif jetLabel is None:
+            jetLabel = self._ints[pseudojet_idx][self._Label_col]
         # make local variables for speed
         local_obs = self.local_obs_idx()
         child1_col = self._Child1_col
@@ -1144,17 +1144,17 @@ class PseudoJet:
         # bu this point we have the first pseudojet
         if pseudojet_idx in local_obs:
             # just the one
-            return [jetInputIdx]
-        stack = [jetInputIdx]
+            return [jetLabel]
+        stack = [jetLabel]
         ignore = []  # prevents loops, maybe unneeded
         decendents = []
         while stack:
-            jetInputIdx = stack.pop()
-            pseudojet_idx = self.idx_from_inpIdx(jetInputIdx)
+            jetLabel = stack.pop()
+            pseudojet_idx = self.idx_from_inpIdx(jetLabel)
             if (pseudojet_idx in local_obs or not lastOnly):
-                decendents.append(jetInputIdx)
+                decendents.append(jetLabel)
             else:
-                ignore.append(jetInputIdx)
+                ignore.append(jetLabel)
             child1 = self._ints[pseudojet_idx][child1_col]
             child2 = self._ints[pseudojet_idx][child2_col]
             if child1 != -1 and child1 not in (decendents + ignore):
@@ -1200,7 +1200,7 @@ class PseudoJet:
             float columns of the combined pseudojet,
             order as per the column attributes
         """
-        new_id = max([ints[self._InputIdx_col] for ints in self._ints]) + 1
+        new_id = max([ints[self._Label_col] for ints in self._ints]) + 1
         self._ints[pseudojet_index1][self._Parent_col] = new_id
         self._ints[pseudojet_index2][self._Parent_col] = new_id
         rank = max(self._ints[pseudojet_index1][self._Rank_col],
@@ -1209,8 +1209,8 @@ class PseudoJet:
         # child1 shoul
         ints = [new_id,
                 -1,
-                self._ints[pseudojet_index1][self._InputIdx_col],
-                self._ints[pseudojet_index2][self._InputIdx_col],
+                self._ints[pseudojet_index1][self._Label_col],
+                self._ints[pseudojet_index2][self._Label_col],
                 rank]
         # PT px py pz eta phi energy join_distance
         # it's easier conceptually to calculate pt, phi and rapidity
@@ -1329,7 +1329,7 @@ class Traditional(PseudoJet):
             (Default; None)
         dict_jet_params : dict (optional)
             Settings for jet clustering. If not given defaults are used.
-        root_jetInputIdxs : list of ints (optional)
+        root_jetLabels : list of ints (optional)
             List of the indices of the roots of each jet.
         assign : bool (optional)
             Should the jets eb clustered immediatly?
@@ -1470,12 +1470,12 @@ class Traditional(PseudoJet):
         # check that all the input idx have come through
         n_inputs = len(eventWise.JetInputs_SourceIdx)
         assert set(np.arange(n_inputs)).issubset(
-            set(fast_ints[:, icolumns["InputIdx"]])),\
+            set(fast_ints[:, icolumns["Label"]])),\
             "Problem with input idx"
-        next_free = np.max(fast_ints[:, icolumns["InputIdx"]], initial=-1) + 1
+        next_free = np.max(fast_ints[:, icolumns["Label"]], initial=-1) + 1
         fast_idx_dict = {}
         for line_idx, i in fast_ints[:, [icolumns["pseudojet_id"],
-                                         icolumns["InputIdx"]]]:
+                                         icolumns["Label"]]]:
             if i == -1:
                 fast_idx_dict[line_idx] = next_free
                 next_free += 1
@@ -1503,20 +1503,20 @@ class Traditional(PseudoJet):
                     assert line[icolumns["child1_id"]] != \
                             line[icolumns["child2_id"]], \
                             identifier + " child1 and child2 are same"
-                    child1_line = fast_ints[fast_ints[:, icolumns["InputIdx"]]
+                    child1_line = fast_ints[fast_ints[:, icolumns["Label"]]
                                             == line[icolumns["child1_id"]]][0]
                     assert child1_line[1] == line[0], \
                         identifier + \
                         " first child dosn't acknowledge parent"
-                    child2_line = fast_ints[fast_ints[:, icolumns["InputIdx"]]
+                    child2_line = fast_ints[fast_ints[:, icolumns["Label"]]
                                             == line[icolumns["child2_id"]]][0]
                     assert child2_line[1] == line[0], \
                         identifier + " second child dosn't acknowledge parent"
                 if line[1] != -1:
-                    assert line[icolumns["InputIdx"]] != \
+                    assert line[icolumns["Label"]] != \
                         line[icolumns["parent_id"]], \
                         identifier + "is it's own mother"
-                    parent_line = fast_ints[fast_ints[:, icolumns["InputIdx"]]
+                    parent_line = fast_ints[fast_ints[:, icolumns["Label"]]
                                             == line[icolumns["parent_id"]]][0]
                     assert line[0] in parent_line[[icolumns["child1_id"],
                                                    icolumns["child2_id"]]], \
@@ -1556,8 +1556,8 @@ class Traditional(PseudoJet):
             rank += 1
             next_rank = []
             for i in this_rank:
-                ints[ints[:, icolumns["InputIdx"]] == i, rank_col] = rank
-                parent = ints[ints[:, icolumns["InputIdx"]] == i,
+                ints[ints[:, icolumns["Label"]] == i, rank_col] = rank
+                parent = ints[ints[:, icolumns["Label"]] == i,
                               icolumns["parent_id"]]
                 if parent != -1 and parent not in next_rank:
                     next_rank.append(parent)
@@ -1602,7 +1602,7 @@ class IterativeCone(PseudoJet):
         if next_seed == -1:
             # we are done
             # everything else is considered bg
-            background_indices = self.InputIdx[:self.currently_avalible]
+            background_indices = self.Label[:self.currently_avalible]
             self._remove_background(background_indices)
             return
         # otherwise start a cone iteration
@@ -1620,7 +1620,7 @@ class IterativeCone(PseudoJet):
             shift = 2*(new_cone_energy - cone_energy) \
                 / (cone_energy + new_cone_energy)
             cone_energy = new_cone_energy
-        cone_indices = self.InputIdx[local_indices]
+        cone_indices = self.Label[local_indices]
         self._merge_complete_jet(cone_indices)
         return
 
@@ -1676,22 +1676,23 @@ class Spectral(PseudoJet):
     """ Clustering algorithm that embeds the jet inputs into
         spectral space to cluster """
     # list the params with default values
-    default_params = {'DeltaR': .2,
+    default_params = {'DeltaR': 1.26,
                       'NumEigenvectors': np.inf,
-                      'EigenvalueLimit': np.inf,
+                      'EigenvalueLimit': 0.4,
                       'ExpofPTFormat': 'min',
                       'ExpofPTInput': 0.,
                       'ExpofPTAffinity': 0.,
                       'ExpofPTEmbedding': 0.,
                       'AffinityType': 'exponent',
-                      'AffinityExp': 1.,
-                      'Sigma': 1.,
-                      'CutoffKNN': None,
+                      'AffinityExp': 2.,
+                      'Sigma': 0.15,
+                      'CutoffKNN': 5,
                       'CutoffDistance': None,
-                      'Laplacien': 'unnormalised',
+                      'Laplacien': 'symmetric',
                       'EigNormFactor': 0.,
                       'CombineSize': 'recalculate',
-                      'PhyDistance': 'angular', 'EigDistance': 'euclidien',
+                      'PhyDistance': 'angular',
+                      'EigDistance': 'abscos',
                       'StoppingCondition': 'standard'}
     permited_values = {'DeltaR': Constants.numeric_classes['pdn'],
                        'NumEigenvectors': [Constants.numeric_classes['nn'],
@@ -1740,7 +1741,7 @@ class Spectral(PseudoJet):
             (Default; None)
         dict_jet_params : dict (optional)
             Settings for jet clustering. If not given defaults are used.
-        root_jetInputIdxs : list of ints (optional)
+        root_jetLabels : list of ints (optional)
             List of the indices of the roots of each jet.
         assign : bool (optional)
             Should the jets eb clustered immediatly?
@@ -1903,7 +1904,7 @@ class Spectral(PseudoJet):
             self.embeddingspace = np.eye(self.currently_avalible)
             self.eigenvalues = [np.ones(self.currently_avalible)]
             # everything is seperated
-            self.root_jetInputIdxs += [row[self._InputIdx_col] for row in
+            self.root_jetLabels += [row[self._Label_col] for row in
                                       self._ints[:self.currently_avalible]]
             self.currently_avalible = 0
             return
@@ -1940,7 +1941,7 @@ class Spectral(PseudoJet):
                 print(f"With jet params; {self.jet_parameters}")
                 print(e)
                 self._set_distances()
-                self.root_jetInputIdxs += [row[self._InputIdx_col] for row in
+                self.root_jetLabels += [row[self._Label_col] for row in
                                            self._ints[:self.currently_avalible]]
                 self.currently_avalible = 0
                 return
@@ -2198,7 +2199,8 @@ class Spectral(PseudoJet):
                     scipy.spatial.distance.cdist(position_a, position_b,
                                                  metric='cosine')
 
-                distance2 = np.arccos(1-distance2)**2
+                #distance2 = np.arccos(1-distance2)**2
+                distance2 = np.arccos(1-distance2)
                 if exponent_now:
                     row_a = np.array(row_a)
                     row_b = np.array(row_b)
@@ -2374,7 +2376,7 @@ class Spectral(PseudoJet):
         self._distances2 = np.delete(self._distances2, pseudojet_index, axis=1)
         # one less pseudojet avalible
         self.currently_avalible -= 1
-        self.root_jetInputIdxs.append(pseudojet_ints[self._InputIdx_col])
+        self.root_jetLabels.append(pseudojet_ints[self._Label_col])
         # if we are tracking conductance, also sort those lists out
         if self.conductance:
             del self._conductance_sets[pseudojet_index]
@@ -2612,14 +2614,14 @@ class Spectral(PseudoJet):
                            enumerate(truth/np.max(truth))}
         else:
             jet_colours = {i: cmap(x) for i, x in
-                           zip(self.InputIdx[truth_order],
+                           zip(self.Label[truth_order],
                                np.linspace(0, 1, self.currently_avalible))}
 
         # draw the real axis
         if False:
             colours_now = [cmap(c) for c in truth/max(truth)]
         else:
-            colours_now = [jet_colours[i] for i in self.InputIdx]
+            colours_now = [jet_colours[i] for i in self.Label]
         real_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
         real_ax.scatter(self.Rapidity, self.Phi,
                         self.Size*size_multipler, c=colours_now)
@@ -2666,7 +2668,7 @@ class Spectral(PseudoJet):
                 except TypeError:
                     n_entries = 1
                 # some change
-                for i, c1, c2 in zip(self.InputIdx, self.Child1, self.Child2):
+                for i, c1, c2 in zip(self.Label, self.Child1, self.Child2):
                     if c1 > 0:
                         # inherit the colour of the first child
                         colour = jet_colours[c2]
@@ -2674,11 +2676,11 @@ class Spectral(PseudoJet):
                         jet_colours[i] = jet_colours[c1] = colour
                         # fix the colour of the other sibiling
                         for i in self.get_decendants(lastOnly=False,
-                                                     jetInputIdx=c2):
+                                                     jetLabel=c2):
                             jet_colours[i] = colour
-                for i, p in zip(self.InputIdx, self.Parent):
+                for i, p in zip(self.Label, self.Parent):
                     jet_colours[p] = jet_colours[i]
-                colours_now = [jet_colours[i] for i in self.InputIdx]
+                colours_now = [jet_colours[i] for i in self.Label]
                 # draw over the real axis
                 real_ax.clear()
                 real_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
@@ -2697,7 +2699,7 @@ class Spectral(PseudoJet):
                         self._distances2[
                             np.tril_indices_from(self._distances2, -1)]))
                 # delete items in the embedding axis
-                identities = self.InputIdx[:self.currently_avalible]
+                identities = self.Label[:self.currently_avalible]
                 embedding_space = np.array(self.embeddingspace)
                 if previous_embedding_space is not None:
                     try:
@@ -2800,7 +2802,7 @@ class Indicator(Spectral):
             (Default; None)
         dict_jet_params : dict (optional)
             Settings for jet clustering. If not given defaults are used.
-        root_jetInputIdxs : list of ints (optional)
+        root_jetLabels : list of ints (optional)
             List of the indices of the roots of each jet.
         assign : bool (optional)
             Should the jets eb clustered immediatly?
@@ -2859,7 +2861,7 @@ class Indicator(Spectral):
             self.embeddingspace = np.eye(self.currently_avalible)
             self.eigenvalues = [np.ones(self.currently_avalible)]
             # everything is seperated
-            self.root_jetInputIdxs += [row[self._InputIdx_col] for row in
+            self.root_jetLabels += [row[self._Label_col] for row in
                                        self._ints[:self.currently_avalible]]
             self.currently_avalible = 0
             return
@@ -2892,7 +2894,7 @@ class Indicator(Spectral):
             print(f"Exception while processing event {self.eventwise.selected_event}")
             print(f"With jet params; {self.jet_parameters}")
             print(e)
-            self.root_jetInputIdxs += [row[self._InputIdx_col] for row in
+            self.root_jetLabels += [row[self._Label_col] for row in
                                        self._ints[:self.currently_avalible]]
             self.currently_avalible = 0
             return
@@ -2947,7 +2949,7 @@ class Indicator(Spectral):
         finger_prints = list({tuple(row) for row in self._encoding})
         self._jet_index = np.fromiter((finger_prints.index(tuple(row)) for row in self._encoding),
                                        dtype=int)
-        self._jets = [self.InputIdx[self._jet_index==i] for i in range(len(finger_prints))]
+        self._jets = [self.Label[self._jet_index==i] for i in range(len(finger_prints))]
         self._merge_complete_jets()
 
     def plt_assign_parents(self, save_prefix=None):
@@ -2977,7 +2979,7 @@ class Indicator(Spectral):
                                     idx in self.eventWise.JetInputs_SourceIdx),
                                    dtype=bool)
         tag_mask = np.fromiter((is_decendant[idx] for
-                              idx in self.InputIdx[:self.currently_avalible]), dtype=bool)
+                              idx in self.Label[:self.currently_avalible]), dtype=bool)
         pts = np.fromiter((row[self._PT_col] for
                            row in self._floats[:self.currently_avalible]), dtype=float)
         rap = np.array([self._floats[row][self._Rapidity_col] for row
@@ -3190,7 +3192,7 @@ class Splitting(Indicator):
         if not make_jet:
             # everything that's left is BG
             # call it a jet for now
-            self._jets.append(self.InputIdx[avaliable_idxs])
+            self._jets.append(self.Label[avaliable_idxs])
             self._avaliable = []
             self._merge_complete_jets()
             return
@@ -3200,10 +3202,10 @@ class Splitting(Indicator):
         # the smallest the mimima can be is 1
         # the largest the minima can be is the length of the avalible-1
         if minima < flip_point:
-            self._jets.append(self.InputIdx[avaliable_idxs[:minima]])
+            self._jets.append(self.Label[avaliable_idxs[:minima]])
             self._avaliable = self._avaliable[minima:]
         else:
-            self._jets.append(self.InputIdx[avaliable_idxs[minima:]])
+            self._jets.append(self.Label[avaliable_idxs[minima:]])
             self._avaliable = self._avaliable[:minima]
         # recalculate how many are avalible
         if not self._avaliable:
@@ -3240,7 +3242,7 @@ class Splitting(Indicator):
                                     idx in self.eventWise.JetInputs_SourceIdx),
                                    dtype=bool)
         tag_mask = np.fromiter((is_decendant[idx] for
-                              idx in self.InputIdx[:self.currently_avalible]), dtype=bool)
+                              idx in self.Label[:self.currently_avalible]), dtype=bool)
         pts = np.fromiter((row[self._PT_col] for
                            row in self._floats[:self.currently_avalible]), dtype=float)
         rap = np.array([self._floats[row][self._Rapidity_col] for row
@@ -3503,7 +3505,7 @@ class SpectralKMeans(Spectral):
             (Default; None)
         dict_jet_params : dict (optional)
             Settings for jet clustering. If not given defaults are used.
-        root_jetInputIdxs : list of ints (optional)
+        root_jetLabels : list of ints (optional)
             List of the indices of the roots of each jet.
         assign : bool (optional)
             Should the jets eb clustered immediatly?
@@ -3526,7 +3528,7 @@ class SpectralKMeans(Spectral):
         #old_num_jets = len(self.eventWise.SolJet_Energy)
         kmeans = Custom_KMeans(self.embedding_distance2)
         score, allocations, centeroids = kmeans.fit(num_jets, self.embeddingspace)
-        self._jets = [self.InputIdx[allocations==i] for i in range(num_jets)]
+        self._jets = [self.Label[allocations==i] for i in range(num_jets)]
         self._merge_complete_jets()
         return score
 
@@ -3580,11 +3582,11 @@ class SpectralKMeans(Spectral):
         # set up some colours
         cmap = matplotlib.cm.get_cmap('gist_rainbow')
         jet_colours = {i: cmap(x) for i, x in
-                       zip(self.InputIdx[truth_order], np.linspace(0, 1, self.currently_avalible))}
+                       zip(self.Label[truth_order], np.linspace(0, 1, self.currently_avalible))}
 
 
         # draw the real axis
-        colours_now = [jet_colours[i] for i  in self.InputIdx]
+        colours_now = [jet_colours[i] for i  in self.Label]
         real_ax.axis([-5, 5, -np.pi-0.5, np.pi+0.5])
         real_ax.scatter(self.Rapidity, self.Phi, self.Size*size_multipler, c=colours_now)
         real_ax.set_ylabel(r"$\phi$ - barrel angle")
@@ -3650,7 +3652,7 @@ class SpectralKMeans(Spectral):
                          c=allocation_colours)
 
 
-        self._jets = [self.InputIdx[allocations==i] for i in range(num_jets)]
+        self._jets = [self.Label[allocations==i] for i in range(num_jets)]
         self._merge_complete_jets()
         plt.pause(1.)
         input()
@@ -4324,7 +4326,7 @@ def plot_embedding(eventWise, event_n, spectral_jet_params, eigendim1, eigendim2
     # make the spectral jet and get transformed coordinates
     pseudojet_spectral = spectral_class(eventWise, **spectral_jet_params)
     embedding = pseudojet_spectral.embeddingspace
-    input_idx = list(pseudojet_spectral.InputIdx)
+    input_idx = list(pseudojet_spectral.Label)
     energies = np.fromiter((row[pseudojet_spectral._Energy_col] for row in pseudojet_spectral._floats),
                            dtype=float)
     # find out which are the tag_decendants
@@ -4335,9 +4337,9 @@ def plot_embedding(eventWise, event_n, spectral_jet_params, eigendim1, eigendim2
         pseudojet_spectral.assign_parents()
         pjets = pseudojet_spectral.split()
         for pjet in pjets:
-            new_input_idx = list(pjet.InputIdx)
-            root_new_idx = new_input_idx.index(pjet.root_jetInputIdxs[0])
-            leg_idxs = [input_idx.index(idx) for idx, child1 in zip(pjet.InputIdx, pjet.Child1) if child1 == -1]
+            new_input_idx = list(pjet.Label)
+            root_new_idx = new_input_idx.index(pjet.root_jetLabels[0])
+            leg_idxs = [input_idx.index(idx) for idx, child1 in zip(pjet.Label, pjet.Child1) if child1 == -1]
             leg_xs = embedding[leg_idxs, eigendim1]
             leg_ys = embedding[leg_idxs, eigendim2]
             legs = np.vstack((leg_xs, leg_ys)).T

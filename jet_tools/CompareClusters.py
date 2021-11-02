@@ -511,7 +511,7 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
         tag_idx = eventWise.TagIndex
         event_jet_tags = getattr(eventWise, jet_name + "_Tags")
         seperate_here, matched_jets = match_jets(tag_idx, event_jet_tags,
-                                                 event_tags, 
+                                                 event_tags,
                                                  tag_mass[event_n],
                                                  jet_idxs[event_n])
         seperate_jets[event_n] += seperate_here
@@ -626,6 +626,11 @@ def remove_scores(eventWise):
         eventWise.write()
 
 
+def get_particle_multiplicities(eventWise):
+    eventWise.selected_event = None
+    multiplicites = ak.from_iter(len(event) for event in eventWise.Energy)
+    return multiplicites
+
 def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
                   overwrite=True, silent=False):
     """
@@ -664,6 +669,10 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
     eventWise_path = eventWise.path_name
     new_hyperparameters = {}
     new_contents = {}
+    # multiplicites first
+    multiplicites = get_particle_multiplicities(eventWise)
+    new_contents["ParticleMultiplicities"] = multiplicites
+    # now the jets
     names = FormJets.get_jet_names(eventWise)
     num_names = len(names)
     save_interval = 50

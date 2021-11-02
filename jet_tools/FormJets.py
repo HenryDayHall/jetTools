@@ -1343,15 +1343,15 @@ class GeneralisedKT(Agglomerative):
             self._calc_distances2 = ca_distances2
         else:
             raise NotImplementedError
+
         if self.ExpofPTFormatInput is None:
             self._calc_input_pt = return_one
+        elif self.ExpofPTFormatInput == 'genkt':
+            self._calc_input_pt = genkt_factor
+        elif self.ExpofPTFormatInput == 'ratiokt':
+            self._calc_input_pt = ratiokt_factor
         else:
-            if self.ExpofPTFormatInput == 'genkt':
-                self._calc_input_pt = genkt_factor
-            elif self.ExpofPTFormatInput == 'ratiokt':
-                self._calc_input_pt = ratiokt_factor
-            else:
-                raise NotImplementedError
+            raise NotImplementedError
 
     def setup_internal(self):
         """Setup needed for a particular clustering calculation.
