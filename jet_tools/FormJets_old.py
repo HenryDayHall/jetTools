@@ -1971,9 +1971,9 @@ class Spectral(PseudoJet):
         # now treating the rows of this matrix as 
         # the new points get euclidien distances
         self._distances2 = self.embedding_distance2(self.embeddingspace,
-                                                     self.embeddingspace,
-                                                     self._starting_position,
-                                                     self._starting_position)
+                                                    self.embeddingspace,
+                                                    self._starting_position,
+                                                    self._starting_position)
         # if the clustering is not going to stop at 1
         # we must put something in the diagonal
         if self.beam_particle or self.conductance:
@@ -2470,18 +2470,6 @@ class Spectral(PseudoJet):
         if self.StoppingCondition == 'meandistance':
             mean_distance = \
                 self._distances2[np.tril_indices_from(self._distances2, -1)]
-            #TODO remove!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-            real_exp_mul = self.ExpofPTEmbedding
-            self.ExpofPTEmbedding = 0.
-            other_dist = self._define_embedding_distance()
-            self.ExpofPTEmbedding = real_exp_mul
-            mean_distance = other_dist(self.embeddingspace,
-                                       self.embeddingspace,
-                                       self._floats[:self.currently_avalible],
-                                       self._floats[:self.currently_avalible])
-
-            mean_distance = np.sqrt(mean_distance[np.tril_indices_from(mean_distance, -1)])
-            # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~`
             if len(mean_distance):
                 mean_distance = np.nanmean(np.sqrt(mean_distance))
                 if mean_distance > self.DeltaR:  # remove everything

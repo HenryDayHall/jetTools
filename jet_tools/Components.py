@@ -275,7 +275,7 @@ class git_properties:
         return string
 
 
-def update_awkward0_to_1(old_path, new_path=None, delete_old=True, start=0, end=-1):
+def update_awkward0_to_1(old_path, new_path=None, delete_old=True, start=0, end=-1, only_preselected=False):
     try:
         import awkward0
     except ModuleNotFoundError:
@@ -293,19 +293,22 @@ def update_awkward0_to_1(old_path, new_path=None, delete_old=True, start=0, end=
         print("Old data appears to be a dict of awkward0 arrays")
         print("Processing key; ", flush=True)
         new_data = {}
-        #columns = ['Event_n', 'N_multi_particle_inter', 'Event_scale', 'Alpha_QCD', 'Alpha_QED', 'Signal_process_id', 'Barcode_for_signal_process', 'N_vertices_in_event', 'Barcode_beam_particle1', 'Barcode_beam_particle2', 'Len_random_state_list', 'Random_state_ints', 'Len_weight_list', 'Weight_list', 'N_weight_names', 'Weight_names', 'Momentum', 'Length', 'Cross_section_pb', 'Cross_section_error_pb', 'Vertex_barcode', 'Id', 'X', 'Y', 'Z', 'Ctau', 'N_orphans', 'N_out', 'N_vertex_weights', 'Particle_barcode', 'MCPID', 'Px', 'Py', 'Pz', 'Energy', 'Generated_mass', 'Status_code', 'Polarization_theta', 'Polarization_phi', 'End_vertex_barcode', 'N_flow_codes', 'Flow_codes', 'Antiflow_codes', 'Start_vertex_barcode', 'Parents', 'Children', 'Is_root', 'Is_leaf', 'PT', 'Phi', 'Rapidity',]
-        #hyper_parameters = []
+        if only_preselected:
+            columns = ['Event_n', 'N_multi_particle_inter', 'Event_scale', 'Alpha_QCD', 'Alpha_QED', 'Signal_process_id', 'Barcode_for_signal_process', 'N_vertices_in_event', 'Barcode_beam_particle1', 'Barcode_beam_particle2', 'Len_random_state_list', 'Random_state_ints', 'Len_weight_list', 'Weight_list', 'N_weight_names', 'Weight_names', 'Momentum', 'Length', 'Cross_section_pb', 'Cross_section_error_pb', 'Vertex_barcode', 'Id', 'X', 'Y', 'Z', 'Ctau', 'N_orphans', 'N_out', 'N_vertex_weights', 'Particle_barcode', 'MCPID', 'Px', 'Py', 'Pz', 'Energy', 'Generated_mass', 'Status_code', 'Polarization_theta', 'Polarization_phi', 'End_vertex_barcode', 'N_flow_codes', 'Flow_codes', 'Antiflow_codes', 'Start_vertex_barcode', 'Parents', 'Children', 'Is_root', 'Is_leaf', 'PT', 'Phi', 'Rapidity',]
+            hyper_parameters = []
+            keys = columns + hyper_parameters
+        else:
+            keys = old_data.keys()
         section = slice(start, end)
         found = []
-        for key, value in old_data.items():
-        #for key in columns + hyper_parameters:
+        for key in keys:
             value = old_data[key]
-            if "Jet_" in key:
-                #if key.startswith("AntiKT") or key.startswith("CA") or key.startswith("SpectralJet"):
-                if key.startswith("AntiKT"):
-                    pass
-                else:
-                    continue
+            #if "Jet_" in key:
+            #    #if key.startswith("AntiKT") or key.startswith("CA") or key.startswith("SpectralJet"):
+            #    if key.startswith("AntiKT"):
+            #        pass
+            #    else:
+            #        continue
             found.append(key)
             print(key, flush=True)
             if key == 'gitdict':
@@ -317,8 +320,9 @@ def update_awkward0_to_1(old_path, new_path=None, delete_old=True, start=0, end=
                 except TypeError:
                     updated = ak.from_iter([value])
                 new_data[key] = ak.to_regular(updated)
-        columns = [name for name in new_data["column_order"][0] if name in found]
-        hyper_parameters = [name for name in new_data["hyperparameter_column_order"][0] if name in found]
+        if not only_preselected:
+            columns = [name for name in new_data["column_order"][0] if name in found]
+            hyper_parameters = [name for name in new_data["hyperparameter_column_order"][0] if name in found]
         new_data["column_order"] = ak.to_regular(ak.from_iter([columns]))
         new_data["hyperparameter_column_order"] = ak.to_regular(ak.from_iter([hyper_parameters]))
         print("All keys processed", flush=True)

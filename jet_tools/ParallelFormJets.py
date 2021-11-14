@@ -905,9 +905,8 @@ fix_ptSpectralBest2 = {
                   }
 
 
-
 oldSpectralarxiv = {
-                  'MaxMeanDist': 1.2,
+                  'MaxMeanDist': 1.26,
                   'EigenvalueLimit': 0.4,
                   'Sigma': 0.15,
                   'CutoffKNN': 5,
@@ -927,6 +926,25 @@ oldSpectralarxiv = {
                   'ExpofPTEmbedding': 0.,
                   }
 
+oldSpectraloldParams = {'DeltaR': 1.26,
+                        'NumEigenvectors': np.inf,
+                        'EigenvalueLimit': 0.4,
+                        'ExpofPTFormat': 'min',
+                        'ExpofPTInput': 0.0,
+                        'ExpofPTAffinity': 0.0,
+                        'ExpofPTEmbedding': 0.0,
+                        'AffinityType': 'exponent',
+                        'AffinityExp': 2.0,
+                        'Sigma': 0.15,
+                        'CutoffKNN': 5,
+                        'CutoffDistance': None,
+                        'Laplacien': 'symmetric',
+                        'EigNormFactor': 1.4,
+                        'CombineSize': 'sum',
+                        'PhyDistance': 'angular',
+                        'EigDistance': 'abscos',
+                        'StoppingCondition': 'meandistance'}
+ 
 
 oldIRSafeSpectralarxiv = {
                   'MaxMeanDist': 1.2,
