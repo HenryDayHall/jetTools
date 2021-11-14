@@ -383,6 +383,11 @@ def embedding_space(laplacian, num_dims=None, max_eigval=None):
                                             subset_by_value=(-np.inf, max_eigval))
         values = values[1:]
         vectors = vectors[:, 1:]
+        #values, vectors = scipy.linalg.eigh(laplacian)
+        #keep = values < max_eigval
+        #keep[0] = False
+        #values = values[keep]
+        #vectors = vectors[:, keep]
     else:
         values, vectors = scipy.linalg.eigh(laplacian, eigvals=(1, num_dims))
     return values, vectors
@@ -1343,15 +1348,15 @@ class GeneralisedKT(Agglomerative):
             self._calc_distances2 = ca_distances2
         else:
             raise NotImplementedError
+
         if self.ExpofPTFormatInput is None:
             self._calc_input_pt = return_one
+        elif self.ExpofPTFormatInput == 'genkt':
+            self._calc_input_pt = genkt_factor
+        elif self.ExpofPTFormatInput == 'ratiokt':
+            self._calc_input_pt = ratiokt_factor
         else:
-            if self.ExpofPTFormatInput == 'genkt':
-                self._calc_input_pt = genkt_factor
-            elif self.ExpofPTFormatInput == 'ratiokt':
-                self._calc_input_pt = ratiokt_factor
-            else:
-                raise NotImplementedError
+            raise NotImplementedError
 
     def setup_internal(self):
         """Setup needed for a particular clustering calculation.
@@ -1608,6 +1613,11 @@ class Spectral(Agglomerative):
             self.ExpofPTAffinity, self.Available_PT)**2
         affinity *= singularity
         self._affinity[self._2d_avaliable_indices] = affinity
+        affinity = self._affinity[self._2d_avaliable_indices]
+        # the CutoffKNN-1 is becuase the distance to self would be 0
+        knn_mask = ([] if self.CutoffKNN is None
+                    else ~knn(-affinity, self.CutoffKNN-1))
+        affinity[knn_mask] = 0.
         # symmetric size
         self._floats[self._avaliable_idxs, self._col_num["Size"]] =\
             np.sum(affinity, axis=1)
@@ -1636,8 +1646,9 @@ class Spectral(Agglomerative):
         """
         # laplacian
         affinity = self._affinity[self._2d_avaliable_indices]
+        # the CutoffKNN-1 is becuase the distance to self would be 0
         knn_mask = ([] if self.CutoffKNN is None
-                    else ~knn(-affinity, self.CutoffKNN))
+                    else ~knn(-affinity, self.CutoffKNN-1))
         affinity[knn_mask] = 0.
         laplacian_norm = getattr(self, "Available_" + self._laplacian_norm)
         laplacian = self._calc_laplacian(affinity, laplacian_norm)
@@ -1660,7 +1671,9 @@ class Spectral(Agglomerative):
 
         hardness = self._calc_hardness(embedding, self.Available_PT)
         scale = self._calc_scale(eigenvalues, self.Beta, self.ClipBeta)
-        balenced = scale * hardness * embedding_norm(embedding)
+        # problem could be embedding_norm TODO
+        #balenced = scale * hardness * embedding_norm(embedding)
+        balenced = scale * hardness * embedding
         self._balenced_embedding = np.empty((self._ints.shape[0],
                                              balenced.shape[1]),
                                             dtype=float)
@@ -1691,6 +1704,9 @@ class Spectral(Agglomerative):
         distances2 = self._raw_distances2[self._2d_avaliable_indices]
         min_result = self._check_min_distance(distances2, self.MaxMinDist)
         mean_result = self._check_mean_distance(distances2, self.MaxMeanDist)
+        #if not (min_result * mean_result):
+        #    import jet_tools
+        #    jet_tools.st()
         return not (min_result * mean_result)
 
     def update_after_join(self, idx1, idx2, idx_parent):
@@ -2173,6 +2189,8 @@ def create_jet_contents(jet_list, existing_contents):
     contents = {name: [[] for _ in jet_list] for name in
                 int_names + float_names}
     for event_n, jets in enumerate(jet_list):
+        if jets is None:
+            continue
         split_jets = jets.split()
         for jet in split_jets:
             valid_rows = jet.Label != -1
@@ -2506,8 +2524,6 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
         if not silent and event_n % print_frequency == 0:
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_event = event_n
-        if len(eventWise.JetInputs_PT) == 0:
-            continue  # there are no observables
         try:
             start_time = time.time()
             jets = cluster_algorithm(eventWise,
@@ -2516,6 +2532,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
             end_time = time.time()
         except np.linalg.LinAlgError:  # we can just ignore this event
             duration.append(np.nan)
+            jet_list.append(None)
             if not silent:
                 print(f"LinAlgError in event {event_n}")
             continue
@@ -2531,6 +2548,7 @@ def cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
             # periodically save
             eventWise.append(**content)
             last_save = time.time()
+    eventWise.selected_event = None
     if jet_list:  # if we have some left over
         # save again at the end
         content = create_jet_contents(jet_list, content)

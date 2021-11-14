@@ -33,7 +33,7 @@ echo "Loading singularity module"
 module load singularity
 
 echo "Moving to shared folder with singularity container"
-cd /scratch/hadh1g17/container
+cd /scratch/hadh1g17/container2
 
 echo "Preventing the creation of core files"
 # this use up file storage quotas too fast

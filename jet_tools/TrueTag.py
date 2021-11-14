@@ -189,7 +189,8 @@ def add_tag_particles(eventWise, tag_pids=None, hard_interaction_pids=None, incl
     start_point = len(tags)
     if start_point >= n_events:
         print("Finished")
-        return True
+        content = {name: ak.from_iter(tags), creator_name: ak.from_iter(creators)}
+        return content
     end_point = n_events
     if not silent:
         print(f" Will stop at {end_point/n_events:.1%}")
@@ -223,6 +224,7 @@ def semileptonic_top_tag_particles(eventWise, silent=True):
             assert len(tags) == 4
             assert 5 in eventWise.MCPID[i][tags]
             assert -5 in eventWise.MCPID[i][tags]
+        return  # all good
     # start with the w
     tag_pids = np.array([1, 2, 3, 4, 5])
     hard_interaction_pids = np.array([24])
