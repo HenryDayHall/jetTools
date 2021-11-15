@@ -341,6 +341,8 @@ def symmetric_laplacian(affinities, _=None):
     -------
     affinities : 2d array of float
         Square grid of affinities between points.
+    _ : Object
+        optional second parameter for iterface consistany
         
     Returns
     -------
@@ -1618,7 +1620,7 @@ class Spectral(Agglomerative):
         knn_mask = ([] if self.CutoffKNN is None
                     else ~knn(-affinity, self.CutoffKNN-1))
         affinity[knn_mask] = 0.
-        # symmetric size
+        # symmetric size, always symmetric in the first step
         self._floats[self._avaliable_idxs, self._col_num["Size"]] =\
             np.sum(affinity, axis=1)
 
@@ -1632,7 +1634,7 @@ class Spectral(Agglomerative):
         np.fill_diagonal(raw_distances2, np.inf)
         if singularity is None:
             singularity = self._singularity[self._2d_avaliable_indices]
-        distances2 = singularity*(1 + raw_distances2)
+        distances2 = singularity*raw_distances2
         return raw_distances2, distances2
 
     def setup_internal_global(self):
@@ -1704,9 +1706,6 @@ class Spectral(Agglomerative):
         distances2 = self._raw_distances2[self._2d_avaliable_indices]
         min_result = self._check_min_distance(distances2, self.MaxMinDist)
         mean_result = self._check_mean_distance(distances2, self.MaxMeanDist)
-        #if not (min_result * mean_result):
-        #    import jet_tools
-        #    jet_tools.st()
         return not (min_result * mean_result)
 
     def update_after_join(self, idx1, idx2, idx_parent):
@@ -1753,9 +1752,18 @@ class Spectral(Agglomerative):
         new_affinity_kt_factor = self._calc_affinity_pt(
             self.ExpofPTAffinity, self.Available_PT, new_pt)**2
         new_affinity *= new_affinity_kt_factor
-        new_affinity *= new_singularity
         self._affinity[idx_parent, self._avaliable_mask] = new_affinity
         self._affinity.T[idx_parent, self._avaliable_mask] = new_affinity
+
+        # new size
+        join_singularity = self._singularity[idx1, idx2]
+        # behavior when the join is not singular
+        self.Size[self._avaliable_mask] *= join_singularity
+        # behavior when the join is singular
+        summed_affinities = \
+            np.sum(self._affinity[self._2d_avaliable_indices], axis=0)
+        self.Size[self._avaliable_mask] += \
+            (1 - join_singularity)*summed_affinities
 
         # everything else needs global calculation
         self.setup_internal_global()
