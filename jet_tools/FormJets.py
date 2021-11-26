@@ -2191,9 +2191,13 @@ def create_jet_contents(jet_list, existing_contents):
     """
     if len(jet_list) == 0:
         return existing_contents
-    jet_name = jet_list[0].jet_name
-    int_names = [f"{jet_name}_{name}" for name in jet_list[0].int_columns]
-    float_names = [f"{jet_name}_{name}" for name in jet_list[0].float_columns]
+    try:
+        jet = next(jet for jet in jet_list if jet is not None)
+    except StopIteration:
+        return existing_contents
+    jet_name = jet.jet_name
+    int_names = [f"{jet_name}_{name}" for name in jet.int_columns]
+    float_names = [f"{jet_name}_{name}" for name in jet.float_columns]
     contents = {name: [[] for _ in jet_list] for name in
                 int_names + float_names}
     for event_n, jets in enumerate(jet_list):

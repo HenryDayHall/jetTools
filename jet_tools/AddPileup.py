@@ -2,7 +2,7 @@
 import os
 import numpy as np
 import jet_tools
-from jet_tools import Components, ReadHepmc
+from jet_tools import ReadHepmc
 import awkward as ak
 
 # pileup needs to be added to the eventWise
@@ -126,7 +126,7 @@ def combine(base_eventWise, pileup_eventWise, combine_pattern,
     hyperparameter_columns = sorted(new_hyper.keys())
     columns = sorted(new_data.keys())
     contents = {**new_hyper, **new_data}
-    new_eventWise = Components.EventWise(new_path, columns=columns,
+    new_eventWise = class(base_eventWise)(new_path, columns=columns,
                                          hyperparameter_columns=hyperparameter_columns,
                                          contents=contents)
     new_eventWise.write()

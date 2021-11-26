@@ -617,6 +617,28 @@ def list_scan_parameters(scan_parameters, fix_parameters=None):
     return scan_list
 
 
+def create_shallow_scan8():
+    scan = scan_scan8
+    fix = fix_scan8
+    jet_class = FormJets.Spectral
+    jet_class_name = "Spectral"
+    variable_parameters = list(scan.keys())
+    param_list = []
+    for scan_here in itertools.combinations(variable_parameters, 2):
+        fix_here = dict(**fix)
+        for param0 in scan[scan_here[0]]:
+            fix_here[scan_here[0]] = param0
+            for param1 in scan[scan_here[1]]:
+                fix_here[scan_here[1]] = param1
+                param_list.append(dict(**fix_here))
+    name_gen = name_generator(jet_class_name, [])
+    name_list = [next(name_gen) for _ in param_list]
+    # the class is all the same
+    num_combinations = len(param_list)
+    class_list = [jet_class]*num_combinations
+    return name_list, class_list, param_list
+
+
 def create_scan_lists(eventWise_path, jet_class,
                       scan_parameters, fix_parameters=None):
     # get a full list
@@ -661,17 +683,17 @@ def benchmark_inputs():
     #          "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
     #param_list.append(params)
     #class_list.append(FormJets.GeneralisedKT)
-    ## cambridge aachen jets
-    #name_list.append("CAp4Jet")
-    #params = {"DeltaR": .4, "ExpofPTInput": 0, 
-    #          "ExpofPTFormatInput": None, "PhyDistance": "angular"}
-    #param_list.append(params)
-    #class_list.append(FormJets.GeneralisedKT)
-    #name_list.append("CAp8Jet")
-    #params = {"DeltaR": .8, "ExpofPTInput": 0, 
-    #          "ExpofPTFormatInput": None, "PhyDistance": "angular"}
-    #param_list.append(params)
-    #class_list.append(FormJets.GeneralisedKT)
+    # cambridge aachen jets
+    name_list.append("CAp4Jet")
+    params = {"DeltaR": .4, "ExpofPTInput": 0, 
+              "ExpofPTFormatInput": None, "PhyDistance": "angular"}
+    param_list.append(params)
+    class_list.append(FormJets.GeneralisedKT)
+    name_list.append("CAp8Jet")
+    params = {"DeltaR": .8, "ExpofPTInput": 0, 
+              "ExpofPTFormatInput": None, "PhyDistance": "angular"}
+    param_list.append(params)
+    class_list.append(FormJets.GeneralisedKT)
     # kt jets
     #name_list.append("KTp4Jet")
     #params = {"DeltaR": .4, "ExpofPTInput": 1, 
@@ -688,16 +710,16 @@ def benchmark_inputs():
     #name_list.append("V2SpectralJet")
     #param_list.append(params)
     #class_list.append(FormJets.Spectral)
-    # old spectral, new params
-    params = oldSpectralarxiv
-    name_list.append("V1SpectralJet")
-    param_list.append(params)
-    class_list.append(FormJets.Spectral)
-    # old spectral, new params
-    params = newUnsafeSpectralarxiv
-    name_list.append("UnsafeV2SpectralJet")
-    param_list.append(params)
-    class_list.append(FormJets.Spectral)
+    ## old spectral, new params
+    #params = oldSpectralarxiv
+    #name_list.append("V1SpectralJet")
+    #param_list.append(params)
+    #class_list.append(FormJets.Spectral)
+    ## old spectral, new params
+    #params = newUnsafeSpectralarxiv
+    #name_list.append("UnsafeV2SpectralJet")
+    #param_list.append(params)
+    #class_list.append(FormJets.Spectral)
     return name_list, class_list, param_list
 
 
@@ -855,55 +877,6 @@ scan_GenKT = dict(DeltaR=np.arange(0.2, 1.7, 0.2),
 
 scan_newold_GenKT = dict(DeltaR=[0.4, 0.8],
                          ExpofPTInput=[-1, -0.5])
-# Spectral MaxMeanDist (default 500000) vs EigenvalueLimit (default 1)
-
-scan_ptSpectralBest1 = dict(
-                        MaxMeanDist=[1.2],
-                        ExpofPTEmbedding=[0.6],
-                        EigenvalueLimit=[0.1]
-                       )
-
-fix_ptSpectralBest1 = {
-                  'Sigma': 0.6,
-                  'Beta': 0,
-                  'CutoffKNN': 6,
-                  'ClipBeta': 1e-5,
-                  'EmbedDistance': 'angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTFormatEmbedding': 'suppressedkt',
-                  'ExpofPTAffinity': 0.,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatInput': None,
-                  'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'pt',
-                  'PhyDistance': 'angular',
-                  }
-
-
-scan_ptSpectralBest2 = dict(
-                        MaxMeanDist=[1.2],
-                        ExpofPTEmbedding=[0.6],
-                        EigenvalueLimit=[0.1]
-                       )
-
-fix_ptSpectralBest2 = {
-                  'Sigma': 0.2,
-                  'Beta': 0,
-                  'CutoffKNN': 6,
-                  'ClipBeta': 1e-5,
-                  'EmbedDistance': 'angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTFormatEmbedding': 'suppressedkt',
-                  'ExpofPTAffinity': 0.,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatInput': None,
-                  'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'pt',
-                  'PhyDistance': 'angular',
-                  }
-
 
 oldSpectralarxiv = {
                   'MaxMeanDist': 1.26,
@@ -926,6 +899,9 @@ oldSpectralarxiv = {
                   'ExpofPTEmbedding': 0.,
                   }
 
+
+
+
 oldSpectraloldParams = {'DeltaR': 1.26,
                         'NumEigenvectors': np.inf,
                         'EigenvalueLimit': 0.4,
@@ -945,178 +921,6 @@ oldSpectraloldParams = {'DeltaR': 1.26,
                         'EigDistance': 'abscos',
                         'StoppingCondition': 'meandistance'}
  
-
-oldIRSafeSpectralarxiv = {
-                  'MaxMeanDist': 1.2,
-                  'EigenvalueLimit': 0.4,
-                  'Sigma': 0.15,
-                  'CutoffKNN': 5,
-                  'Beta': 1.4,
-                  'ClipBeta': 1e-3,
-                  'PhyDistance': 'angular',
-                  'ExpofPhysDistance': 2.0,
-                  'SingularitySuppression': 0.01,
-                  'Laplacian': 'symmetric_carried',
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatInput': None,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTAffinity': 0.,
-                  'ExpofPTFormatEmbedding': None,
-                  'ExpofPTEmbedding': 0.,
-                  }
-
-
-newUnsafeSpectralarxiv = {
-                  'MaxMeanDist': 1.25,
-                  'EigenvalueLimit': 1.,
-                  'Sigma': 0.1,
-                  'CutoffKNN': None,
-                  'Beta': 1.,
-                  'ClipBeta': 1e-3,
-                  'PhyDistance': 'angular',
-                  'ExpofPhysDistance': 2.0,
-                  'SingularitySuppression': None,
-                  'Laplacian': 'symmetric_carried',
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatInput': None,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTAffinity': 0.,
-                  'ExpofPTFormatEmbedding': None,
-                  'ExpofPTEmbedding': 0.,
-                  }
-
-
-scan_newSpectralarxiv = {
-                        'MaxMeanDist': [1.2, 1.25, 1.3, 1.35],
-                        'Beta': [1., 1.25, 1.5, 1.75, 2.],
-                        'EigenvalueLimit': [0.3, 0.4, 0.5, 0.6]
-                       }
-
-fix_newSpectralarxiv = {
-                  'ExpofPTEmbedding': 0.01,
-                  'SingularitySuppression': 0.01,
-                  'Sigma': 0.15,
-                  'CutoffKNN': 5,
-                  'ClipBeta': 1e-3,
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatEmbedding': 'suppressedkt',
-                  'ExpofPTFormatInput': None,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTAffinity': 0,
-                  'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'symmetric_carried',
-                  'PhyDistance': 'angular',
-                  }
-
-
-scan_newSpectralarxiv2 = {
-                        'Beta': [0., 0.5, 1.],
-                        'EigenvalueLimit': [0.1, 0.5, 1,],
-                        'CutoffKNN': [2, 5, None],
-                        'Sigma': [0.1, 0.15, 0.2],
-                       }
-
-fix_newSpectralarxiv2 = {
-                  'MaxMeanDist': 1.25,
-                  'ExpofPTEmbedding': 0.01,
-                  'SingularitySuppression': 0.01,
-                  'ClipBeta': 1e-3,
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatEmbedding': 'suppressedkt',
-                  'ExpofPTFormatInput': None,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTAffinity': 0,
-                  'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'symmetric_carried',
-                  'PhyDistance': 'angular',
-                  }
-
-scan_newSpectralarxiv3 = {
-                        'EigenvalueLimit': [0.5, 1, 1.5, 2.],
-                        'Sigma': [0.05, 0.1, 0.15, 0.2],
-                       }
-
-fix_newSpectralarxiv3 = {
-                  'Beta': 1.,
-                  'CutoffKNN': None,
-                  'MaxMeanDist': 1.25,
-                  'ExpofPTEmbedding': 0.,
-                  'SingularitySuppression': 0.01,
-                  'ClipBeta': 1e-3,
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatEmbedding': None,
-                  'ExpofPTFormatInput': None,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTAffinity': 0,
-                  'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'symmetric_carried',
-                  'PhyDistance': 'angular',
-                  }
-
-scan_newSpectralarxiv4 = {
-                        'EigenvalueLimit': [0.5, 1, 1.5, 2.],
-                        'Sigma': [0.05, 0.1, 0.15, 0.2],
-                        'MaxMeanDist': [1.15, 1.2, 1.25, 1.3, 1.35],
-                       }
-
-fix_newSpectralarxiv4 = {
-                  #'Sigma': 0.1,
-                  'Beta': 1.,
-                  'CutoffKNN': None,
-                  #'MaxMeanDist': 1.25,
-                  'ExpofPTEmbedding': 0.,
-                  'SingularitySuppression': 0.01,
-                  'ClipBeta': 1e-3,
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatEmbedding': None,
-                  'ExpofPTFormatInput': None,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTAffinity': 0,
-                  'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'symmetric_carried',
-                  'PhyDistance': 'angular',
-                  }
-
-
-scan_newSpectralarxiv5 = {
-                    #    'EigenvalueLimit': [0.5, 1, 1.5, 2.],
-                        'Sigma': [0.05, 0.1, 0.15, 0.2],
-                        'MaxMeanDist': [1.15, 1.2, 1.25, 1.3, 1.35],
-                       }
-
-fix_newSpectralarxiv5 = {
-                  #'Sigma': 0.1,
-                  'Beta': 1.,
-                  'CutoffKNN': None,
-                  'EigenvalueLimit': 1.,
-                  #'MaxMeanDist': 1.25,
-                  'ExpofPTEmbedding': 0.,
-                  'SingularitySuppression': 0.01,
-                  'ClipBeta': 1e-3,
-                  'EmbedDistance': 'root_angular',
-                  'EmbedHardness': None,
-                  'ExpofPTFormatEmbedding': None,
-                  'ExpofPTFormatInput': None,
-                  'ExpofPTInput': 0,
-                  'ExpofPTFormatAffinity': None,
-                  'ExpofPTAffinity': 0,
-                  'ExpofPhysDistance': 2.0,
-                  'Laplacian': 'symmetric_carried',
-                  'PhyDistance': 'angular',
-                  }
-
 
 newSpectralarxiv = {
                   'ExpofPTEmbedding': 0,
@@ -1138,6 +942,241 @@ newSpectralarxiv = {
                   'Laplacian': 'symmetric_carried',
                   'PhyDistance': 'angular',
                   }
+
+oldSpectralarxivIRSafe = {
+                  'MaxMeanDist': 1.26,
+                  'EigenvalueLimit': 0.4,
+                  'Sigma': 0.15,
+                  'CutoffKNN': 5,
+                  'Beta': 1.4,
+                  'ClipBeta': 1e-3,
+                  'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': 0.0001,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+
+new2Spectral = {'Beta': 2.0, 'ClipBeta': 0.001, 'CutoffKNN': 5.0,
+                'EigenvalueLimit': 0.5,
+                'EmbedDistance': 'root_angular', 'EmbedHardness': None,
+                'ExpofPTAffinity': 0.0, 'ExpofPTEmbedding': 0.0,
+                'ExpofPTFormatAffinity': None, 'ExpofPTFormatEmbedding': None,
+                'ExpofPTFormatInput': None, 'ExpofPTInput': 0.0,
+                'ExpofPhysDistance': 2.0, 'Laplacian': 'symmetric_carried',
+                'MaxMeanDist': 1.2, 'MaxMinDist': None,
+                'PhyDistance': 'angular', 'Sigma': 0.3,
+                'SingularitySuppression': 0.0001}
+
+new3Spectral = {'Beta': 1.4, 'ClipBeta': 0.001, 'CutoffKNN': 5.0,
+                'EigenvalueLimit': 0.6, 'EmbedDistance': 'root_angular',
+                'EmbedHardness': None, 'ExpofPTAffinity': 0.0,
+                'ExpofPTEmbedding': 0.0, 'ExpofPTFormatAffinity': None,
+                'ExpofPTFormatEmbedding': None, 'ExpofPTFormatInput': None, 
+                'ExpofPTInput': 0.0, 'ExpofPhysDistance': 2.0, 
+                'Laplacian': 'symmetric_carried', 'MaxMeanDist': 1.25, 
+                'PhyDistance': 'angular',
+                'Sigma': 0.2, 'SingularitySuppression': 0.0001}
+
+new4Spectral = {'Beta': 1.3, 'ClipBeta': 0.001, 'CutoffKNN': 5.0,
+                'EigenvalueLimit': 1., 'EmbedDistance': 'root_angular',
+                'EmbedHardness': None, 'ExpofPTAffinity': 0.0,
+                'ExpofPTEmbedding': 0.0, 'ExpofPTFormatAffinity': None,
+                'ExpofPTFormatEmbedding': None, 'ExpofPTFormatInput': None, 
+                'ExpofPTInput': 0.0, 'ExpofPhysDistance': 2.0, 
+                'Laplacian': 'symmetric_carried', 'MaxMeanDist': 1.25, 
+                'PhyDistance': 'angular',
+                'Sigma': 0.2, 'SingularitySuppression': 0.0001}
+new5Spectral = {'Beta': 1.3, 'ClipBeta': 0.001, 'CutoffKNN': 5.0, 
+                'EigenvalueLimit': 0.9, 'EmbedDistance': 'root_angular',
+                'EmbedHardness': None, 'ExpofPTAffinity': 0.0,
+                'ExpofPTEmbedding': 0.0,
+                'ExpofPTFormatAffinity': None, 'ExpofPTFormatEmbedding': None,
+                'ExpofPTFormatInput': None, 'ExpofPTInput': 0.0,
+                'ExpofPhysDistance': 2.0, 'Laplacian': 'symmetric_carried',
+                'MaxMeanDist': 1.25, 'MaxMinDist': None, 'PhyDistance': 'angular',
+                'Sigma': 0.3, 'SingularitySuppression': 0.0001}
+
+
+scan_scan6 = { 'MaxMeanDist': [1.15, 1.2, 1.25, 1.3, 1.35],
+               'EigenvalueLimit': [0.3, 0.4, 0.5, 0.6],
+               'Sigma': [0.1, 0.15, 0.2, 0.25, 0.3]
+               }
+
+fix_scan6 = {
+                  'CutoffKNN': 5,
+                  'Beta': 1.4,  # alter this one
+                  'ClipBeta': 1e-3,
+                  'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': 0.0001,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+
+
+scan_scan8 = { 
+               'Beta': [1., 1.1, 1.2, 1.3, 1.4, 1.5],
+               'EigenvalueLimit': [0.7, 0.8, 0.9, 1., 1.1],
+               'Sigma': [0.2, 0.25, 0.3, 0.35, 0.4],
+               'MaxMeanDist' : [1.15, 1.2, 1.25, 1.3, 1.35],
+               'CutoffKNN': [3, 5, 7, 9, None]
+               }
+
+fix_scan8 = {
+                  'Sigma': 0.3,
+                  'Beta': 1.3,
+                  'EigenvalueLimit': 0.9,
+                  'CutoffKNN': 5,
+                  'MaxMeanDist': 1.25,
+                  'ClipBeta': 1e-3,
+                  'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': 0.0001,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+
+
+scan_scan7 = { 'Beta': [1.2, 1.3, 1.4, 1.5, 1.6],
+               'EigenvalueLimit': [0.3, 0.4, 0.5, 0.6],
+               'Sigma': [0.1, 0.15, 0.2, 0.25, 0.3],
+               }
+
+fix_scan7 = {
+                  'CutoffKNN': 5,
+                  'MaxMeanDist': 1.25,
+                  'ClipBeta': 1e-3,
+                  'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': 0.0001,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+
+
+fix_scan1 = {
+                  'EigenvalueLimit': 0.4,
+                  'CutoffKNN': 5,
+                  'ClipBeta': 1e-3,
+                  'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': 0.0001,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+scan_scan1 = { 'MaxMeanDist' : [1.1, 1.2, 1.3, 1.4],
+               'Beta' : [0.8, 1., 1.2, 1.4],
+               'Sigma' : [0.1, 0.15, 0.2, 0.25]}
+
+scan_scan2 = { 'MaxMeanDist' : [1.1, 1.2, 1.3, 1.4],
+               'Beta' : [1.6, 1.8, 2., 2.2],
+               'Sigma' : [0.1, 0.15, 0.2, 0.25]}
+
+
+fix_scan3 = {
+                  'Beta': 2,
+                  'CutoffKNN': 5,
+                  'ClipBeta': 1e-3,
+                  'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': 0.0001,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+
+scan_scan3 = { 'MaxMeanDist' : [1.1, 1.2, 1.3, 1.4],
+               'Sigma' : [0.2, 0.25, 0.3, 0.35, 0.4],
+               'EigenvalueLimit': [0.3, 0.4, 0.5, 0.6]}
+
+
+fix_scan4 = {
+                  'Sigma': 0.3,
+                  'Beta': 2,
+                  'ClipBeta': 1e-3,
+                  'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': 0.0001,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+
+scan_scan4 = { 'MaxMeanDist' : [1.1, 1.2, 1.3, 1.4],
+               'EigenvalueLimit': [0.4, 0.5, 0.6, 0.7],
+               'CutoffKNN': [3, 5, 7, 9, None]}
+
+
+fix_scan5 = {
+                  'MaxMeanDist': 1.2,
+                  'Beta': 2,
+                  'ClipBeta': 1e-3,
+                  'PhyDistance': 'angular',
+                  'ExpofPhysDistance': 2.0,
+                  'SingularitySuppression': 0.0001,
+                  'Laplacian': 'symmetric_carried',
+                  'EmbedDistance': 'root_angular',
+                  'EmbedHardness': None,
+                  'ExpofPTFormatInput': None,
+                  'ExpofPTInput': 0,
+                  'ExpofPTFormatAffinity': None,
+                  'ExpofPTAffinity': 0.,
+                  'ExpofPTFormatEmbedding': None,
+                  'ExpofPTEmbedding': 0.,
+                  }
+
+scan_scan5 = { 
+               'EigenvalueLimit': [0.4, 0.5, 0.6, 0.7],
+               'Sigma' : [0.2, 0.25, 0.3, 0.35, 0.4],
+               'CutoffKNN': [3, 5, 7, 9, None]}
 
 
 def tabulate_fragments(eventWise_paths):
@@ -1385,14 +1424,17 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # work out what to scan
-    if isinstance(scan_parameters, str):
-        # then the scan should be coppied from another eventWise
-        eventWise_to_copy = scan_parameters
-        name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
-    elif scan_parameters is None:
+    #if isinstance(scan_parameters, str):
+    #    # then the scan should be coppied from another eventWise
+    #    eventWise_to_copy = scan_parameters
+    #    name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
+    if scan_parameters is None:
         name_list = []
         class_list = []
         param_list = []
+    elif scan_parameters == "shallow8":
+        print("Doing a shallow 8")
+        name_list, class_list, param_list = create_shallow_scan8()
     else:
         name_list, class_list, param_list = \
             create_scan_lists(eventWise_path, jet_class, scan_parameters, fix_parameters)
@@ -1439,6 +1481,29 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
         CompareDatasets.append_all(new_path, end_time)
 
 
+def check_weighted_average(name):
+    suffix = name.split('_', 1)[1]
+    return suffix in CompareClusters.SCORE_COLS
+
+
+def check_wanted_column(name, hyper_columns=None):
+    if name == "Event_n":
+        return True
+    if "_Correct" in name and name.endswith("bothMass"):
+        return True
+    if name.endswith("_SeperateJets") or name.endswith("_Tags"):
+        return True
+    if (name.endswith("LeptonicMass") or name.endswith("HadronicMass")
+        or name.endswith("WMass")):
+        return True
+    if (name.startswith("DescendantMass") or
+            name.startswith("DescendantTags")):
+        return True
+    if name == "ParticleMultiplicities":
+        return True
+    return False if hyper_columns is None else name in hyper_columns
+
+
 def combine_completed(eventWise_path, only_hyper):
     if isinstance(eventWise_path, list):
         fragment_path = os.path.split(eventWise_path[0])[0]
@@ -1451,33 +1516,15 @@ def combine_completed(eventWise_path, only_hyper):
 
     if only_hyper:
         def check_wanted(name):
-            if name == "Event_n":
-                return True
-            if "_Correct" in name and name.endswith("bothMass"):
-                return True
-            if name.endswith("_SeperateJets") or name.endswith("_Tags"):
-                return True
-            if (name.endswith("LeptonicMass") or name.endswith("HadronicMass")
-                or name.endswith("WMass")):
-                return True
-            if (name.startswith("DescendantMass") or
-                    name.startswith("DescendantTags")):
-                return True
-            if name == "ParticleMultiplicities":
-                return True
-            return name in hyper_columns
+            return check_wanted_column(name, hyper_columns)
     else:
         check_wanted = None
-
-    def check_weighted_average(name):
-        suffix = name.split('_', 1)[1]
-        return suffix in CompareClusters.SCORE_COLS
     
     new_ew = Components.EventWise.combine(
         fragment_path, "", fragments,
         check_weighted_average=check_weighted_average,
         check_wanted=check_wanted)
-    return new_ew.path_name
+    return new_ew
 
 
 if __name__ == '__main__':

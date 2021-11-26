@@ -1641,11 +1641,13 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
     mult_index = all_cols.index("AveSeperateJets")
     # if we are taking the best slice remove all other table rows
     if best_slice:
-        #combined2 = (0.73*np.array(ak.to_list(table[:, bg_index]))**2 +
-        #             np.array(ak.to_list(table[:, sg_index]))**2)
-        combined = (np.sqrt(1.*np.array(ak.to_list(table[:, bg_index]))**2 +
-                     np.array(ak.to_list(table[:, sg_index]))**2))#/
-                     #np.array(ak.to_list(table[:, mult_index]))**2)
+        combined = np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
+                           np.array(ak.to_list(table[:, sg_index]))**2)
+        #combined = np.sqrt(0.2*np.array(ak.to_list(table[:, bg_index]))**2 +
+        #                   np.array(ak.to_list(table[:, sg_index]))**2)
+        #combined = (np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
+        #             np.array(ak.to_list(table[:, sg_index]))**2)/
+        #             np.array(ak.to_list(table[:, mult_index]))**2)
         if isinstance(best_slice, bool):
             best_idx = np.nanargmin(combined.tolist())
         elif isinstance(best_slice, dict):
@@ -1694,8 +1696,9 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
             image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
             image_mult[x, y] = np.nanmean(table[matches, mult_index].tolist())
-    #combined = np.sqrt(0.73*image_bg**2 + image_sg**2)
-    combined = np.sqrt(1.*image_bg**2 + image_sg**2)#/image_mult**2
+    combined = np.sqrt(0.53*image_bg**2 + image_sg**2)
+    #combined = np.sqrt(0.2*image_bg**2 + image_sg**2)
+    #combined = np.sqrt(0.53*image_bg**2 + image_sg**2)/image_mult**2
     show_mappings = [{v:i for i, v in enumerate(dis)}
                      for dis in distinct_values]
     return image_sg, image_bg, image_mult, combined, show_params, show_mappings
@@ -1941,7 +1944,7 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     # left indent 
     lefts += horizonal_space
     # seperate the two grids
-    lefts[-num_vars-1:] += horizonal_space
+    lefts[num_vars:] += horizonal_space
     # get bottom coordinates (haha)
     bottoms = np.arange(0, single_height*num_vars + 0.1, single_height)
     # bottom indent
@@ -1949,6 +1952,8 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     sig_bg_kwargs = {'vmin': 0., 'vmax': 50, 'cmap': 'spring'}
     combined_kwargs = {'vmin': 0., 'vmax': 50, 'cmap': 'viridis'}
     multiplicity_kwargs = {'vmin': 0., 'vmax': 4., 'cmap': 'autumn'}
+    sig_bg_kwargs = {'vmin': 0., 'vmax': 20, 'cmap': 'spring'}
+    combined_kwargs = {'vmin': 0., 'vmax': 5, 'cmap': 'viridis'}
     comb_min = np.inf
     comb_max = 0
     for var_index1 in range(num_vars):

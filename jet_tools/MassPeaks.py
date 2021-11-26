@@ -743,7 +743,7 @@ def plot_correct_means_axis(ax, jet_names, true_masses, recoed_masses, colours):
 
 def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n_events,
                            density=True, visible_mass=True, bounds=None, peak_mass=None):
-    bins = 50
+    bins = 65
     if peak_mass is not None:
         bins = create_bins(peak_mass, bins)
         bounds = bins[0], bins[-1]
@@ -796,7 +796,7 @@ def draw_mass_line(ax, value, text_height=0.1):
 
 
 def create_bins(peak_value, max_bins):
-    bin_at_peak = int(max_bins*0.5) + 0.5 # TODO reset
+    bin_at_peak = int(max_bins*0.5) + 0.5
     bin_width = peak_value/bin_at_peak
     bins = np.arange(max_bins, dtype=float)*bin_width
     return bins
