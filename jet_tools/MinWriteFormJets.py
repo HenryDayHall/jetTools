@@ -1,4 +1,5 @@
 # For forming jets when IO is exspensive
+import awkward as ak
 import os
 import numpy as np
 from jet_tools import FormJetInputs, Components, FormJets, CompareClusters, \
@@ -56,14 +57,30 @@ def cluster_sequence(file_name, names, classes, params, jet_pt_cut, dijet_mass,
     return ew
 
 
-def make_minimal_jet(ew):
-    jet_variables = For
+def get_minimal_jet_content(ew):
+    ew.selected_event = None
+    content = {}
+    minimal_jet_variables = ["Label", "Parent", "PT", "Rapidity", "Phi", "Energy"]
+    sample_ending = "Jet_" + minimal_jet_variables[0]
+    len_sample_ending = len(sample_ending)
+    beginings = [name[: -sample_ending] for name in ew.columns if name.endswith(sample_ending)]
+    for begin in beginings:
+        roots = getattr(ew, begin + "Jet_Parent") == -1
+        for var_name in minimal_jet_variables:
+            column = begin + "Jet_" + var_name
+            values = getattr(ew, column)[roots]
+            content[column] = values
+    return content
+        
 
-def make_minimal(ew, minimal_name):
+def make_minimal(ew, minimal_name, with_jet_content=True):
     hyperparameter_columns = ew.hyperparameter_columns
     new_columns = [name for name in ew.columns
                    if ParallelFormJets.check_wanted_column(name)]
     new_contents = {name: getattr(ew, name) for name in new_columns+hyperparameter_columns}
+    if with_jet_content:
+        jet_content = get_minimal_jet_content(ew)
+        new_contents.update(jet_content)
     if os.sep in minimal_name:
         path = minimal_name
     else:
@@ -116,13 +133,11 @@ def serial_run(path_base_name, data_type, pileup_file=default_pileup):
     for varient in varent_names:
         input_name = path_base_name + varient + ending
         output_name = path_base_name + varient + "_minimOut" + ending
-        print(output_name)
         nonwriting = cluster_sequence(input_name, names, classes, params,
                                       jet_pt_cut, dijet_mass,
                                       pileup_file=pileup_file,
                                       z_cuts=z_cuts)
         minimal = make_minimal(nonwriting, output_name)
-        print(minimal.path_name)
         minimals.append(minimal)
     return minimals
     
