@@ -9,20 +9,25 @@ import numpy as np
 def get_vertex_z(eventWise, indices):
     # make the hopeful assumption that vertex identification is perfect
     assert eventWise.selected_event is not None
-    root_particles = []
+    all_root_idxs = np.fromiter((i for i, parents in enumerate(eventWise.Parents)
+                                 if len(parents) == 0), dtype=int)
+    root_particles = [set() for _ in indices]
+    list_indices = list(indices)
     root_set = set()
-    for idx in indices:
-        stack = [idx]
-        roots_here = set()
+    for r_idx in all_root_idxs:
+        location = None
+        stack = [r_idx]
         while stack:
-            next_idx = stack.pop()
-            parents = list(eventWise.Parents[next_idx])
-            stack += parents
-            if not parents:
-                roots_here.add(next_idx)
-                root_set.add(next_idx)
-        root_particles.append(sorted(roots_here))
+            next_r_idx = stack.pop()
+            children = list(eventWise.Children[next_r_idx])
+            stack += children
+            if next_r_idx in indices:
+                location = list_indices.index(next_r_idx)
+                root_particles[location].add(r_idx)
+        if location is not None:
+            root_set.add(r_idx)
     root_set = sorted(root_set)
+    root_particles = [sorted(roots) for roots in root_particles]
     root_barcodes = ak.to_numpy(eventWise.Start_vertex_barcode[root_set])
     all_barcodes = ak.to_numpy(eventWise.Vertex_barcode)
     sorted_barcodes = np.argsort(all_barcodes)
@@ -37,7 +42,6 @@ def get_vertex_z(eventWise, indices):
         idx_in_root_set = np.searchsorted(root_set, roots)
         indices_mean_z[i] = np.mean(vertex_zs[idx_in_root_set])
     return indices_mean_z
-
 
 def charged_indices(pids):
     """ Indicate charged tracks which can have their vertices reconstructed.

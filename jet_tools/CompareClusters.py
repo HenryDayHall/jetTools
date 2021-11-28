@@ -1641,13 +1641,13 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
     mult_index = all_cols.index("AveSeperateJets")
     # if we are taking the best slice remove all other table rows
     if best_slice:
-        combined = np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
-                           np.array(ak.to_list(table[:, sg_index]))**2)
-        #combined = np.sqrt(0.2*np.array(ak.to_list(table[:, bg_index]))**2 +
+        #combined = np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
         #                   np.array(ak.to_list(table[:, sg_index]))**2)
+        combined = np.sqrt(0.2*np.array(ak.to_list(table[:, bg_index]))**2 +
+                           np.array(ak.to_list(table[:, sg_index]))**2)
         #combined = (np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
         #             np.array(ak.to_list(table[:, sg_index]))**2)/
-        #             np.array(ak.to_list(table[:, mult_index]))**2)
+        #             np.array(ak.to_list(table[:, mult_index])))
         if isinstance(best_slice, bool):
             best_idx = np.nanargmin(combined.tolist())
         elif isinstance(best_slice, dict):
@@ -1696,9 +1696,9 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
             image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
             image_mult[x, y] = np.nanmean(table[matches, mult_index].tolist())
-    combined = np.sqrt(0.53*image_bg**2 + image_sg**2)
-    #combined = np.sqrt(0.2*image_bg**2 + image_sg**2)
-    #combined = np.sqrt(0.53*image_bg**2 + image_sg**2)/image_mult**2
+    #combined = np.sqrt(0.53*image_bg**2 + image_sg**2)
+    combined = np.sqrt(0.2*image_bg**2 + image_sg**2)
+    #combined = np.sqrt(0.53*image_bg**2 + image_sg**2)/image_mult
     show_mappings = [{v:i for i, v in enumerate(dis)}
                      for dis in distinct_values]
     return image_sg, image_bg, image_mult, combined, show_params, show_mappings
