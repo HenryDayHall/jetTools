@@ -29,7 +29,7 @@ class NonwritingEventWise(Components.EventWise):
 
 
 def cluster_sequence(file_name, names, classes, params, jet_pt_cut, dijet_mass, 
-                     pileup_file=None, mean_pileup_per_event=1, z_cuts=[0.2, 0.4]):
+                     pileup_file=None, mean_pileup_per_event=50, z_cuts=[0.2, 0.4]):
     ew = NonwritingEventWise.from_file(file_name)
 
     print("Adding pileup")
