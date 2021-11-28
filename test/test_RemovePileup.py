@@ -14,6 +14,7 @@ def test_get_vertex_z():
         # make a simple base with just one event
         content = {}
         content["Parents"] = [[[], [0]]]
+        content["Children"] = [[[1], []]]
         content["Start_vertex_barcode"] = [[-1, 0]]
         content["Vertex_barcode"] = [[-1]]
         content["Z"] = [[0.]]
@@ -33,6 +34,7 @@ def test_get_vertex_z():
 
         # simple loop
         content["Parents"] += [[[], [0], [0], [1, 2]]]
+        content["Children"] += [[[1, 2], [3], [3], []]]
         content["Start_vertex_barcode"] += [[-1, -2, -3, -4]]
         content["Vertex_barcode"] += [[-3, -2, -1, -4]]
         content["Z"] += [[0., 10., 20., 30.]]
@@ -49,6 +51,7 @@ def test_get_vertex_z():
         
         # two roots
         content["Parents"] += [[[], [0], [], [2, 0]]]
+        content["Children"] += [[[1, 3], [], [3], []]]
         content["Start_vertex_barcode"] += [[-1, -2, -3, -4]]
         content["Vertex_barcode"] += [[-3, -2, -1, -4]]
         content["Z"] += [[0., 10., 20., 30.]]

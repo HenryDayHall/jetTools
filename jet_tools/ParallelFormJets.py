@@ -1005,6 +1005,18 @@ new5Spectral = {'Beta': 1.3, 'ClipBeta': 0.001, 'CutoffKNN': 5.0,
                 'Sigma': 0.3, 'SingularitySuppression': 0.0001}
 
 
+new6Spectral =  {'Beta': 1.2, 'ClipBeta': 0.001, 'CutoffKNN': 5.0, 
+                 'EigenvalueLimit': 0.9, 'EmbedDistance': 'root_angular', 
+                 'EmbedHardness': None, 'ExpofPTAffinity': 0.0, 
+                 'ExpofPTEmbedding': 0.0, 'ExpofPTFormatAffinity': None, 
+                 'ExpofPTFormatEmbedding': None, 'ExpofPTFormatInput': None, 
+                 'ExpofPTInput': 0.0, 'ExpofPhysDistance': 2.0, 
+                 'Laplacian': 'symmetric_carried', 'MaxMeanDist': 1.25, 
+                 'MaxMinDist': None, 'PhyDistance': 'angular', 
+                 'Sigma': 0.4, 'SingularitySuppression': 0.0001}
+
+
+
 scan_scan6 = { 'MaxMeanDist': [1.15, 1.2, 1.25, 1.3, 1.35],
                'EigenvalueLimit': [0.3, 0.4, 0.5, 0.6],
                'Sigma': [0.1, 0.15, 0.2, 0.25, 0.3]
