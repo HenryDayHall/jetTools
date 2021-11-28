@@ -63,7 +63,7 @@ def get_minimal_jet_content(ew):
     minimal_jet_variables = ["Label", "Parent", "PT", "Rapidity", "Phi", "Energy"]
     sample_ending = "Jet_" + minimal_jet_variables[0]
     len_sample_ending = len(sample_ending)
-    beginings = [name[: -sample_ending] for name in ew.columns if name.endswith(sample_ending)]
+    beginings = [name[: -len_sample_ending] for name in ew.columns if name.endswith(sample_ending)]
     for begin in beginings:
         roots = getattr(ew, begin + "Jet_Parent") == -1
         for var_name in minimal_jet_variables:
@@ -81,6 +81,7 @@ def make_minimal(ew, minimal_name, with_jet_content=True):
     if with_jet_content:
         jet_content = get_minimal_jet_content(ew)
         new_contents.update(jet_content)
+        new_columns += list(jet_content.keys())
     if os.sep in minimal_name:
         path = minimal_name
     else:
@@ -138,6 +139,7 @@ def serial_run(path_base_name, data_type, pileup_file=default_pileup):
                                       pileup_file=pileup_file,
                                       z_cuts=z_cuts)
         minimal = make_minimal(nonwriting, output_name)
+        minimal.write()
         minimals.append(minimal)
     return minimals
     
