@@ -126,7 +126,7 @@ def combine(base_eventWise, pileup_eventWise, combine_pattern,
     hyperparameter_columns = sorted(new_hyper.keys())
     columns = sorted(new_data.keys())
     contents = {**new_hyper, **new_data}
-    new_eventWise = class(base_eventWise)(new_path, columns=columns,
+    new_eventWise = type(base_eventWise)(new_path, columns=columns,
                                          hyperparameter_columns=hyperparameter_columns,
                                          contents=contents)
     new_eventWise.write()
