@@ -30,15 +30,22 @@ class NonwritingEventWise(Components.EventWise):
 
 def cluster_sequence(file_name, names, classes, params, jet_pt_cut, dijet_mass, 
                      pileup_file=None, mean_pileup_per_event=50, z_cuts=[0.2, 0.4]):
-    ew = NonwritingEventWise.from_file(file_name)
-
-    print("Adding pileup")
     if pileup_file is not None:
+        ew = NonwritingEventWise.from_file(file_name)
+    else:
+        ew = Components.EventWise.from_file(file_name)
+
+    if pileup_file is not None:
+        print("Adding pileup")
+        ew = remove_excess_data(ew)
         pileup = NonwritingEventWise.from_file(pileup_file)
         ew = AddPileup.add_pileup(ew, pileup, mean_pileup_per_event)
+        filter_functions = "remove pileup"
+    else:
+        filter_functions = "ignore pileup"
 
     print("Adding jet inputs")
-    FormJetInputs.create_jetInputs(ew)
+    FormJetInputs.create_jetInputs(ew, filter_functions=filter_functions)
 
     print("Adding jets")
     for name, cla, param in zip(names, classes, params):
@@ -46,13 +53,17 @@ def cluster_sequence(file_name, names, classes, params, jet_pt_cut, dijet_mass,
         while not finished:
             finished = FormJets.cluster_multiapply(ew, cla, param, name, np.inf)
 
-    print("Doing z_cuts")
     n_jets = len(names)*20
-    ParallelFormJets.batch_masks(ew, z_cuts, n_jets)
-    ParallelFormJets.batch_filter(ew, n_jets)
+    if z_cuts:
+        print("Doing z_cuts")
+        ParallelFormJets.batch_masks(ew, z_cuts, n_jets)
+        ParallelFormJets.batch_filter(ew, n_jets)
 
     print("Calculating scores")
-    CompareClusters.append_scores(ew, dijet_mass=dijet_mass, end_time=np.inf)
+    if dijet_mass == 'semileptonictop':
+        ParallelFormJets.batch_semileptonic(ew, n_jets)
+    else:
+        CompareClusters.append_scores(ew, dijet_mass=dijet_mass, end_time=np.inf)
     ParallelFormJets.batch_correct_masses(ew, jet_pt_cut, n_jets)
     return ew
 
@@ -102,45 +113,113 @@ def make_full(ew, full_name):
     return full
 
 
-def find_varients(path_base_name, ending=Components.EventWise.FILE_EXTENTION):
-    dir_name, file_base = os.path.split(path_base_name)
-    clip_begining = len(file_base)
-    clip_ending = len(ending) + int('.' not in ending)
-    varient_names = [name[clip_begining:-clip_ending] for name in os.listdir(dir_name)
-                     if name.startswith(file_base) and name.endswith(ending)]
-    return varient_names
-
 default_pileup = "../megaIgnore/firsthalf_10000_pileup_events.parquet"
-names = ["CAp4Jet", "CAp8Jet", "NewBSpectralJet"]
+#names = ["CAp4Jet", "CAp8Jet", "NewCSpectralJet"]
+names = ["CAp4Jet", "CAp8Jet", "OldIRSpectralJet"]
+#names = ["OldIRSpectralJet"]
+#classes = [FormJets.GeneralisedKT, FormJets.GeneralisedKT, FormJets.Spectral]
 classes = [FormJets.GeneralisedKT, FormJets.GeneralisedKT, FormJets.Spectral]
+#classes = [FormJets.Spectral]
 
 AKTp4params = {"DeltaR":.4, "ExpofPTInput":-1, "ExpofPTFormatInput": 'genkt'}
 CAp4params = {"DeltaR":.4, "ExpofPTInput":0, "ExpofPTFormatInput": None}
 AKTp8params = {"DeltaR":.8, "ExpofPTInput":-1, "ExpofPTFormatInput": 'genkt'}
 CAp8params = {"DeltaR":.8, "ExpofPTInput":0, "ExpofPTFormatInput": None}
-params = [CAp4params, CAp8params, ParallelFormJets.new5Spectral]
+#params = [CAp4params, CAp8params, ParallelFormJets.new6Spectral]
+params = [CAp4params, CAp8params, ParallelFormJets.oldSpectralarxivIRSafe]
+#params = [ParallelFormJets.oldSpectralarxivIRSafe]
 
-def serial_run(path_base_name, data_type, pileup_file=default_pileup):
+
+def serial_run(path_list, data_type, pileup=True, pileup_file=default_pileup):
     ending = Components.EventWise.FILE_EXTENTION
-    varent_names = find_varients(path_base_name, ending)
     if data_type == 'light':
         jet_pt_cut = 15
         dijet_mass = 40
-        z_cuts = [0.2, 0.4]
+    elif data_type == 'heavy':
+        jet_pt_cut = 30
+        dijet_mass = 125
+    elif data_type == 'top':
+        jet_pt_cut = 30
+        dijet_mass = 'semileptonictop'
     else:
         raise NotImplementedError
 
-    minimals = []
-    for varient in varent_names:
-        input_name = path_base_name + varient + ending
-        output_name = path_base_name + varient + "_minimOut" + ending
+    if pileup is False:
+        z_cuts = []
+        pileup_file = None
+    else:
+        z_cuts = [0.2, 0.4]
+
+    minim_key = "_minimOut"
+    for input_name in path_list:
+        if minim_key in input_name:
+            continue
+        if pileup:
+            output_name = input_name.split('.', 1)[0] + minim_key + ending
+            if os.path.exists(output_name):
+                continue
         nonwriting = cluster_sequence(input_name, names, classes, params,
                                       jet_pt_cut, dijet_mass,
                                       pileup_file=pileup_file,
                                       z_cuts=z_cuts)
-        minimal = make_minimal(nonwriting, output_name)
-        minimal.write()
-        minimals.append(minimal)
-    return minimals
-    
+        if pileup:
+            minimal = make_minimal(nonwriting, output_name)
+            minimal.write()
+        else:
+            nonwriting.write()
+
+
+def find_varients(path_base_name, ending=Components.EventWise.FILE_EXTENTION):
+    dir_name, file_base = os.path.split(path_base_name)
+    varient_names = [os.path.join(dir_name, name) for name in os.listdir(dir_name)
+                     if name.startswith(file_base) and name.endswith(ending)]
+    return varient_names
+
+
+def remove_excess_data(ew):
+    excess_content = [name for name in ew.columns + ew.hyperparameter_columns
+                if "Jet" in name or "Tag" in name]
+    for name in excess_content:
+        ew.remove(name)
+    return ew
+
+
+def prepare_data(path, remove_excess=True, segment_length=100):
+    ew = Components.EventWise.from_file(path)
+    name_start, name_end = ew.file_name.split('.')
+    ew.file_name = name_start + "_pileup" + name_end
+    ew = remove_excess_data(ew)
+    ew.write()
+    if len(ew.Event_n) <= segment_length:
+        return [ew.path_name]
+    fragments = ew.fragment("Event_n", fragment_length=segment_length)
+    return fragments
+
+
+if __name__ == '__main__':
+    from jet_tools import InputTools
+    import sys
+    args = sys.argv
+    if len(args) > 1:
+        if len(args) < 3 or len(args) > 6:
+            print("Format of arguments is;")
+            print("<input_data> <data_type> <use_pileup> (<pileup_file>)")
+            sys.exit()
+        use_pileup = InputTools.answer_to_bool(args[3])
+        input_data = args[1]
+        if input_data.endswith(Components.EventWise.FILE_EXTENTION):
+            print(f"Preparing files from {input_data}")
+            input_data = prepare_data(input_data, remove_excess=use_pileup)
+        else:
+            print(f"Using iles tarting with {input_data}")
+            input_data = find_varients(input_data)
+        data_type = args[2]
+        if len(args) == 5:
+            pileup_data = args[4]
+        else:
+            pileup_data = default_pileup
+        print(f"Running on {len(input_data)} files, type {data_type}," +
+              (" with {pileup_data}" if use_pileup else "without pileup"))
+        serial_run(input_data, data_type, use_pileup, pileup_data)
+
 

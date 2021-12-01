@@ -603,7 +603,7 @@ def plot_multiplicities(eventWise, jet_names=None, require_seperate=False):
     eventWise.selected_event = None
     n_events = len(eventWise.JetInputs_SourceIdx)
     plt.ylabel(f"Counts in {n_events}")
-    leg = plt.legend()
+    leg = plt.legend(loc='lower right')
     leg.set_draggable(True)
 
 
@@ -743,7 +743,7 @@ def plot_correct_means_axis(ax, jet_names, true_masses, recoed_masses, colours):
 
 def plot_correct_hist_axis(ax, jet_names, true_masses, recoed_masses, colours, n_events,
                            density=True, visible_mass=True, bounds=None, peak_mass=None):
-    bins = 65
+    bins = 45
     if peak_mass is not None:
         bins = create_bins(peak_mass, bins)
         bounds = bins[0], bins[-1]
@@ -921,7 +921,7 @@ def plt_correct_pairs(eventWise, jet_names, hard_event_pids,
             ax_array[ax_num].set_title(f"PID={pid}, mass_order={i}")
             ax_num += 1
         print()
-    leg = ax_array[-1].legend()
+    leg = ax_array[-1].legend(loc='lower right')
     leg.set_draggable(True)
     for ax in ax_array[1:]:
         ax.set_ylabel(None)
@@ -1018,7 +1018,7 @@ def plot_correct_top(eventWise, jet_names, show=True,
                 density=density, visible_mass=visible_mass,
                 peak_mass=Constants.t_mass)
     ax_array[2].set_title("Hadronic top decay")
-    leg = ax_array[-1].legend()
+    leg = ax_array[-1].legend(loc='lower right')
     leg.set_draggable(True)
     for ax in ax_array[1:]:
         ax.set_ylabel(None)
