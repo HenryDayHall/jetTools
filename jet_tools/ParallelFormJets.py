@@ -1436,17 +1436,17 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # work out what to scan
-    #if isinstance(scan_parameters, str):
-    #    # then the scan should be coppied from another eventWise
-    #    eventWise_to_copy = scan_parameters
-    #    name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
+    if isinstance(scan_parameters, str):
+        # then the scan should be coppied from another eventWise
+        eventWise_to_copy = scan_parameters
+        name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
     if scan_parameters is None:
         name_list = []
         class_list = []
         param_list = []
-    elif scan_parameters == "shallow8":
-        print("Doing a shallow 8")
-        name_list, class_list, param_list = create_shallow_scan8()
+    #elif scan_parameters == "shallow8":
+    #    print("Doing a shallow 8")
+    #    name_list, class_list, param_list = create_shallow_scan8()
     else:
         name_list, class_list, param_list = \
             create_scan_lists(eventWise_path, jet_class, scan_parameters, fix_parameters)

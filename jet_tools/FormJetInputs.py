@@ -143,10 +143,11 @@ def create_jetInputs(eventWise, filter_functions=None, batch_length=np.inf,
         (Default; False)
 
     """
-    if filter_functions is None:
+    if filter_functions is None or filter_functions == "remove pileup":
         filter_functions = [filter_ends, filter_neutrinos, filter_pt_eta,
                             RemovePileup.filter_pileup]
-        #filter_functions = [filter_ends, filter_neutrinos, filter_pt_eta]
+    elif filter_functions == "ignore pileup":
+        filter_functions = [filter_ends, filter_neutrinos, filter_pt_eta]
         #filter_functions = [filter_ends, filter_pt_eta]
     # decide on run range
     eventWise.selected_event = None

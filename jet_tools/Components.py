@@ -505,6 +505,10 @@ class EventWise:
         """Filepath of the eventWise when saved to disk"""
         return os.path.join(self.dir_name, self.file_name)
 
+    @path_name.setter
+    def path_name(self, path_name):
+        self.dir_name, self.file_name = os.path.split(path_name)
+
     def write(self, update_git_properties=False):
         """Write to disk"""
         path = self.path_name

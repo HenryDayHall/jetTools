@@ -459,17 +459,25 @@ def yesNo_question(message, consistant_length=-1):
     prepared_response = pre_selections[message]
     if prepared_response is not None:
         return prepared_response
+    user = input(message).strip()
+    try:
+        selection = answer_to_bool(user)
+    except ValueError:
+        print("Not a valid answer, please give 'y' or 'n'.")
+        return yesNo_question(message)
+    last_selections.append(message, selection, consistant_length)
+    return selection
+
+
+def answer_to_bool(answer):
     lowerCase_answers = {'': False, 'n': False, 'false': False,
                          'no': False, '0': False,
                          'y': True, 'true': True, 'yes': True,
                          '1': True}
-    user = input(message).strip().lower()
-    while user not in lowerCase_answers:
-        print("Not a valid answer, please give 'y' or 'n'.")
-        return yesNo_question(message)
-    selection = lowerCase_answers[user]
-    last_selections.append(message, selection, consistant_length)
-    return selection
+    try:
+        return lowerCase_answers[answer.lower()]
+    except KeyError:
+        raise ValueError(f"Answer {answer} is not recognised as a bool")
 
 
 def get_literal(message, converter=None, consistant_length=-1):

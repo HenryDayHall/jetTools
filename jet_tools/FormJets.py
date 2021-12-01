@@ -1936,7 +1936,7 @@ class Partitional(Clustering):
         n_inputs = len(start_ints)
         # don't assume the form of start_ints
         n_unclustered = np.sum([row[self._col_num["Parent"]] == -1
-                                for row in start_ints])
+                                for row in start_ints], dtype=int)
         # at worst, each point gets it's own cluster
         max_elements = n_inputs + n_unclustered
         assert max_elements <= self.memory_cap, \
