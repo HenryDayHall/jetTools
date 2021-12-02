@@ -155,7 +155,8 @@ def serial_run(path_list, data_type, pileup=True, pileup_file=default_pileup):
         if minim_key in input_name:
             continue
         if pileup:
-            output_name = input_name.split('.', 1)[0] + minim_key + ending
+            input_start = input_name[:-len(ending)]
+            output_name = input_start + minim_key + ending
             if os.path.exists(output_name):
                 continue
         nonwriting = cluster_sequence(input_name, names, classes, params,
