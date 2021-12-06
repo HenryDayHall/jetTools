@@ -240,6 +240,7 @@ def all_smallest_angles(eventWise, jet_name, jet_pt_cut):
             continue
         for pair in pairs:
             pair_masses.append(combined_jet_mass(eventWise, jet_name, pair))
+    eventWise.selected_event = None
     return pair_masses
 
 
@@ -275,6 +276,7 @@ def all_jet_masses(eventWise, jet_name, jet_pt_cut=None, require_seperate=False)
         tagged_idxs = np.array([i for i, t in enumerate(getattr(eventWise, jet_name + '_Tags'))
                                 if len(t) > 0 and i in filtered_idxs[event_n]])
         all_masses.append(combined_jet_mass(eventWise, jet_name, tagged_idxs))
+    eventWise.selected_event = None
     return all_masses
 
 
@@ -371,6 +373,7 @@ def all_PT_pairs(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track_
         for i, pair in enumerate(pairs):
             if max(pair) < n_jets:
                 pair_masses[i].append(combined_jet_mass(eventWise, jet_name, sorted_idx[pair]))
+    eventWise.selected_event = None
     return all_masses, pairs, pair_masses
 
 
@@ -469,6 +472,7 @@ def all_best_mass(eventWise, jet_name, jet_pt_cut=None, max_tag_angle=0.8, track
                 tags_here += [ak.flatten(tags[jet_pair])]
         chosen_tags.append(tags_here)
     chosen_tags = ak.from_iter(chosen_tags)
+    eventWise.selected_event = None
     return all_masses, chosen_pairs, chosen_tags
 
 
@@ -546,12 +550,15 @@ def mass_tag_combinations(eventWise, jet_name, tag_combinations_list,
 def multiplicities(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
                    tag_type="_Tags", require_seperate=False):
     eventWise.selected_event = None
+    col_name = jet_name + "_Multiplicity"
+    if col_name in eventWise.columns:
+        return getattr(eventWise, col_name)
     if jet_pt_cut is None:
         jet_pt_cut = 0.
     if track_cut is None:
         track_cut = 2
     tag_name = jet_name + tag_type
-    n_events = len(getattr(eventWise, jet_name+'_Label'))
+    n_events = len(getattr(eventWise, jet_name+'_Child1'))
     num_jets = np.zeros(n_events, dtype=int)
     for event_n in range(n_events):
         if event_n % 100 == 0:
@@ -573,17 +580,21 @@ def multiplicities(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
         tagged_jets = tagged_jets[jet_size >= track_cut]
         parent = getattr(eventWise, jet_name + "_Parent")
         pt = getattr(eventWise, jet_name + "_PT")
-        jet_pt = ak.flatten(np.fromiter((pt[i][parent[i] == -1])
-                              for i in tagged_jets),
-                               dtype=float)
+        jet_pt = ak.flatten([pt[i][parent[i] == -1] for i in tagged_jets])
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
         num_jets[event_n] = len(tagged_jets)
+    eventWise.append(**{col_name: num_jets})
+    eventWise.selected_event = None
     return num_jets
 
 
-def plot_multiplicities(eventWise, jet_names=None, require_seperate=False):
+def plot_multiplicities(eventWise, jet_names=None, require_seperate=False, jet_pt_cut=None):
     cmap = matplotlib.cm.get_cmap('tab10')
-    colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
+    if len(jet_names) == 3:
+        colours = ['red', 'gray', 'blue']
+        colours = [matplotlib.colors.to_rgba(c) for c in colours]
+    else:
+        colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
     hist_params = dict(range=(-0.5, 5.5), bins=6)
     hist_params['density'] = False
     # decide on linestyles
@@ -594,14 +605,16 @@ def plot_multiplicities(eventWise, jet_names=None, require_seperate=False):
     # now plot the recod values
     hist_params['histtype'] = 'step'
     for i, name in enumerate(jet_names):
-        num_jets = multiplicities(eventWise, name, require_seperate)
+        num_jets = multiplicities(eventWise, name,
+                                  require_seperate=require_seperate,
+                                  jet_pt_cut=jet_pt_cut)
         plt.hist(num_jets, label=f"{name}", #, {percent_recod:.0%} reconstructed",
                  color=colours[i], ls=linestyles[i],
                  **hist_params)
     plt.xlim(-0.5, 5.5)
     plt.xlabel("Jet Multiplicity")
     eventWise.selected_event = None
-    n_events = len(eventWise.JetInputs_SourceIdx)
+    n_events = len(eventWise.Event_n)
     plt.ylabel(f"Counts in {n_events}")
     leg = plt.legend(loc='lower right')
     leg.set_draggable(True)
@@ -663,6 +676,7 @@ def all_b_mass(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
         tagged_jets = tagged_jets[jet_pt > jet_pt_cut]
         all_tags.append(combined_jet_mass(eventWise, jet_name, tagged_jets,
                                           signal_background))
+    eventWise.selected_event = None
     return all_tags
 
 
@@ -840,6 +854,7 @@ def correct_pairs(eventWise, jet_names, hard_event_pids,
         results[pid] = pid_results
     if new_content:
         eventWise.append(**new_content)
+    eventWise.selected_event = None
     return results
 
 
@@ -977,11 +992,13 @@ def plot_correct_top(eventWise, jet_names, show=True,
     if visible_mass:
         # get truth values
         eventWise.selected_event = None
-        leptonic_truth, hadronic_truth, w_truth =\
-                semileptonic_descendants_masses(eventWise)
+        semi_desc_content = semileptonic_descendants_masses(eventWise)
+        leptonic_truth = semi_desc_content["LeptonicMass"]
+        hadronic_truth = semi_desc_content["HadronicMass"]
+        w_truth = semi_desc_content["WMass"]
     else:
         leptonic_truth, hadronic_truth, w_truth =\
-                None, None, None
+            None, None, None
     # get recod values
     leptonic_reco, hadronic_reco, w_reco = [], [], []
     eventWise.selected_event = None
@@ -1239,6 +1256,7 @@ def all_doubleTagged_jets(eventWise, jet_name, jet_pt_cut=None):
             continue
         for idx in tagged_idxs:
             masses.append(combined_jet_mass(eventWise, jet_name, idx))
+    eventWise.selected_event = None
     return masses
 
 
@@ -1431,13 +1449,14 @@ def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, 
     return allocated_tags, descendants_mass
 
 
-def identify_leptonic_top(eventWise):
+def identify_leptonic_top(eventWise, append=True):
     eventWise.selected_event = None
     leptonic_name = "LeptonicTop"
     hadronic_name = "HadronicTop"
     if leptonic_name in eventWise.columns:
-        return getattr(eventWise, leptonic_name),\
-               getattr(eventWise, hadronic_name)
+        content = {name: getattr(eventWise, name)
+                   for name in [leptonic_name, hadronic_name]}
+        return content
     leptonic = []
     hadronic = []
     n_events = len(eventWise.MCPID)
@@ -1464,21 +1483,25 @@ def identify_leptonic_top(eventWise):
     hadronic = ak.from_iter(hadronic)
     new_content = {leptonic_name: leptonic,
                    hadronic_name: hadronic}
-    eventWise.append(**new_content)
+    if append:
+        eventWise.append(**new_content)
     eventWise.selected_event = None
-    return leptonic, hadronic
+    return new_content
 
 
-def semileptonic_descendants_masses(eventWise, use_jetInputs=True):
+def semileptonic_descendants_masses(eventWise, use_jetInputs=True, append=True):
     """ Find the observable mass of leptonic and the non leptonic top """
+    eventWise.selected_event = None
     leptonic_name = "LeptonicMass"
     hadronic_name = "HadronicMass"
     w_name = "WMass"
     if leptonic_name in eventWise.columns:
-        return getattr(eventWise, leptonic_name),\
-               getattr(eventWise, hadronic_name),\
-               getattr(eventWise, w_name)
-    leptonic_top, hadronic_top = identify_leptonic_top(eventWise)
+        content = {name: getattr(eventWise, name) for name in
+                   [leptonic_name, hadronic_name, w_name]}
+        return content
+    top_content = identify_leptonic_top(eventWise)
+    leptonic_top = top_content["LeptonicTop"]
+    hadronic_top = top_content["HadronicTop"]
     n_events = len(leptonic_top)
     leptonic = np.zeros(n_events, dtype=float)
     hadronic = np.zeros(n_events, dtype=float)
@@ -1506,10 +1529,14 @@ def semileptonic_descendants_masses(eventWise, use_jetInputs=True):
         leptonic[event_n] = cluster_mass(eventWise, lep_decendants)
         hadronic[event_n] = cluster_mass(eventWise, non_decendants)
         w[event_n] = cluster_mass(eventWise, w_decendants)
-    eventWise.append(**{leptonic_name: leptonic,
-                        hadronic_name: hadronic,
-                        w_name: w})
-    return leptonic, hadronic, w
+    content = {leptonic_name: leptonic,
+               hadronic_name: hadronic,
+               w_name: w}
+    content.update(top_content)
+    if append:
+        eventWise.append(**content)
+    eventWise.selected_event = None
+    return content
    
 
 def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_seperate=False):
@@ -1634,7 +1661,9 @@ def semileptonictop_jet_cuts(eventWise, leptonic_top, jet_name, require_w_sepera
     #return 7
 
 
-def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False, append=True):
+def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False,
+                                      append=True):
+    eventWise.selected_event = None
     leptonic_name = jet_name + "_LeptonicMass"
     hadronic_name = jet_name + "_HadronicMass"
     w_name = jet_name + "_WMass"
@@ -1642,7 +1671,9 @@ def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False, ap
         content = {name: getattr(eventWise, name) for name in
                    [leptonic_name, hadronic_name, w_name]}
         return content
-    leptonic_top, hadronic_top = identify_leptonic_top(eventWise)
+    top_content = identify_leptonic_top(eventWise, append=False)
+    leptonic_top = top_content["LeptonicTop"]
+    hadronic_top = top_content["HadronicTop"]
     n_events = len(leptonic_top)
     leptonic = np.zeros(n_events, dtype=float)
     hadronic = np.zeros(n_events, dtype=float)
@@ -1652,7 +1683,9 @@ def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False, ap
             print(f"{event_n/n_events:.1%}", end='\r', flush=True)
         eventWise.selected_event = event_n
         passes, (lepton, lepton_linear) = \
-                semileptonictop_jet_cuts(eventWise, leptonic_top[event_n], jet_name)
+            semileptonictop_jet_cuts(eventWise,
+                                     leptonic_top[event_n],
+                                     jet_name)
         if not passes:
             continue
         # start with the hadronic w mass
@@ -1661,7 +1694,8 @@ def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False, ap
                        if tag_creator != leptonic_top[event_n]
                        and tag_creator != hadronic_top[event_n]}
         nontop_jets = np.fromiter((i for i, tags in
-                                   enumerate(getattr(eventWise, jet_name + "_Tags"))
+                                   enumerate(getattr(eventWise,
+                                                     jet_name + "_Tags"))
                                    if nontop_tags.intersection(tags)),
                                   dtype=int)
         nontop_mass = combined_jet_mass(eventWise, jet_name, nontop_jets)
@@ -1672,7 +1706,8 @@ def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False, ap
                        zip(eventWise.TagIndex, eventWise.TagCreators)
                        if tag_creator != leptonic_top[event_n]}
         nonlep_jets = np.fromiter((i for i, tags in
-                                   enumerate(getattr(eventWise, jet_name + "_Tags"))
+                                   enumerate(getattr(eventWise,
+                                                     jet_name + "_Tags"))
                                    if nonlep_tags.intersection(tags)),
                                   dtype=int)
         nonlep_mass = combined_jet_mass(eventWise, jet_name, nonlep_jets)
@@ -1741,8 +1776,10 @@ def semileptonic_reconstructed_masses(eventWise, jet_name, recalculate=False, ap
     content = {leptonic_name: leptonic,
                hadronic_name: hadronic,
                w_name: w}
+    content.update(top_content)
     if append:
         eventWise.append(**content)
+    eventWise.selected_event = None
     return content
 
 

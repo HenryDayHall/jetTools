@@ -1400,6 +1400,34 @@ def batch_correct_masses(eventWise, jet_pt_cut, batch_length, jet_names=None):
     return len(unfinished_jets) <= batch_length
 
 
+def batch_correct_semileptonic_masses(eventWise, batch_length, jet_names=None):
+    new_content = {}
+    if "LeptonicMass" not in eventWise.columns:
+        semi_desc_content = MassPeaks.semileptonic_descendants_masses(
+            eventWise, use_jetInputs=True, append=False)
+        new_content.update(semi_desc_content)
+    if jet_names is None:
+        jet_names = FormJets.get_jet_names(eventWise)
+    hard_event_pids = [25, 35]
+    sig_bg = 'both'
+    suffix = f"_Correct{hard_event_pids[0]}{sig_bg}Mass"
+    unfinished_jets = [name for name in jet_names
+                       if name + suffix not in eventWise.columns]
+    for jet_name in unfinished_jets[:batch_length]:
+        content = MassPeaks.semileptonic_reconstructed_masses(
+            eventWise, jet_name, recalculate=False, append=False)
+        new_content.update(content)
+    eventWise.append(**new_content)
+    return len(unfinished_jets) <= batch_length
+
+
+def run_correct_semileptonic_masses(eventWise_path, end_time):
+    batch_length = 10
+    args = [batch_length]
+    generate_pool(eventWise_path, batch_correct_semileptonic_masses,
+                  function_args=args, end_time=end_time)
+
+
 def run_correct_masses(eventWise_path, end_time, jet_pt_cut):
     batch_length = 10
     args = [jet_pt_cut, batch_length]
@@ -1474,7 +1502,9 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # calculate mass peaks
-    if jet_pt_cut is not None:
+    if dijet_mass == 'semileptonictop':
+        run_correct_semileptonic_masses(eventWise_path, end_time)
+    elif jet_pt_cut is not None:
         run_correct_masses(eventWise_path, end_time, jet_pt_cut)
     if time.time() > end_time:
         return
@@ -1508,6 +1538,8 @@ def check_wanted_column(name, hyper_columns=None):
     if (name.endswith("LeptonicMass") or name.endswith("HadronicMass")
         or name.endswith("WMass")):
         return True
+    if (name.endswith("LeptonicTop") or name.endswith("HadronicTop")):
+        return True
     if (name.startswith("DescendantMass") or
             name.startswith("DescendantTags")):
         return True
@@ -1531,7 +1563,7 @@ def combine_completed(eventWise_path, only_hyper):
             return check_wanted_column(name, hyper_columns)
     else:
         check_wanted = None
-    
+
     new_ew = Components.EventWise.combine(
         fragment_path, "", fragments,
         check_weighted_average=check_weighted_average,

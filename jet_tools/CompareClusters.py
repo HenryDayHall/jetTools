@@ -1641,10 +1641,10 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
     mult_index = all_cols.index("AveSeperateJets")
     # if we are taking the best slice remove all other table rows
     if best_slice:
-        #combined = np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
-        #                   np.array(ak.to_list(table[:, sg_index]))**2)
-        combined = np.sqrt(0.2*np.array(ak.to_list(table[:, bg_index]))**2 +
+        combined = np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
                            np.array(ak.to_list(table[:, sg_index]))**2)
+        #combined = np.sqrt(0.2*np.array(ak.to_list(table[:, bg_index]))**2 +
+        #                   np.array(ak.to_list(table[:, sg_index]))**2)
         #combined = (np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
         #             np.array(ak.to_list(table[:, sg_index]))**2)/
         #             np.array(ak.to_list(table[:, mult_index])))
@@ -1696,8 +1696,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
             image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
             image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
             image_mult[x, y] = np.nanmean(table[matches, mult_index].tolist())
-    #combined = np.sqrt(0.53*image_bg**2 + image_sg**2)
-    combined = np.sqrt(0.2*image_bg**2 + image_sg**2)
+    combined = np.sqrt(0.53*image_bg**2 + image_sg**2)
+    #combined = np.sqrt(0.2*image_bg**2 + image_sg**2)
     #combined = np.sqrt(0.53*image_bg**2 + image_sg**2)/image_mult
     show_mappings = [{v:i for i, v in enumerate(dis)}
                      for dis in distinct_values]
@@ -1951,9 +1951,9 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
     bottoms += vertical_space
     sig_bg_kwargs = {'vmin': 0., 'vmax': 50, 'cmap': 'spring'}
     combined_kwargs = {'vmin': 0., 'vmax': 50, 'cmap': 'viridis'}
-    multiplicity_kwargs = {'vmin': 0., 'vmax': 4., 'cmap': 'autumn'}
-    sig_bg_kwargs = {'vmin': 0., 'vmax': 20, 'cmap': 'spring'}
-    combined_kwargs = {'vmin': 0., 'vmax': 5, 'cmap': 'viridis'}
+    multiplicity_kwargs = {'vmin': 0.5, 'vmax': 2., 'cmap': 'autumn'}
+    sig_bg_kwargs = {'vmin': 0., 'vmax': 14, 'cmap': 'spring'}
+    combined_kwargs = {'vmin': 0., 'vmax': 14, 'cmap': 'viridis'}
     comb_min = np.inf
     comb_max = 0
     for var_index1 in range(num_vars):

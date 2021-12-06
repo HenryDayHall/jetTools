@@ -28,8 +28,9 @@ class NonwritingEventWise(Components.EventWise):
 
 
 
-def cluster_sequence(file_name, names, classes, params, jet_pt_cut, dijet_mass, 
-                     pileup_file=None, mean_pileup_per_event=50, z_cuts=[0.2, 0.4]):
+def cluster_sequence(file_name, names, classes, params, jet_pt_cut, dijet_mass,
+                     pileup_file=None, mean_pileup_per_event=50,
+                     z_cuts=[0.2, 0.4]):
     if pileup_file is not None:
         ew = NonwritingEventWise.from_file(file_name)
     else:
@@ -51,8 +52,8 @@ def cluster_sequence(file_name, names, classes, params, jet_pt_cut, dijet_mass,
     for name, cla, param in zip(names, classes, params):
         finished = False
         while not finished:
-            finished = FormJets.cluster_multiapply(ew, cla, param, name, np.inf)
-
+            finished = FormJets.cluster_multiapply(ew, cla, param,
+                                                   name, np.inf)
     n_jets = len(names)*20
     if z_cuts:
         print("Doing z_cuts")
@@ -60,21 +61,25 @@ def cluster_sequence(file_name, names, classes, params, jet_pt_cut, dijet_mass,
         ParallelFormJets.batch_filter(ew, n_jets)
 
     print("Calculating scores")
-    if dijet_mass == 'semileptonictop':
+    if 'top' in str(dijet_mass):
         ParallelFormJets.batch_semileptonic(ew, n_jets)
+        ParallelFormJets.batch_correct_semileptonic_masses(ew, n_jets)
     else:
-        CompareClusters.append_scores(ew, dijet_mass=dijet_mass, end_time=np.inf)
-    ParallelFormJets.batch_correct_masses(ew, jet_pt_cut, n_jets)
+        CompareClusters.append_scores(ew, dijet_mass=dijet_mass,
+                                      end_time=np.inf)
+        ParallelFormJets.batch_correct_masses(ew, jet_pt_cut, n_jets)
     return ew
 
 
 def get_minimal_jet_content(ew):
     ew.selected_event = None
     content = {}
-    minimal_jet_variables = ["Label", "Parent", "PT", "Rapidity", "Phi", "Energy"]
+    minimal_jet_variables = ["Label", "Parent", "PT",
+                             "Rapidity", "Phi", "Energy"]
     sample_ending = "Jet_" + minimal_jet_variables[0]
     len_sample_ending = len(sample_ending)
-    beginings = [name[: -len_sample_ending] for name in ew.columns if name.endswith(sample_ending)]
+    beginings = [name[: -len_sample_ending] for name in ew.columns
+                 if name.endswith(sample_ending)]
     for begin in beginings:
         roots = getattr(ew, begin + "Jet_Parent") == -1
         for var_name in minimal_jet_variables:
@@ -88,7 +93,8 @@ def make_minimal(ew, minimal_name, with_jet_content=True):
     hyperparameter_columns = ew.hyperparameter_columns
     new_columns = [name for name in ew.columns
                    if ParallelFormJets.check_wanted_column(name)]
-    new_contents = {name: getattr(ew, name) for name in new_columns+hyperparameter_columns}
+    new_contents = {name: getattr(ew, name) for name in
+                    new_columns+hyperparameter_columns}
     if with_jet_content:
         jet_content = get_minimal_jet_content(ew)
         new_contents.update(jet_content)
@@ -97,19 +103,22 @@ def make_minimal(ew, minimal_name, with_jet_content=True):
         path = minimal_name
     else:
         path = os.path.join(ew.dir_name, minimal_name)
-    minimal = Components.EventWise(path, new_columns, new_contents, hyperparameter_columns)
+    minimal = Components.EventWise(path, new_columns, new_contents,
+                                   hyperparameter_columns)
     return minimal
 
 
 def make_full(ew, full_name):
     hyperparameter_columns = ew.hyperparameter_columns
     new_columns = ew.columns
-    new_contents = {getattr(ew, name) for name in new_columns+hyperparameter_columns}
+    new_contents = {getattr(ew, name) for name in
+                    new_columns+hyperparameter_columns}
     if os.sep in full_name:
         path = full_name
     else:
         path = os.path.join(ew.dir_name, full_name)
-    full = Components.EventWise(path, new_columns, new_contents, hyperparameter_columns)
+    full = Components.EventWise(path, new_columns,
+                                new_contents, hyperparameter_columns)
     return full
 
 
@@ -185,7 +194,7 @@ def remove_excess_data(ew):
     return ew
 
 
-def prepare_data(path, remove_excess=True, segment_length=100):
+def prepare_data(path, remove_excess=True, segment_length=20):
     ew = Components.EventWise.from_file(path)
     name_start, name_end = ew.file_name.split('.')
     ew.file_name = name_start + "_pileup" + name_end
@@ -195,6 +204,7 @@ def prepare_data(path, remove_excess=True, segment_length=100):
         return [ew.path_name]
     fragments = ew.fragment("Event_n", fragment_length=segment_length)
     return fragments
+
 
 
 if __name__ == '__main__':
