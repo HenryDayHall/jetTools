@@ -1261,7 +1261,7 @@ def make_jet_name(jet_class, jet_id):
 
 # pileup removal ----------------------------------------------------
 
-def batch_masks(eventWise, z_cuts, batch_length, jet_names=None):
+def batch_masks(eventWise, z_cuts, batch_length, jet_names=None, existing=True, ca=False):
     if jet_names is None:
         # excude jets that may already have come from masks
         jet_names = [name for name in FormJets.get_jet_names(eventWise)
@@ -1282,16 +1282,18 @@ def batch_masks(eventWise, z_cuts, batch_length, jet_names=None):
                 RemovePileup.get_base_name(jet_name, True, z_cut) + "Mask"
             if mask_name in eventWise.columns:
                 continue
-            hypers1, content1 = RemovePileup.add_softdrop_mask(
-                eventWise, jet_name, z_cut, beta=0, existing=True,
-                append=False, silent=True)
-            hypers.update(hypers1)
-            content.update(content1)
-            hypers2, content2 = RemovePileup.add_softdrop_mask(
-                eventWise, jet_name, z_cut, beta=0, existing=False,
-                append=False, silent=True)
-            hypers.update(hypers2)
-            content.update(content2)
+            if existing:
+                hypers1, content1 = RemovePileup.add_softdrop_mask(
+                    eventWise, jet_name, z_cut, beta=0, existing=True,
+                    append=False, silent=True)
+                hypers.update(hypers1)
+                content.update(content1)
+            if ca:
+                hypers2, content2 = RemovePileup.add_softdrop_mask(
+                    eventWise, jet_name, z_cut, beta=0, existing=False,
+                    append=False, silent=True)
+                hypers.update(hypers2)
+                content.update(content2)
             num_finished += 1
         eventWise.append_hyperparameters(**hypers)
         eventWise.append(**content)

@@ -157,7 +157,8 @@ def serial_run(path_list, data_type, pileup=True, pileup_file=default_pileup):
         z_cuts = []
         pileup_file = None
     else:
-        z_cuts = [0.2, 0.4]
+        #z_cuts = [0.2, 0.4]
+        z_cuts = []
 
     minim_key = "_minimOut"
     for input_name in path_list:
