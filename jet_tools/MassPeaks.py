@@ -589,12 +589,7 @@ def multiplicities(eventWise, jet_name, jet_pt_cut=None, track_cut=None,
 
 
 def plot_multiplicities(eventWise, jet_names=None, require_seperate=False, jet_pt_cut=None):
-    cmap = matplotlib.cm.get_cmap('tab10')
-    if len(jet_names) == 3:
-        colours = ['red', 'gray', 'blue']
-        colours = [matplotlib.colors.to_rgba(c) for c in colours]
-    else:
-        colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
+    colours = PlottingTools.get_colours(jet_names)
     hist_params = dict(range=(-0.5, 5.5), bins=6)
     hist_params['density'] = False
     # decide on linestyles
@@ -896,12 +891,7 @@ def plt_correct_pairs(eventWise, jet_names, hard_event_pids,
     if hard_event_peak_masses is None:
         hard_event_peak_masses = [None for _ in hard_event_pids]
     # prepare the hist parameters
-    if len(jet_names) == 3:
-        colours = ['red', 'gray', 'blue']
-        colours = [matplotlib.colors.to_rgba(c) for c in colours]
-    else:
-        cmap = matplotlib.cm.get_cmap('tab10')
-        colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
+    colours = PlottingTools.get_colours(jet_names)
     if ax_array is None:
         fig, ax_array = plt.subplots(1, num_plots)
         if num_plots == 1:
@@ -1068,8 +1058,7 @@ def plot_all_jets(eventWise, jet_names, show=True, require_seperate=True):
     eventWise.selected_event = None
     n_events = len(getattr(eventWise, jet_names[0]+'_Label'))
     # prepare the hist parameters
-    cmap = matplotlib.cm.get_cmap('tab10')
-    colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
+    colours = PlottingTools.get_colours(jet_names)
     hist_params = dict(bins=120, density=False, histtype='step')
     # get the jet data
     all_masses = []
@@ -1120,10 +1109,8 @@ def plot_PT_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_tag_angl
     eventWise.selected_event = None
     heavy, light1, light2 = descendants_masses(eventWise)
     #PlottingTools.make_inputs_table(eventWise, jet_names, ax_array[2, 1], input_names)
-    n_events = len(getattr(eventWise, jet_names[0]+'_Label'))
     labels = jet_names + ["heavy descendants", "light descendants 1", "light descendants 2"]
-    cmap = matplotlib.cm.get_cmap('gist_rainbow')
-    colours = [cmap(x) for x in np.linspace(0, 1, len(labels))]
+    colours = PlottingTools.get_colours(labels)
     all_masses = []
     all_pair_masses = [[], [], [], [], [], [], []]
     for name in jet_names:
@@ -1181,8 +1168,7 @@ def plot_best_mass_pairs(eventWise, jet_names, jet_pt_cut=None, show=True, max_t
     # get lobal inputs
     eventWise.selected_event = None
     n_events = len(getattr(eventWise, jet_names[0]+'_Label'))
-    cmap = matplotlib.cm.get_cmap('brg')
-    colours = [cmap(x) for x in np.linspace(0, 1, len(jet_names))]
+    colours = PlottingTools.get_colours(jet_names)
     all_masses = []
     all_pair_masses = [[], []]
     for name in jet_names:

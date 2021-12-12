@@ -421,7 +421,10 @@ def remove_partial(all_paths, expected_length=None):
     if isinstance(all_paths, str):
         all_paths = [all_paths]
     for ew_name in all_paths:
-        ew = Components.EventWise.from_file(ew_name)
+        if isinstance(ew_name, Components.EventWise):
+            ew = ew_name
+        else:
+            ew = Components.EventWise.from_file(ew_name)
         length = len(ew.Event_n)
         if expected_length:
             assert length == expected_length
@@ -484,6 +487,7 @@ def batch_jetInputs(eventWise, batch_size):
         return True
     finished = FormJetInputs.create_jetInputs(eventWise,
                                               batch_length=batch_size,
+                                              filter_functions="ignore pileup",
                                               silent=True)
     if finished:
         assert jetInputs_finished(eventWise)
@@ -1042,11 +1046,16 @@ fix_scan6 = {
 
 
 scan_scan8 = { 
-               'Beta': [1., 1.1, 1.2, 1.3, 1.4, 1.5],
-               'EigenvalueLimit': [0.7, 0.8, 0.9, 1., 1.1],
-               'Sigma': [0.2, 0.25, 0.3, 0.35, 0.4],
-               'MaxMeanDist' : [1.15, 1.2, 1.25, 1.3, 1.35],
-               'CutoffKNN': [3, 5, 7, 9, None]
+               #'Beta': [1., 1.2, 1.3, 1.4, 1.5],
+               'Beta': [1., 1.3,  1.5],
+              # 'EigenvalueLimit': [0.7, 0.8, 0.9, 1., 1.1],
+               'EigenvalueLimit': [0.7, 0.9, 1.1],
+               #'Sigma': [0.2, 0.25, 0.3, 0.35, 0.4],
+               'Sigma': [0.2,  0.3,  0.4],
+               #'MaxMeanDist' : [1.15, 1.2, 1.25, 1.3, 1.35],
+               'MaxMeanDist' : [1.15, 1.25, 1.35],
+               #'CutoffKNN': [3, 5, 7, 9, None]
+               'CutoffKNN': [3, 7, None]
                }
 
 fix_scan8 = {
@@ -1466,17 +1475,17 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # work out what to scan
-    if isinstance(scan_parameters, str):
-        # then the scan should be coppied from another eventWise
-        eventWise_to_copy = scan_parameters
-        name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
+    #if isinstance(scan_parameters, str):
+    #    # then the scan should be coppied from another eventWise
+    #    eventWise_to_copy = scan_parameters
+    #    name_list, class_list, param_list = copy_inputs(eventWise_path, eventWise_to_copy, end_time, jet_class=jet_class)
     if scan_parameters is None:
         name_list = []
         class_list = []
         param_list = []
-    #elif scan_parameters == "shallow8":
-    #    print("Doing a shallow 8")
-    #    name_list, class_list, param_list = create_shallow_scan8()
+    elif scan_parameters == "shallow8":
+        print("Doing a shallow 8")
+        name_list, class_list, param_list = create_shallow_scan8()
     else:
         name_list, class_list, param_list = \
             create_scan_lists(eventWise_path, jet_class, scan_parameters, fix_parameters)
@@ -1497,10 +1506,11 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # score clusterings
-    if dijet_mass == 'semileptonictop':
-        run_semileptonic(eventWise_path, end_time)
-    else:
-        run_score(eventWise_path, end_time, dijet_mass)
+    if False:
+        if dijet_mass == 'semileptonictop':
+            run_semileptonic(eventWise_path, end_time)
+        else:
+            run_score(eventWise_path, end_time, dijet_mass)
     if time.time() > end_time:
         return
     # calculate mass peaks

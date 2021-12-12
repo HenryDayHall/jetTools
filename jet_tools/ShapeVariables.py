@@ -344,18 +344,18 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
     if name_tags not in eventWise.columns:
         TrueTag.add_tags(eventWise, jet_name, 0.4, np.inf)
     # for Stefano's version
-    #shape_names = ['thrust', 'oblateness', 'sphericity',
-    #               'heavy_jet_mass2', 'light_jet_mass2',
-    #               'difference_jet_mass2', 'alpanarity',
-    #               'planarity', 'acoplanarity', 'minor',
-    #               'major', 'D parameter', 'C parameter',
-    #               'spherocity']
-    shape_names = ['Thrust', 'Transversethrust', 'Oblateness', 'Sphericity',
-                   'Heavyjetmass2', 'Lightjetmass2',
-                   'Differencejetmass2', 'Alpanarity',
-                   'Planarity', 'Acoplanarity', 'Minor',
-                   'Major', 'Dparameter', 'Cparameter',
-                   'Spherocity']
+    shape_names = ['thrust', 'oblateness', 'sphericity',
+                   'heavy_jet_mass2', 'light_jet_mass2',
+                   'difference_jet_mass2', 'alpanarity',
+                   'planarity', 'acoplanarity', 'minor',
+                   'major', 'D parameter', 'C parameter',
+                   'spherocity']
+    #shape_names = ['Thrust', 'Transversethrust', 'Oblateness', 'Sphericity',
+    #               'Heavyjetmass2', 'Lightjetmass2',
+    #               'Differencejetmass2', 'Alpanarity',
+    #               'Planarity', 'Acoplanarity', 'Minor',
+    #               'Major', 'Dparameter', 'Cparameter',
+    #               'Spherocity']
     append_names = {shape: jet_name + "_" + shape.replace(' ', '').replace('_', '').capitalize()
                     for shape in shape_names}
     eventWise.selected_event = None
@@ -387,24 +387,29 @@ def append_jetshapes(eventWise, jet_name, batch_length=100, silent=False, jet_pt
         #if len(jet_idx) > 1 and len(jet_idx) < 5:
         if len(jet_idx) > 1:
             jet_roots = getattr(eventWise, parent_name) == -1
-            jet_e = ak.flatten(getattr(eventWise, jet_name + "_Energy")[jet_roots])[jet_idx]
-            jet_px = ak.flatten(getattr(eventWise, jet_name + "_Px")[jet_roots])[jet_idx]
-            jet_py = ak.flatten(getattr(eventWise, jet_name + "_Py")[jet_roots])[jet_idx]
-            jet_pz = ak.flatten(getattr(eventWise, jet_name + "_Pz")[jet_roots])[jet_idx]
-            #call, shape_dict = shape(jet_e, jet_px, jet_py, jet_pz)
+            jet_e = getattr(eventWise, jet_name + "_Energy")
+            jet_px = getattr(eventWise, jet_name + "_Px")
+            jet_py = getattr(eventWise, jet_name + "_Py")
+            jet_pz = getattr(eventWise, jet_name + "_Pz")
+            shape_inputs = [jet_e, jet_px, jet_py, jet_pz]
+            shape_inputs = [ak.to_numpy(ak.flatten(inp[jet_roots])[jet_idx])
+                            for inp in shape_inputs]
+            call, shape_dict = shape(*shape_inputs)
             #report = f"INPUT {call} OUTPUT {shape_dict}\n"
             #if shape_dict["thrust"] > 1.:
             #    thrust_issues.append(report)
             #if shape_dict['heavy_jet_mass2'] < 0.0001:
             #    hjm_issues.append(report)
-            shape_dict = python_shape(jet_e, jet_px, jet_py, jet_pz)
+            #shape_dict = python_shape(*shape_inputs)
             for name in shape_dict:
-                content[append_names[name]].append(shape_dict[name])
+                if name in append_names:
+                    content[append_names[name]].append(shape_dict[name])
         else:
             for name in content:
                 content[name].append(np.nan)
     content = {name: ak.from_iter(content[name]) for name in content}
-    eventWise.append(**content)
+    return content
+    #eventWise.append(**content)
     #with open("jet_thrust_problems.dat", 'w') as out_file:
     #    out_file.writelines(thrust_issues)
     #with open("jet_heavymass_problems.dat", 'w') as out_file:

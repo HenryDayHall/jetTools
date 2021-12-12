@@ -1,4 +1,5 @@
 from matplotlib import pyplot as plt
+import matplotlib
 ##from ipdb import set_trace as st
 import numpy as np
 import os
@@ -212,3 +213,37 @@ def fix_axis_scaling(ax, symmetric=False, equal=False,
 
 
 
+jet_colour_dict = {"AKTp8Jet": "darkred",
+           "CAp8Jet": "indigo",
+           "AKTp4Jet": "salmon",
+           "CAp4Jet": "mediumorchid",
+           "SpectralJet": "blue",}
+synonyms = {"AKTp4Jet": "AntiKTp4Jet",
+            "AKTp8Jet": "AntiKTp8Jet",
+            "SpectralJet": "OldSpectralJet",
+            "SpectralJet": "OldIRSpectralJet"}
+jet_colour_dict.update({alt: jet_colour_dict[name] for name, alt in synonyms.items()})
+
+
+def get_n_colours(n):
+    cmap = matplotlib.cm.get_cmap('tab10')
+    colours = [cmap(x) for x in np.linspace(0, 1, n)]
+    return colours
+
+
+def get_colours(jets):
+    print(jets)
+    if isinstance(jets, int):
+        return get_n_colours(jets)
+    in_dict = np.fromiter((jet in jet_colour_dict for jet in jets),
+                          dtype=bool)
+    other_colours = get_n_colours(np.sum(~in_dict))
+    colours = []
+    for in_d, jet in zip(in_dict, jets):
+        if in_d:
+            colour = matplotlib.colors.to_rgba(jet_colour_dict[jet])
+        else:
+            colour = other_colours.pop()
+        colours.append(colour)
+    return colours
+    

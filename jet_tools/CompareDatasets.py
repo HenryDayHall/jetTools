@@ -298,7 +298,11 @@ def append_pairwise_IRC_variables(eventWise, jet_name=None, append=False):
 
 
 def append_all(path, end_time, overwrite=False):
-    eventWise = Components.EventWise.from_file(path)
+    if isinstance(path, Components.EventWise):
+        eventWise = path
+        path = eventWise.path_name
+    else:
+        eventWise = Components.EventWise.from_file(path)
     new_content = {}
     jet_names = FormJets.get_jet_names(eventWise)
     n_jets = len(jet_names)
@@ -332,7 +336,7 @@ def multiprocess_append(eventWise_paths, end_time, overwrite=False, leave_one_fr
     n_threads = np.min((multiprocessing.cpu_count()-leave_one_free, 20, n_paths))
     if n_threads < 1:
         n_threads = 1
-    wait_time = 24*60*60 # in seconds
+    wait_time = 24*60*60  # in seconds
     # note that the longest wait will be n_cores time this time
     print("Running on {} threads".format(n_threads))
     job_list = []
@@ -494,6 +498,7 @@ def plot_ordered_grid(eventWise1, eventWise2):
     pid_comparison(eventWise1, eventWise2, axs[1, 1], cbar=True)
     fig.set_size_inches(9, 8)
     fig.tight_layout()
+
 
 if __name__ == '__main__':
     paths = []
