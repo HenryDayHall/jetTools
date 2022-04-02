@@ -1555,6 +1555,8 @@ def check_wanted_column(name, hyper_columns=None):
     if (name.startswith("DescendantMass") or
             name.startswith("DescendantTags")):
         return True
+    if "Duration" in name:
+        return True
     if name == "ParticleMultiplicities":
         return True
     return False if hyper_columns is None else name in hyper_columns

@@ -385,7 +385,7 @@ def get_roots(particle_ids, parents):
     return roots
 
 
-def get_showers(eventWise, exclude_pids=True):
+def get_showers(eventWise, exclude_pids=True, exclude_idxs=None):
     """
     From each root split the decendants into showers
     Each particle can only belong to a single shower.
@@ -404,18 +404,12 @@ def get_showers(eventWise, exclude_pids=True):
     """
     if exclude_pids is True:
         exclude_pids = [25, 35]
-        # problem, protons can actually appear later on in the shower, if they want
-        mask = []
-        for i, p in enumerate(eventWise.MCPID):
-            if p == 2122 and len(eventWise.Parents[i]) == 0:
-                mask.append(False)
-            else:
-                mask.append(p in exclude_pids)
-        mask = [p not in exclude_pids  for p in eventWise.MCPID]
-    else:
-        if exclude_pids is None:
-            exclude_pids = []
-        mask = [p not in exclude_pids for p in eventWise.MCPID]
+    elif exclude_pids is None:
+        exclude_pids = []
+    mask = [p not in exclude_pids for p in eventWise.MCPID]
+    if exclude_idxs is not None:
+        for idx in exclude_idxs:
+            mask[idx] = False
     particle_idxs = np.where(mask)[0] # this messes up the indexing 
     parent_ids = eventWise.Parents[mask]  # these refer to particle_idxs
     child_ids = eventWise.Children[mask]  # not neat indices

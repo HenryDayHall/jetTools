@@ -628,7 +628,7 @@ def remove_scores(eventWise):
 
 def get_particle_multiplicities(eventWise):
     eventWise.selected_event = None
-    multiplicites = ak.from_iter(len(event) for event in eventWise.Energy)
+    multiplicites = ak.from_iter(len(event) for event in eventWise.JetInputs_Energy)
     return multiplicites
 
 def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,

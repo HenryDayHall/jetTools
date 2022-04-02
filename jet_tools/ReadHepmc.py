@@ -3,7 +3,6 @@ import csv
 import gzip
 
 import collections
-#from ipdb import set_trace as st
 import numpy as np
 import awkward as ak
 
@@ -23,7 +22,7 @@ class Hepmc(Components.EventWise):
                                      int, int,
                                      int, int,
                                      int, int,
-                                     int, int, 
+                                     int, int,
                                      float]
     weight_cols = ["N_weight_names",  # must == "len_weight_list"
                    "Weight_names"]
@@ -62,7 +61,7 @@ class Hepmc(Components.EventWise):
             self._assign_heritage()
             print("Fixing column contents")
             self._fix_column_contents()
-            # self.check_colour_flow()  # never worked... colour flow doesn't seem to be conserved
+            self.check_colour_flow()  # never worked... colour flow doesn't seem to be conserved
             kwargs["columns"] = self.columns
             kwargs["contents"] = self.prepared_contents
         file_path += Components.EventWise.FILE_EXTENTION
@@ -262,8 +261,6 @@ class Hepmc(Components.EventWise):
         particle_indices = {name: i+1 for i, name in enumerate(Hepmc.particle_cols)
                             if name not in ["Flow_codes", "Antiflow_codes", "Start_vertex_barcode"]  # these are exceptional
                             and name not in ["Parents", "Children", "Is_root", "Is_leaf"]}  # and these will be determined later
-        n_flow_index = Hepmc.particle_cols.index("N_flow_codes") + 1
-        first_flow_index = Hepmc.particle_cols.index("Flow_codes") + 1
         # for speed reason avpid function calls
         last_vertex_barcode = int(next_line[vertex_barcode_index])
         for convertion, name in zip(Hepmc.vertex_convertions, vertex_indices):
@@ -281,12 +278,14 @@ class Hepmc(Components.EventWise):
                     self.prepared_contents[name][-1].append(convertion(line[particle_indices[name]]))
                 # now deal with the two speciel cases
                 self.prepared_contents["Start_vertex_barcode"][-1].append(last_vertex_barcode)
-                if len(line) > len(particle_indices):  # there are flow codes
-                    last_flow_index = first_flow_index + int(line[n_flow_index])*2  # *2 becuase there are flow and antiflow
-                    self.prepared_contents["Flow_codes"][-1].append([int(x) for x in line[first_flow_index:last_flow_index+1:2]])
-                    self.prepared_contents["Antiflow_codes"][-1].append([int(x) for x in line[first_flow_index+1:last_flow_index+1:2]])
-                else:
-                    assert int(line[n_flow_index]) == 0
+                for flow_n in range(-self.prepared_contents["N_flow_codes"], 0):
+                    flow_index = int(line[flow_n*2])
+                    if flow_index == 1:
+                        self.prepared_contents["Flow_codes"][-1].append(int(line[flow_n*2 +1]))
+                    elif flow_index == 2:
+                        self.prepared_contents["Antiflow_codes"][-1].append(int(line[flow_n*2 +1]))
+                    else:
+                        raise NotImplementedError(f"Expected flow or anti flow = 1 or 2, found {flow_index}")
 
     def _process_event_line(self, event_index, event_line):
         """
