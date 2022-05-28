@@ -4,7 +4,8 @@ import scipy.spatial
 import awkward as ak
 from matplotlib import pyplot as plt
 import numpy as np
-from jet_tools import FormShower, TrueTag, Components, PlottingTools
+from .spectraljet import Components
+from jet_tools import FormShower, TrueTag, PlottingTools
 import jet_tools
 
 

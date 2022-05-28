@@ -2,8 +2,7 @@
 import awkward as ak
 import numpy as np
 np.random.seed(1)  # 1 
-from jet_tools import Components
-from jet_tools import FormJets
+from .spectraljet import Components, FormJets
 import jet_tools
 
 def create_jet_internals(energy, px, py, pz,

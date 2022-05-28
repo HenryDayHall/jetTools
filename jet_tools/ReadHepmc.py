@@ -6,7 +6,7 @@ import collections
 import numpy as np
 import awkward as ak
 
-from jet_tools import Components, InputTools
+from jet_tools.spectraljet import Components, InputTools
 
 class Hepmc(Components.EventWise):
     """ """
@@ -52,7 +52,6 @@ class Hepmc(Components.EventWise):
         else:  # readign from hepmc
             self.columns = expected_columns
             self.prepared_contents = {name: [] for name in expected_columns}
-            # there are more but unfortunatly I cannot be bothered to add them right now
             # parse the event
             print("Parsing events")
             self._parse_events(file_path, start, stop)
@@ -61,7 +60,7 @@ class Hepmc(Components.EventWise):
             self._assign_heritage()
             print("Fixing column contents")
             self._fix_column_contents()
-            self.check_colour_flow()  # never worked... colour flow doesn't seem to be conserved
+            #self.check_colour_flow()  # never worked... colour flow doesn't seem to be conserved
             kwargs["columns"] = self.columns
             kwargs["contents"] = self.prepared_contents
         file_path += Components.EventWise.FILE_EXTENTION
@@ -278,14 +277,19 @@ class Hepmc(Components.EventWise):
                     self.prepared_contents[name][-1].append(convertion(line[particle_indices[name]]))
                 # now deal with the two speciel cases
                 self.prepared_contents["Start_vertex_barcode"][-1].append(last_vertex_barcode)
-                for flow_n in range(-self.prepared_contents["N_flow_codes"], 0):
+                n_flow_codes_here = self.prepared_contents["N_flow_codes"][-1][-1]
+                flow_codes = []
+                antiflow_codes = []
+                for flow_n in range(-n_flow_codes_here, 0):
                     flow_index = int(line[flow_n*2])
                     if flow_index == 1:
-                        self.prepared_contents["Flow_codes"][-1].append(int(line[flow_n*2 +1]))
+                        flow_codes.append(int(line[flow_n*2 + 1]))
                     elif flow_index == 2:
-                        self.prepared_contents["Antiflow_codes"][-1].append(int(line[flow_n*2 +1]))
+                        antiflow_codes.append(int(line[flow_n*2 + 1]))
                     else:
                         raise NotImplementedError(f"Expected flow or anti flow = 1 or 2, found {flow_index}")
+                self.prepared_contents["Flow_codes"][-1].append(flow_codes)
+                self.prepared_contents["Antiflow_codes"][-1].append(antiflow_codes)
 
     def _process_event_line(self, event_index, event_line):
         """
@@ -358,10 +362,11 @@ def main():
     dir_name, file_name = os.path.split(input_file)
     new_dir_name, new_file_name = os.path.split(new_name)
     print(f"Reading {file_name}")
-    eventWise = Hepmc(dir_name, file_name, 0, 10000)
+    eventWise = Hepmc(input_file, 0, 10000)
     eventWise.dir_name = new_dir_name
     eventWise.file_name = new_file_name
     print(f"Writing {eventWise.file_name}")
+    #import ipdb; ipdb.set_trace()
     eventWise.write()
 
 

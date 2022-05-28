@@ -4,8 +4,9 @@ import scipy.optimize
 import scipy.linalg
 import numpy as np
 #from ipdb import set_trace as st
+from .spectraljet import Constants, Components
 from jet_tools.stefano_shapes import shape as stefano
-from jet_tools import TrueTag, Constants, PlottingTools, Components
+from jet_tools import TrueTag, PlottingTools
 import awkward as ak
 from matplotlib import pyplot as plt
 

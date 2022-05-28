@@ -1,6 +1,6 @@
-from jet_tools import Components
 #from ipdb import set_trace as st
-from jet_tools import FormShower, InputTools, FormJets
+from .spectraljet import Components, InputTools, FormJets
+from jet_tools import FormShower
 import numpy as np
 import awkward as ak
 

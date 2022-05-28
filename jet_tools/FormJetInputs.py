@@ -5,7 +5,8 @@ import awkward as ak
 from matplotlib import pyplot as plt
 import jet_tools
 import numpy as np
-from jet_tools import Components, RemovePileup
+from .spectraljet import Components
+from jet_tools import RemovePileup
 
 
 def filter_obs(eventWise, existing_idx_selection):

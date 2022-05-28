@@ -1,4 +1,5 @@
-from jet_tools import ReadHepmc, Components
+from .spectraljet import Components
+from jet_tools import ReadHepmc
 import awkward as ak
 ##from ipdb import set_trace as st
 import os

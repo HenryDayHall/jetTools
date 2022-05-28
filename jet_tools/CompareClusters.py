@@ -10,8 +10,8 @@ from matplotlib import pyplot as plt
 import numpy as np
 import jet_tools
 import functools
-from jet_tools import Components, TrueTag, InputTools, FormJets, Constants,\
-        JetQuality, PlottingTools, RemovePileup, TypeTools
+from .spectraljet import Components, InputTools, FormJets, Constants, TypeTools
+from jet_tools import TrueTag, JetQuality, PlottingTools, RemovePileup
 
 SCORE_COLS = ["QualityWidth", "QualityFraction",
               "AveSignalMassRatio", "AveBGMassRatio",

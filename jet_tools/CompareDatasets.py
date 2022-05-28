@@ -1,4 +1,4 @@
-from jet_tools import Components, PDGNames, InputTools, FormJets
+from .spectraljet import Components, PDGNames, InputTools, FormJets
 import ast
 import multiprocessing
 import time

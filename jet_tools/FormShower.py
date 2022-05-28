@@ -1,7 +1,8 @@
 """ Tools to turn clusters of particles into showers """
 import os
 import jet_tools
-from jet_tools import PDGNames, DrawTrees, Components
+from .spectraljet import PDGNames, Components
+from jet_tools import DrawTrees
 import itertools
 from matplotlib import pyplot as plt
 import numpy as np

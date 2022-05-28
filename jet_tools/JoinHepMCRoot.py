@@ -1,6 +1,7 @@
 """ Marry a HepMC and root eventwise object """
 ###from ipdb import set_trace as st
-from jet_tools import Components, ReadHepmc
+from .spectraljet import Components
+from jet_tools import ReadHepmc
 import os
 import numpy as np
 import awkward as ak

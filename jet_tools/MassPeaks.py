@@ -5,7 +5,8 @@ import itertools
 from matplotlib import pyplot as plt
 import matplotlib
 import scipy.spatial
-from jet_tools import Constants, Components, FormShower, PlottingTools, TrueTag, FormJets, InputTools, PDGNames
+from .spectraljet import Constants, Components, FormShower, FormJets, InputTools, PDGNames
+from jet_tools import FormShower, PlottingTools, TrueTag
 
 
 def order_tagged_jets(eventWise, jet_name, filtered_event_idxs, ranking_variable="PT"):

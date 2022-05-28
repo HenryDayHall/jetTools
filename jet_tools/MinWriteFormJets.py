@@ -2,8 +2,8 @@
 import awkward as ak
 import os
 import numpy as np
-from jet_tools import FormJetInputs, Components, FormJets, CompareClusters, \
-                      ParallelFormJets, AddPileup
+from .spectraljet import Components, FormJets
+from jet_tools import FormJetInputs, CompareClusters, ParallelFormJets, AddPileup
 
 
 class NonwritingEventWise(Components.EventWise):
