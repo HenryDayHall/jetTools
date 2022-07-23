@@ -4,10 +4,10 @@ import warnings
 import os
 import jet_tools
 import numpy as np
-from jet_tools import Components, FormJetInputs, FormJets
+from jet_tools.spectraljet import Components, FormJets
+from jet_tools import FormJetInputs
 from test.tools import TempTestDir
-from test.test_Components import AwkdArrays
-from test.test_FormJets import SimpleClusterSamples
+from test.micro_samples import AwkdArrays, SimpleClusterSamples
 import awkward as ak
 import itertools
 import scipy.spatial

@@ -1,7 +1,8 @@
 """ tests to evaluate the FormShower module """
 import os
 #from ipdb import set_trace as st
-from jet_tools import FormShower, DrawTrees, Components, PDGNames
+from jet_tools.spectraljet import Components, PDGNames
+from jet_tools import FormShower, DrawTrees
 import numpy.testing as tst
 import numpy as np
 from test.tools import TempTestDir

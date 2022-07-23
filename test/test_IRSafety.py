@@ -1,4 +1,5 @@
-from jet_tools import IRSafety, Components
+from jet_tools.spectraljet import Components
+from jet_tools import IRSafety
 import os
 from test.tools import TempTestDir
 import awkward as ak

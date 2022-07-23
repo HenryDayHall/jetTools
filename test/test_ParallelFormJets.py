@@ -5,7 +5,8 @@ import numpy.testing as tst
 import shutil
 import numpy as np
 import jet_tools
-from jet_tools import ParallelFormJets, Components, FormJets
+from jet_tools.spectraljet import Components, FormJets
+from jet_tools import ParallelFormJets
 from test.tools import TempTestDir
 import unittest.mock
 import time

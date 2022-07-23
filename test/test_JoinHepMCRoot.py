@@ -1,6 +1,7 @@
 import numpy as np
 from numpy import testing as tst
-from jet_tools import Components, JoinHepMCRoot, ReadHepmc
+from jet_tools.spectraljet import Components
+from jet_tools import JoinHepMCRoot, ReadHepmc
 from test.tools import TempTestDir, generic_equality_comp, data_dir
 import os
 import jet_tools

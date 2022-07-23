@@ -1,6 +1,6 @@
 """ Module to remove pileup, both before and after jet formation """
 from collections import defaultdict
-from jet_tools import PDGNames, FormVertices, FormJets
+from jet_tools.spectraljet import PDGNames, FormJets
 import jet_tools
 import awkward as ak
 import numpy as np

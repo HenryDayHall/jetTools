@@ -3,7 +3,8 @@ import os
 #from ipdb import set_trace as st
 import jet_tools
 import numpy as np
-from jet_tools import Components, FormJets, TrueTag, FormShower
+from jet_tools.spectraljet import Components, FormJets
+from jet_tools import TrueTag, FormShower
 import awkward as ak
 from test.tools import TempTestDir
 import numpy.testing as tst

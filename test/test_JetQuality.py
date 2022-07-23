@@ -7,7 +7,8 @@ from test.tools import TempTestDir
 import numpy as np
 import numpy.testing as tst
 import awkward as ak
-from jet_tools import JetQuality, Components
+from jet_tools.spectraljet import Components
+from jet_tools import JetQuality
 
 def test_sorted_masses():
     params = {}

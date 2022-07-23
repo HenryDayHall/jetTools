@@ -1,10 +1,23 @@
 """ Test the function in GhostParticles.py """
-from jet_tools import GhostParticles, Components, FormJets
+from jet_tools.spectraljet import Components, FormJets
+from jet_tools import GhostParticles
 import numpy as np
 import os
 import numpy.testing as tst
 from test.tools import TempTestDir
-from test.test_FormJets import make_simple_jets, SimpleClusterSamples, set_JetInputs
+from test.micro_samples import SimpleClusterSamples
+
+def set_JetInputs(eventWise, floats):
+    columns = ["JetInputs_" + name for name in FormJets.Agglomerative.float_columns
+               if "Distance" not in name]
+    if len(floats):
+        contents = {name: ak.from_iter([floats[:, i]]) for i, name in enumerate(columns)}
+    else:
+        contents = {name: ak.from_iter([[]]) for i, name in enumerate(columns)}
+    columns.append("JetInputs_SourceIdx")
+    contents["JetInputs_SourceIdx"] = ak.from_iter([np.arange(len(floats))])
+    eventWise.append(**contents)
+
 
 def test_create_jet_internals():
     # a set of empty lists should result in empty lists

@@ -1,4 +1,5 @@
-from jet_tools import AddPileup, Components
+from jet_tools.spectraljet import Components
+from jet_tools import AddPileup
 import numpy.testing as tst
 import jet_tools
 import numpy as np

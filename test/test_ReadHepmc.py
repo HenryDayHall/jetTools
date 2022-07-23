@@ -1,6 +1,7 @@
 from numpy import testing as tst
 import numpy as np
-from jet_tools import ReadHepmc, PDGNames
+from jet_tools.spectraljet import PDGNames
+from jet_tools import ReadHepmc
 from test.tools import generic_equality_comp, TempTestDir, data_dir
 import jet_tools
 import os

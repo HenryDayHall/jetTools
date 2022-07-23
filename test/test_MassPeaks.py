@@ -7,7 +7,8 @@ import numpy as np
 import numpy.testing as tst
 from test.tools import TempTestDir
 import awkward as ak
-from jet_tools import MassPeaks, Components, Constants
+from jet_tools.spectraljet import Components
+from jet_tools import MassPeaks
 
 # WARNING; this was not written with consistent angular/linear momentums
 # if tests her start breaking, it could be that the functions are fine,

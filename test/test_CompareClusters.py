@@ -6,7 +6,8 @@ import pytest
 import numpy as np
 from numpy import testing as tst
 from test.tools import TempTestDir
-from jet_tools import Components, CompareClusters, Constants, JetQuality, TrueTag, TypeTools
+from jet_tools.spectraljet import Components, Constants, TypeTools
+from jet_tools import CompareClusters, JetQuality, TrueTag
 import unittest.mock
 
 

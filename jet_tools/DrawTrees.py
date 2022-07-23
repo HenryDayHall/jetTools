@@ -1,10 +1,8 @@
-from .spectraljet import Components, InputTools
+from .spectraljet import Components, InputTools, PDGNames
 import numpy as np
 ###from ipdb import set_trace as st
 from networkx.drawing.nx_agraph import write_dot
 from itertools import compress
-from .spectraljet.PDGNames import IDConverter
-#from jet_tools.PDGNames import IDConverter
 
 
 class DotGraph:

@@ -3,10 +3,10 @@ import unittest.mock
 import numpy as np
 import numpy.testing as tst
 import awkward as ak
-from jet_tools import RemovePileup, Components
+from jet_tools.spectraljet import Components
+from jet_tools import RemovePileup
 import os
 from test.tools import generic_equality_comp, TempTestDir, data_dir
-from test import test_FormJets
 
 
 def test_get_vertex_z():

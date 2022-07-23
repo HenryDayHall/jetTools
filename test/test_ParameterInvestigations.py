@@ -3,7 +3,8 @@ import os
 import jet_tools
 import awkward as ak
 from test.tools import TempTestDir
-from jet_tools import Components, ParameterInvestigation
+from jet_tools.spectraljet import Components
+from jet_tools import ParameterInvestigation
 import numpy.testing as tst
 import numpy as np
 
