@@ -49,7 +49,7 @@ def fake_cluster_multiapply(eventWise, cluster_algorithm, dict_jet_params={},
 
 def test_worker():
     # mock multiapply - it has been tested elsewhere
-    with unittest.mock.patch('jet_tools.FormJets.cluster_multiapply',
+    with unittest.mock.patch('jet_tools.spectraljet.FormJets.cluster_multiapply',
                              new=fake_cluster_multiapply):
         with TempTestDir("tst") as temp_dir:
             jet_name = "GoodJet"
@@ -197,8 +197,8 @@ def fake_worker(eventWise_path, run_condition, function,
     eventWise.append(Catto=[2, 3])
     eventWise.append_hyperparameters(Run_condition=run_condition,
                                      Jet_class=jet_class.__name__,
-                                     Cluster_parameters=cluster_parameters,
-                                     Batch_size=batch_size)
+                                     Batch_size=batch_size,
+                                     **cluster_parameters)
     ParallelFormJets.mark_finished(eventWise_path, function.__name__)
 
 
@@ -236,8 +236,8 @@ def test_generate_pool():
                 tst.assert_allclose(ew.Catto, [2, 3])
                 assert ew.Run_condition == end_time
                 assert ew.Jet_class == jet_class.__name__
-                assert ew.Cluster_parameters["Bark"] == 3
                 assert ew.Batch_size == 500
+                assert ew.Bark == jet_params["Bark"]
             # tidy up
             shutil.rmtree(os.path.split(path)[0])
             # it should work fine with a continue file too
@@ -260,7 +260,7 @@ def test_generate_pool():
                 tst.assert_allclose(ew.Catto, [2, 3])
                 assert ew.Run_condition == 'continue'
                 assert ew.Jet_class == jet_class.__name__
-                assert ew.Cluster_parameters["Bark"] == 3
+                assert ew.Bark == jet_params["Bark"]
                 assert ew.Batch_size == 500
 
 

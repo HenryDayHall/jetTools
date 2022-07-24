@@ -1,10 +1,9 @@
-import numpy as np
-from numpy import testing as tst
-from jet_tools.spectraljet import Components
-from jet_tools import JoinHepMCRoot, ReadHepmc
 from test.tools import TempTestDir, generic_equality_comp, data_dir
 import os
-import jet_tools
+from jet_tools.spectraljet import Components
+from jet_tools import JoinHepMCRoot, ReadHepmc
+from numpy import testing as tst
+import numpy as np
 
 def test_marry():
     # get a root file
@@ -29,12 +28,12 @@ def test_marry():
             values = getattr(married, column)
             assert len(values) == n_events
         # check that the number of particles in each event is consistent across all columns
-        per_particle_cols = married._column_contents['per_particle'][0]
+        per_particle_cols = married._column_contents['per_particle']
         values0 = getattr(married, str(per_particle_cols[0]))
         nparticles_col0 = np.array([len(event) for event in values0])
         for column in per_particle_cols[1:]:
             if  column.split('_', 1)[0] in ("Tower", "Track", "Vertex", "Weight"):
-                continue  #  these do have diferent frequencies
+                continue  # these do have diferent frequencies
             if column == 'Random_state_ints':
                 continue
             values = getattr(married, str(column))

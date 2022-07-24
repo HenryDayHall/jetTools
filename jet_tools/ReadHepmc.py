@@ -6,7 +6,8 @@ import collections
 import numpy as np
 import awkward as ak
 
-from jet_tools.spectraljet import Components, InputTools
+from .spectraljet import Components
+from . import InputTools
 
 class Hepmc(Components.EventWise):
     """ """

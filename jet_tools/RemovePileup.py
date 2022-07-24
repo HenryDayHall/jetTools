@@ -70,6 +70,9 @@ def filter_pileup(eventWise, existing_idx_selection,
     Parameters
     ----------
     """
+    if len(existing_idx_selection) == 0:
+        # avoids any issues with empty input
+        return existing_idx_selection
     if z_units.lower().strip() != 'mm':
         raise NotImplementedError(f"Need conversion to {z_units}")
     assert eventWise.selected_event is not None

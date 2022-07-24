@@ -1,5 +1,5 @@
-from .spectraljet import Components, InputTools, FormJets
-from jet_tools import ReadHepmc, TrueTag, FormShower
+from .spectraljet import Components, FormJets
+from jet_tools import ReadHepmc, TrueTag, FormShower, InputTools
 import scipy.stats
 import jet_tools
 from matplotlib import pyplot as plt

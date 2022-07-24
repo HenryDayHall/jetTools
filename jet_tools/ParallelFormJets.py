@@ -1,5 +1,5 @@
-from .spectraljet import FormJets, Components, InputTools
-from jet_tools import CompareClusters, CompareDatasets, FormJetInputs, RemovePileup, MassPeaks, TrueTag
+from .spectraljet import FormJets, Components
+from jet_tools import CompareClusters, CompareDatasets, FormJetInputs, RemovePileup, MassPeaks, TrueTag, InputTools
 import traceback
 import jet_tools
 import time

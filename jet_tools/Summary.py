@@ -1,6 +1,6 @@
 """ Script to generate a summary based on one eventWise file """
-from .spectraljet import FormJets, Components, InputTools,
-from jet_tools import CompareClusters, PlottingTools, AreaMeasures, MassPeaks
+from .spectraljet import FormJets, Components
+from jet_tools import CompareClusters, PlottingTools, AreaMeasures, MassPeaks, InputTools
 from matplotlib import pyplot as plt
 #from ipdb import set_trace as st
 import awkward as ak

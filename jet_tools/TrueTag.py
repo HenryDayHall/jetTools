@@ -3,8 +3,8 @@ display = False
 import jet_tools
 if display:
     from jet_tools import DrawBarrel
-from .spectraljet import Components, InputTools, Constants, PDGNames
-from jet_tools import FormShower, TrueTag
+from .spectraljet import Components, Constants, PDGNames
+from jet_tools import FormShower, TrueTag, InputTools
 import numpy as np
 import awkward as ak
 import os

@@ -286,14 +286,16 @@ def test_append_scores():
     params['Parents'] = [ak.from_iter([])]
     params['MCPID'] = [ak.from_iter([])]
     params['JetInputs_SourceIdx'] = [ak.from_iter([])]
+    params['JetInputs_Energy'] = [ak.from_iter([])]
     params['TagIndex'] = [ak.from_iter([])]
     # event 1
-    params['Jet_Label'] = [ak.from_iter([[0], [1, 2, 3, 4, 5]])]
+    params['Jet_Label'] += [ak.from_iter([[0], [1, 2, 3, 4, 5]])]
     params['Jet_Parent'] += [ak.from_iter([[-1], [-1, 1, 1, 2, 2]])]
     params['Jet_Child1'] += [ak.from_iter([[-1], [1, 2, -1, -1, -1]])]
     params['Jet_PT'] +=     [ak.from_iter([[50.,], [0.2, 0.1, 0., 0., .1]])]
     params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(6))]
     params['Energy'] += [ak.from_iter([30., 10., 20., 70., 20., 10., 45., 56., 40., 25.])]
+    params['JetInputs_Energy'] += [params['Energy'][-1][idxs] for idxs in params['Jet_Label'][-1]]
     params['Px'] += [ak.from_iter([3., 0., 2., 1., 2., -1., 0., 3., -1., 0.])]
     params['Py'] += [ak.from_iter([3., 0., 2., 2., 2., 1., -1., -3., 0., -1.])]
     params['Pz'] += [ak.from_iter([3., 0., 2., 0., 2., 2., -5., -2., 1., 0.])]
@@ -302,12 +304,13 @@ def test_append_scores():
     params['MCPID'] +=    [ak.from_iter([4, -5,   5,   3,   2,  1,   -5,          -1,  7,  11, 12])]
     params['TagIndex'] += [ak.from_iter([1, 6])]
     # event 2
-    params['Jet_Label'] = [ak.from_iter([[0], [1, 2, 3]])]
+    params['Jet_Label'] += [ak.from_iter([[0], [1, 2, 3]])]
     params['Jet_Parent'] += [ak.from_iter([[-1], [-1, 1, 1]])]
     params['Jet_Child1'] += [ak.from_iter([[-1], [1, -1, -1]])]
     params['Jet_PT'] +=     [ak.from_iter([[50.,], [21., 0.1, 0.]])]
     params['JetInputs_SourceIdx'] += [ak.from_iter(np.arange(6))]
     params['Energy'] += [ak.from_iter([30., 10., 20., 70., 20., 10., 45., 56., 40., 25.])]
+    params['JetInputs_Energy'] += [params['Energy'][-1][idxs] for idxs in params['Jet_Label'][-1]]
     params['Px'] += [ak.from_iter([3., 0., 2., 1., 2., -1., 0., 3., -1., 0.])]
     params['Py'] += [ak.from_iter([3., 0., 2., 2., 2., 1., -1., -3., 0., -1.])]
     params['Pz'] += [ak.from_iter([3., 0., 2., 0., 2., 2., -5., -2., 1., 0.])]
@@ -352,13 +355,14 @@ def test_tabulate_scores():
         file_name2 = "test2.parquet"
         ew1 = Components.EventWise(os.path.join(dir_name, file_name1))
         ew1.append_hyperparameters(**params1)
-        ew1.append(DogJet_Label = ak.from_iter([[]]))
+        ew1.append(DogJet_Label=ak.from_iter([[]]))
         path1 = os.path.join(dir_name, file_name1)
         ew2 = Components.EventWise(os.path.join(dir_name, file_name2))
         ew2.append_hyperparameters(**params2)
-        ew2.append(CatJet_Label = ak.from_iter([[]]))
+        ew2.append(CatJet_Label=ak.from_iter([[]]))
         path2 = os.path.join(dir_name, file_name2)
-        all_cols, variable_cols, score_cols, table = CompareClusters.tabulate_scores([path1, path2])
+        all_cols, variable_cols, score_cols, table = \
+            CompareClusters.tabulate_scores([path1, path2])
         assert len(all_cols) == len(table[0])
         assert len(all_cols) == len(variable_cols) + len(score_cols) + 3
         assert len(table) == 2

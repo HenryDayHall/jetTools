@@ -1,4 +1,5 @@
-from .spectraljet import Components, InputTools, PDGNames
+from .spectraljet import Components, PDGNames
+from jet_tools import InputTools
 import numpy as np
 ###from ipdb import set_trace as st
 from networkx.drawing.nx_agraph import write_dot

@@ -6,6 +6,7 @@ import os
 import numpy.testing as tst
 from test.tools import TempTestDir
 from test.micro_samples import SimpleClusterSamples
+import awkward as ak
 
 def set_JetInputs(eventWise, floats):
     columns = ["JetInputs_" + name for name in FormJets.Agglomerative.float_columns

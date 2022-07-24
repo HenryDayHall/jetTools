@@ -1,7 +1,7 @@
 """ Do a single run of forming the jets, with specified parameters"""
 #from ipdb import set_trace as st
-from .spectraljet import InputTools, Components, FormJets
-from jet_tools import JoinHepMCRoot, ReadHepmc, TrueTag, ShapeVariables, MassPeaks, FormJetInputs
+from .spectraljet import Components, FormJets
+from jet_tools import JoinHepMCRoot, ReadHepmc, TrueTag, ShapeVariables, MassPeaks, FormJetInputs, InputTools
 import os
 import shutil
 import ast

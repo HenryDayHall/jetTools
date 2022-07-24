@@ -78,12 +78,14 @@ def test_filter_pileup():
         # make a simple base with just one event
         content = {}
         content["Parents"] = [[[], [0]]]
+        content["Children"] = [[[1], []]]
         content["Start_vertex_barcode"] = [[-1, 0]]
         content["Vertex_barcode"] = [[-1]]
         content["Z"] = [[0.]]
         content["MCPID"] = [[1, 3]]
         content["Event_n"] = [0]
         content["Parents"] += [[[], [0], [0], [1, 2]]]
+        content["Children"] += [[[1,2], [3], [3], []]]
         content["Start_vertex_barcode"] += [[-1, -2, -3, -4]]
         content["Vertex_barcode"] += [[-3, -2, -1, -4]]
         content["Z"] += [[0., 10., 20., 30.]]

@@ -5,8 +5,8 @@ import itertools
 from matplotlib import pyplot as plt
 import matplotlib
 import scipy.spatial
-from .spectraljet import Constants, Components, FormJets, InputTools, PDGNames
-from jet_tools import FormShower, PlottingTools, FormShower, TrueTag
+from .spectraljet import Constants, Components, FormJets, PDGNames
+from jet_tools import FormShower, PlottingTools, FormShower, TrueTag, InputTools
 
 
 def order_tagged_jets(eventWise, jet_name, filtered_event_idxs, ranking_variable="PT"):
@@ -1366,7 +1366,7 @@ def descendants_masses(eventWise, hard_process_pids, additional_decay_pid=None, 
     eventWise.selected_event = None
     tag_names = [f"DescendantTags{int(pid)}" for pid in hard_process_pids]
     mass_names = [f"DescendantMass{int(pid)}" for pid in hard_process_pids]
-    n_events = len(eventWise.Event_n)
+    n_events = len(eventWise.JetInputs_SourceIdx)
     allocated_tags = {pid: getattr(eventWise, k, [])
                       for pid, k in zip(hard_process_pids, tag_names)}
     descendants_mass = {pid: getattr(eventWise, k, [])

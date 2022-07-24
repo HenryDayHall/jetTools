@@ -10,8 +10,8 @@ from matplotlib import pyplot as plt
 import numpy as np
 import jet_tools
 import functools
-from .spectraljet import Components, InputTools, FormJets, Constants, TypeTools
-from jet_tools import TrueTag, JetQuality, PlottingTools, RemovePileup
+from .spectraljet import Components, FormJets, Constants, TypeTools
+from jet_tools import TrueTag, InputTools, JetQuality, PlottingTools, RemovePileup
 
 SCORE_COLS = ["QualityWidth", "QualityFraction",
               "AveSignalMassRatio", "AveBGMassRatio",
@@ -1427,15 +1427,17 @@ def make_scale(content):
     for val in content:
         # if it's an array with 2 elements and the first is a string
         # this it's probably a cutoff type, convert to tuple
-        if hasattr(val, '__iter__') and len(val) == 2 and isinstance(val[0], str):
-            val = tuple(val)
-            likely_tuples = [hasattr(x, '__iter__') and len(x) == 2
-                             for x in content]
+        try:
+            is_cutoff = len(val) == 2 and isinstance(val[0], str)
+        except TypeError:
+            is_cutoff = False
+        if is_cutoff:
             # make the tuples into tuples
-            content = [tuple(x) if (hasattr(x, '__iter__') and len(x) == 2) else x
+            content = [tuple(x) if (hasattr(x, '__len__') and len(x) == 2) else x
                        for x in content]
+            return make_ordinal_scale(content)
         # check this first, becuase non floats make np.isnan throw an error
-        if isinstance(val, (tuple, str, bool, ak.Array, ak.Record)):
+        if isinstance(val, (str, bool, ak.Array, ak.Record)):
             return make_ordinal_scale(content)
         if val is None or np.isnan(val):
             continue  # then look for another value

@@ -573,7 +573,8 @@ def plot_beamline(length, colour=(1., 0.7, 0.2), interaction=True):
 
 def main():
     """ """
-    from .spectraljet import Components, InputTools, FormJets
+    from .spectraljet import Components, FormJets
+    from jet_tools import InputTools
     eventWise_path = InputTools.get_file_name("Name the eventWise: ", '.awkd').strip()
     if eventWise_path:
         eventWise = Components.EventWise.from_file(eventWise_path)
