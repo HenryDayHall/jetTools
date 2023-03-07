@@ -573,6 +573,32 @@ def get_detectable_comparisons(eventWise, jet_name, jet_idxs, append=False):
         dictionary of awkward arrays containing
         scores and detectable quantaties
 
+	In the following
+	    found = included in tagged jet
+	    correct = jet of all signal particles only
+        If the jet_name == "MyJet" this dictionary will contain;
+        - 'MyJet_DistanceRapidity':
+		the absolute difference between the correct and found rapidity
+        - 'MyJet_DistancePT':
+		the absolute difference between the correct and found PY
+        - 'MyJet_DistancePhi':
+		the absolute difference between the correct and found Phi
+        - 'MyJet_SignalMassRatio':
+		ratio of the mass of all signal particles found to correct mass
+        - 'MyJet_BGMassRatio': 
+		ratio of the mass of all BG particles found to the mass of all BG particles
+        - 'MyJet_PercentFound':
+		of the correct jets, percent that have a corrisponding found jet
+        - 'MyJet_DistanceSignal': 
+		abs(the mass of all signal particles found - correct mass)
+        - 'MyJet_DistanceBG': 
+		mass of all the background particles found
+        - 'MyJet_SeperateJets':
+		Multiplicity of found jets
+        - 'MyJet_SeperateMask':
+		Boolean indicating which higgs particles were reconstructed as 2 seperate b jets
+		rather than one merged jet. 
+
     """
     tag_mass2_in, all_mass2_in, bg_mass2_in, rapidity_in, phi_in, pt_in, mask,\
         _, _, _, percent_found, seperate_jets, \
