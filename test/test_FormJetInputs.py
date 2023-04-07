@@ -138,7 +138,7 @@ def test_filter_neutrinos():
         name = "test.parquet"
         ew = Components.EventWise(os.path.join(dir_name, name),
                 columns=["MCPID"],
-                contents={"MCPID": [[], [1, 12]]})
+                contents={"MCPID": ak.from_iter([[], [1, 12]])})
         ew.selected_event = 0
         out = FormJetInputs.filter_neutrinos(ew, np.array([]))
         assert len(out) == 0

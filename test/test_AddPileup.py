@@ -58,8 +58,7 @@ def test_combine():
                 continue
             found = getattr(returns, col)
             assert np.all(found == ak.from_iter(content[col]))
-        assert np.all(~returns.Is_pileup[0])
-
+        assert not np.any(returns.Is_pileup[0])
 
         # simplist addition
         returns = AddPileup.combine(simple, simple, [[0]])
@@ -112,7 +111,7 @@ def test_combine():
                 assert found == content[col][0]
             else:
                 assert np.all(found == ak.from_iter(content[col][0]))
-        assert np.all(~returns.Is_pileup)
+        assert not np.any(returns.Is_pileup)
         # the second event shoudl have additions
         returns.selected_event = 1
         parents = ak.from_iter([[], [0], [1], [], [3], [4], [], [6]])
