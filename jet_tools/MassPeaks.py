@@ -65,10 +65,8 @@ def combined_jet_mass(eventWise, jet_name, jet_idxs,
 
     """
     assert eventWise.selected_event is not None
-    try:
-        jet_idxs = list(jet_idxs)
-    except TypeError:
-        pass
+    if hasattr(jet_idxs, '__len__') and not len(jet_idxs):
+        return 0.
     if signal_background == 'both':  # jsut use the jet roots
         jet_roots = getattr(eventWise, jet_name + "_Parent") == -1
         e = ak.flatten(getattr(eventWise, jet_name + "_Energy")[jet_roots])[jet_idxs]
