@@ -1669,8 +1669,13 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
     mult_index = all_cols.index("AveSeperateJets")
     # if we are taking the best slice remove all other table rows
     if best_slice:
-        combined = np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
-                           np.array(ak.to_list(table[:, sg_index]))**2)
+        # old way (awkward 1.8.0)
+        #combined = np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
+        #                   np.array(ak.to_list(table[:, sg_index]))**2)
+        # TODO revert if 1.8.0 does bug fix
+        #combined = np.sqrt(0.53*np.array(list(table[:, bg_index]))**2 +
+        #                   np.array(list(table[:, sg_index]))**2)
+
         #combined = np.sqrt(0.2*np.array(ak.to_list(table[:, bg_index]))**2 +
         #                   np.array(ak.to_list(table[:, sg_index]))**2)
         #combined = (np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +

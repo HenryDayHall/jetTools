@@ -14,7 +14,7 @@ except NameError: pass
 
 up = '\x1b[A'
 down = '\x1b[B'
-sep = '||'
+sep = '|'
 
 # a dictionary of a preselected reponse per quesiton
 
@@ -573,7 +573,7 @@ def get_time(message, consistant_length=-1):
     return response
 
 
-def select_values(pretty_name, column_names, defaults, value_class=np.float, consistant_length=-1):
+def select_values(pretty_name, column_names, defaults, value_class=float, consistant_length=-1):
     """
     
 
@@ -586,7 +586,7 @@ def select_values(pretty_name, column_names, defaults, value_class=np.float, con
     defaults :
         
     value_class :
-         (Default value = np.float)
+         (Default value = float)
     consistant_length :
          (Default value = -1)
 
@@ -622,7 +622,7 @@ def select_values(pretty_name, column_names, defaults, value_class=np.float, con
     return chosen
 
 
-def select_value(pretty_name, default, value_class=np.float, consistant_length=-1):
+def select_value(pretty_name, default, value_class=float, consistant_length=-1):
     """
     
 
@@ -633,7 +633,7 @@ def select_value(pretty_name, default, value_class=np.float, consistant_length=-
     default :
         
     value_class :
-         (Default value = np.float)
+         (Default value = float)
     consistant_length :
          (Default value = -1)
 

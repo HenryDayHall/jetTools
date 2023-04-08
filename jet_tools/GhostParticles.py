@@ -356,15 +356,12 @@ def remove_particles_from_jets(eventWise, particle_labels, prefix="Ghost",
                 ghost_mask = [i in particle_labels 
                               for i in input_idxs[event_n, jet_n]]
                 ghosts[event_n].append(ghost_mask)
-                try:
-                    keep_mask, parents, child1, child2 =\
-                        extract_particles_from_tree(list(input_idxs[event_n, jet_n]),
-                                                    old_parents[event_n, jet_n],
-                                                    old_child1[event_n, jet_n],
-                                                    old_child2[event_n, jet_n],
-                                                    particle_labels)
-                except Exception as e:
-                    jet_tools.st()
+                keep_mask, parents, child1, child2 =\
+                    extract_particles_from_tree(list(input_idxs[event_n, jet_n]),
+                                                old_parents[event_n, jet_n],
+                                                old_child1[event_n, jet_n],
+                                                old_child2[event_n, jet_n],
+                                                particle_labels)
                 ghost_free[event_n].append(keep_mask)
                 new_parents[event_n].append(parents)
                 new_child1[event_n].append(child1)
@@ -381,7 +378,7 @@ def remove_particles_from_jets(eventWise, particle_labels, prefix="Ghost",
             values = getattr(eventWise, name)
             try:
                 new_content[name] = values[ghost_free]
-            except ValueError:
+            except (ValueError, IndexError):
                 # this isn't a per-track variable
                 # we can ignore it
                 remove_cols.remove(name)
