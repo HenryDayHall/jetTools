@@ -527,7 +527,7 @@ def batch_cluster(eventWise, jet_class,
     jet_class : str or callable
         The algorithm to do the clustering.
         If it's a string it is the algorithms name
-        in the module FormJets
+        in the module FormJets or SGWTFormJets
     jet_name : str
         prefix of the jet variables being worked on in the file
     cluster_parameters : dict
@@ -541,6 +541,8 @@ def batch_cluster(eventWise, jet_class,
         condition.
     
     """
+    if isinstance(jet_class, str):
+        jet_class = FormJets.cluster_classes[jet_class]
     finished = FormJets.cluster_multiapply(eventWise, jet_class, cluster_parameters,
                                            jet_name=jet_name, batch_length=batch_size,
                                            silent=True, save_frequency=30)
@@ -657,7 +659,7 @@ def create_scan_lists(eventWise_path, jet_class,
         jet_class_name = jet_class.__name__
     all_cols, var_cols, table = tabulate_fragments(eventWise_path)
     if len(table):
-        existing_names = table[:, all_cols.index("jet_name")]
+        existing_names = table["jet_name"].tolist()
         for params in full_param_list:
             matches = CompareClusters.filter_matching(all_cols, table, params)
             if not np.any(matches):
@@ -715,11 +717,11 @@ def benchmark_inputs():
     #name_list.append("V2SpectralJet")
     #param_list.append(params)
     #class_list.append(FormJets.Spectral)
-    ## old spectral, new params
-    #params = oldSpectralarxiv
-    #name_list.append("V1SpectralJet")
-    #param_list.append(params)
-    #class_list.append(FormJets.Spectral)
+    # old spectral, new params
+    params = oldSpectralarxivIRSafe
+    name_list.append("V1SpectralJet")
+    param_list.append(params)
+    class_list.append(FormJets.Spectral)
     ## old spectral, new params
     #params = newUnsafeSpectralarxiv
     #name_list.append("UnsafeV2SpectralJet")
@@ -903,8 +905,6 @@ oldSpectralarxiv = {
                   'ExpofPTFormatEmbedding': None,
                   'ExpofPTEmbedding': 0.,
                   }
-
-
 
 
 oldSpectraloldParams = {'DeltaR': 1.26,
@@ -1201,6 +1201,12 @@ scan_scan5 = {
                'CutoffKNN': [3, 5, 7, 9, None]}
 
 
+fix_SGWJ1 = {'Cutoff': 0,
+            'Normalised': True}
+scan_SGWJ1 = {'Sigma': [0.01, .1, 1.],
+              'NRounds': [5, 15, 30]}
+
+
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
     if isinstance(eventWise_paths, Components.EventWise):
@@ -1214,7 +1220,7 @@ def tabulate_fragments(eventWise_paths):
     all_cols, var_cols, _, table = \
         CompareClusters.tabulate_scores(eventWise_paths, score_cols=[])
     if len(table):
-        jet_names = list(table[:, all_cols.index('jet_name')])
+        jet_names = list(table['jet_name'])
         single_mask = [name not in jet_names[:i]
                        for i, name in enumerate(jet_names)]
         table = table[single_mask]
@@ -1471,6 +1477,9 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
         should the file be preped for irc calculations?
     
     """
+    if end_time < time.time():
+       print("Assuming end_time is a duration in seconds, as end_time < time.time()")
+       end_time += time.time()
     # inputs
     run_jetInputs(eventWise_path, end_time)
     if time.time() > end_time:
@@ -1507,7 +1516,7 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     if time.time() > end_time:
         return
     # score clusterings
-    if False:
+    if dijet_mass is not None:
         if dijet_mass == 'semileptonictop':
             run_semileptonic(eventWise_path, end_time)
         else:
@@ -1517,7 +1526,7 @@ def complete_sequence(eventWise_path, jet_class, end_time, scan_parameters,
     # calculate mass peaks
     if dijet_mass == 'semileptonictop':
         run_correct_semileptonic_masses(eventWise_path, end_time)
-    elif jet_pt_cut is not None:
+    elif jet_pt_cut is not None and dijet_mass is not None:
         run_correct_masses(eventWise_path, end_time, jet_pt_cut)
     if time.time() > end_time:
         return

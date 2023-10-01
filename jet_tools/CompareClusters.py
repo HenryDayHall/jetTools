@@ -12,6 +12,7 @@ import jet_tools
 import functools
 from .spectraljet import Components, FormJets, Constants, TypeTools
 from jet_tools import TrueTag, InputTools, JetQuality, PlottingTools, RemovePileup
+import pandas as pd
 
 SCORE_COLS = ["QualityWidth", "QualityFraction",
               "AveSignalMassRatio", "AveBGMassRatio",
@@ -846,8 +847,8 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
         names of the variable columns of table
     score_cols : list of string
         names of the score columns of table
-    table : awkward array in 2d
-        awkward array where each row represents a jet
+    table : pandas dataframe
+        dataframe where each row represents a jet
         and each column is a hyperparameter
 
     """
@@ -877,7 +878,12 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
                 value = getattr(eventWise, f"{name}_{part}", "Undefined")
                 row.append(value)
             table.append(row)
-    table = TypeTools.StringyArray(table)
+    # Rearrange columns to the desired order
+    table = pd.DataFrame(table)
+
+    # Check if table is empty
+    if not table.empty:
+        table.columns = all_cols
     return all_cols, variable_cols, score_cols, table
 
 
@@ -1092,34 +1098,28 @@ def filter_traditional(all_cols, variable_cols, score_cols, table):
 def filter_matching(all_cols, table, exact=None, approx=None):
     """
     Construct a mask that selects rows of the table
-    which match the exact and approimate equality requirements.
+    which match the exact and approximate equality requirements.
     
     Parameters
     ----------
     all_cols : list of string
         names of the columns of table in the order found in table
-    table : awkward array in 2d
-        awkward array where each row represents a jet
+    table : pandas DataFrame or awkward array in 2D
+        DataFrame or awkward array where each row represents a jet
         and each column is a hyperparameter
 
     Returns
     -------
-    mask : array of bool
+    mask : iterable of bool
         rows to keep
     """
-    mask = np.full(len(table), True, dtype=bool)
+    mask = pd.Series([True]*table.shape[0])
     if exact is not None:
-        for name in exact:
-            column = [row[all_cols.index(name)] ==
-                      TypeTools.restring(exact[name])
-                      for row in table]
-            mask *= column
+        for name, value in exact.items():
+            mask &= (table[name] == TypeTools.restring(value))
     if approx is not None:
-        for name in approx:
-            column = [TypeTools.soft_equality(row[all_cols.index(name)],
-                                              approx[name])
-                      for row in table]
-            mask *= column
+        for name, value in approx.items():
+            mask &= table[name].apply(TypeTools.soft_equality, args=(value,))
     return mask
 
 
@@ -1628,8 +1628,8 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
         names of the variable columns of table
     score_cols : list of string
         names of the score columns of table
-    table : awkward array in 2d
-        awkward array where each row represents a jet
+    table : pandas dataframe
+        pandas dataframe where each row represents a jet
         and each column is a hyperparameter
     print_best : bool
         print the lowest loss in the slice and assocated parameter choices
@@ -1660,39 +1660,29 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
     assert len(show_params) == 2
     show_indices = [all_cols.index(s) for s in show_params]
     distinct_values = []
-    for i in show_indices:
-        values = table[:, i]
-        distinct_values.append(np.array(TypeTools.generic_sort(set(values))))
+    for s in show_params:
+        values = table[s]
+        distinct_values.append(np.array(TypeTools.generic_sort(values.unique())))
         
-    bg_index = all_cols.index("SeperateAveDistanceBG")
-    sg_index = all_cols.index("SeperateAveDistanceSignal")
-    mult_index = all_cols.index("AveSeperateJets")
+    bg_col = "SeperateAveDistanceBG"
+    sg_col = "SeperateAveDistanceSignal"
+    mult_col = "AveSeperateJets"
     # if we are taking the best slice remove all other table rows
     if best_slice:
-        # old way (awkward 1.8.0)
-        #combined = np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
-        #                   np.array(ak.to_list(table[:, sg_index]))**2)
-        # TODO revert if 1.8.0 does bug fix
-        #combined = np.sqrt(0.53*np.array(list(table[:, bg_index]))**2 +
-        #                   np.array(list(table[:, sg_index]))**2)
-
-        #combined = np.sqrt(0.2*np.array(ak.to_list(table[:, bg_index]))**2 +
-        #                   np.array(ak.to_list(table[:, sg_index]))**2)
-        #combined = (np.sqrt(0.53*np.array(ak.to_list(table[:, bg_index]))**2 +
-        #             np.array(ak.to_list(table[:, sg_index]))**2)/
-        #             np.array(ak.to_list(table[:, mult_index])))
+        bg_values = convert_to_float(table[bg_col].to_numpy())
+        sg_values = convert_to_float(table[sg_col].to_numpy())
+        combined = np.sqrt(0.53 * np.square(bg_values) + np.square(sg_values))
         if isinstance(best_slice, bool):
             best_idx = np.nanargmin(combined.tolist())
         elif isinstance(best_slice, dict):
-            # then is is the values of the best slice
+            # then it is the values of the best slice
             mask = filter_matching(all_cols, table, approx=best_slice)
-            possible = np.where(mask)[0]
+            possible = mask.index[mask].tolist()
             distances = np.zeros_like(possible, dtype=float)
             for i in possible:
                 for v in variable_cols:
-                    col = all_cols.index(v)
-                    if table[i, col] != best_slice[v]:
-                        distances += abs(table[i, col] - best_slice[v])
+                    if table.loc[i, v] != best_slice[v]:
+                        distances += abs(table.loc[i, v] - best_slice[v])
             best_idx = possible[np.argmin(distances)]
         elif isinstance(best_slice, int):
             best_idx = best_slice
@@ -1701,39 +1691,33 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
         if print_best:
             print(f"best score; {combined[best_idx]}")
             print(f"best row={best_idx};", end=' ')
-            print({v: table[best_idx, all_cols.index(v)] for v in
-                   ["jet_name", "eventWise_name"] + variable_cols})
+            print({v: table.loc[best_idx, v] for v in ["jet_name", "eventWise_name"] + variable_cols})
             print()
             print_best = False
-        close_filter = np.ones(num_configurations, dtype=bool)
-        for i in variable_idxs:
-            if i not in show_indices:
-                close_filter *= TypeTools.soft_equality(table[:, i],
-                                                        table[best_idx, i])
-            if not close_filter[best_idx]:
-                # the best must be close to the best...
-                raise ValueError(
-                    f"Failed to find the {all_cols[i]} that match {table[best_idx, i]}")
+        close_filter = pd.Series([True] * len(table), index=table.index)
+        for i in variable_cols:
+            if i not in show_params:
+                close_filter &= TypeTools.soft_equality(table[i], table.loc[best_idx, i])
+            if not close_filter.loc[best_idx]:
+                raise ValueError(f"Failed to find the {i} that match {table.loc[best_idx, i]}")
         table = table[close_filter]
     # make the images
     image_sg = np.full(tuple(len(val) for val in distinct_values), np.nan)
     image_bg = np.full(tuple(len(val) for val in distinct_values), np.nan)
     image_mult = np.full(tuple(len(val) for val in distinct_values), np.nan)
-    x_values = np.array(table[:, show_indices[0]].tolist())
-    y_values = np.array(table[:, show_indices[1]].tolist())
+    x_values = table[show_params[0]].values
+    y_values = table[show_params[1]].values
     for x, x_val in enumerate(distinct_values[0]):
         matches_x = TypeTools.soft_equality(x_values, x_val)
         for y, y_val in enumerate(distinct_values[1]):
             matches_y = TypeTools.soft_equality(y_values, y_val)
-            matches = matches_x*matches_y
-            image_bg[x, y] = np.nanmean(table[matches, bg_index].tolist())
-            image_sg[x, y] = np.nanmean(table[matches, sg_index].tolist())
-            image_mult[x, y] = np.nanmean(table[matches, mult_index].tolist())
-    combined = np.sqrt(0.53*image_bg**2 + image_sg**2)
-    #combined = np.sqrt(0.2*image_bg**2 + image_sg**2)
-    #combined = np.sqrt(0.53*image_bg**2 + image_sg**2)/image_mult
-    show_mappings = [{v:i for i, v in enumerate(dis)}
-                     for dis in distinct_values]
+            matches = matches_x & matches_y
+            image_bg[x, y] = np.nanmean(table[matches][bg_col].values)
+            image_sg[x, y] = np.nanmean(table[matches][sg_col].values)
+            image_mult[x, y] = np.nanmean(table[matches][mult_col].values)
+
+    combined = np.sqrt(0.53 * image_bg**2 + image_sg**2)
+    show_mappings = [{v: i for i, v in enumerate(dis)} for dis in distinct_values]
     return image_sg, image_bg, image_mult, combined, show_params, show_mappings
 
 
@@ -1838,13 +1822,13 @@ def tabulate_matching_scores(eventWise, jet_name_base, jet_PS_mask=None):
         names of the variable columns of table
     score_cols : list of string
         names of the score columns of table
-    table : awkward array in 2d
-        awkward array where each row represents a jet
+    table : parndas Dataframe
+        dataframe where each row represents a jet
         and each column is a hyperparameter
 
     """
     all_cols, variable_cols, score_cols, table = tabulate_scores(eventWise)
-    name_col = all_cols.index("jet_name")
+    name_col = "jet_name"
     if jet_PS_mask is None:
         def test(name):
             name = str(name)
@@ -1858,9 +1842,8 @@ def tabulate_matching_scores(eventWise, jet_name_base, jet_PS_mask=None):
                 return False
             return name.startswith(jet_name_base)
 
-    matches = np.fromiter((test(n) for n in table[:, name_col]),
-                          dtype=bool)
-    table = table[matches]
+    # Using pandas to filter rows
+    table = table[table[name_col].apply(test)]
     return all_cols, variable_cols, score_cols, table
 
 
