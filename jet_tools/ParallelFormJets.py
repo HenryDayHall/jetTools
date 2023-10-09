@@ -1426,9 +1426,7 @@ def batch_correct_semileptonic_masses(eventWise, batch_length, jet_names=None):
         new_content.update(semi_desc_content)
     if jet_names is None:
         jet_names = FormJets.get_jet_names(eventWise)
-    hard_event_pids = [25, 35]
-    sig_bg = 'both'
-    suffix = f"_Correct{hard_event_pids[0]}{sig_bg}Mass"
+    suffix = "_LeptonicMass"
     unfinished_jets = [name for name in jet_names
                        if name + suffix not in eventWise.columns]
     for jet_name in unfinished_jets[:batch_length]:

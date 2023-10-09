@@ -358,7 +358,11 @@ def event_detectables(tag_leaves, jets, input_idx, source_idx,
         # convert to source_idxs
         jet_inputs = jet_inputs[jet_inputs < len(source_idx)]
         jet_inputs = set(source_idx[jet_inputs])
-        tag_in_jet = jet_inputs.intersection(tag_leaves)
+        try:
+            tag_in_jet = jet_inputs.intersection(tag_leaves)
+        except:
+            import ipdb; ipdb.set_trace()
+            tag_in_jet = jet_inputs.intersection(tag_leaves)
         bg_in_jet = list(jet_inputs - tag_in_jet)
         tag_in_jet = list(tag_in_jet)
         tag_mass2 = np.sum(energy[tag_in_jet])**2 -\
@@ -503,6 +507,11 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
             continue  # then skip
         # if we get here, there are detectable particles from the tags
         eventWise.selected_event = event_n
+        #TODO remove
+        try:
+            assert len(event_tags) == len(eventWise.DetectableTag_Rapidity)
+        except:
+            import ipdb; ipdb.set_trace()
         energy = eventWise.Energy
         px = eventWise.Px
         py = eventWise.Py
@@ -515,6 +524,7 @@ def per_event_detectables(eventWise, jet_name, jet_idxs):
                                                  event_tags,
                                                  tag_mass[event_n],
                                                  jet_idxs[event_n])
+        assert len(matched_jets) == len(eventWise.DetectableTag_Rapidity)
         seperate_jets[event_n] += seperate_here
         mask[event_n] = [len(jets) >= len(tags) for jets, tags
                          in zip(matched_jets, event_tags)]
@@ -601,12 +611,22 @@ def get_detectable_comparisons(eventWise, jet_name, jet_idxs, append=False):
 		rather than one merged jet. 
 
     """
+    print((eventWise, jet_name, len(jet_idxs), append))
     tag_mass2_in, all_mass2_in, bg_mass2_in, rapidity_in, phi_in, pt_in, mask,\
         _, _, _, percent_found, seperate_jets, \
         = per_event_detectables(eventWise, jet_name, jet_idxs)
     content = {}
-    rapidity_distance = ak.from_iter(rapidity_in) - \
-        eventWise.DetectableTag_Rapidity
+    try:
+        rapidity_distance = ak.from_iter(rapidity_in) - \
+            eventWise.DetectableTag_Rapidity
+    except:
+        print(rapidity_in[0])
+        print(eventWise.DetectableTag_Rapidity[0])
+        print(len(rapidity_in))
+        print(len(eventWise.DetectableTag_Rapidity))
+        import ipdb; ipdb.set_trace()
+        rapidity_distance = ak.from_iter(rapidity_in) - \
+            eventWise.DetectableTag_Rapidity
     pt_distance = ak.from_iter(pt_in) - eventWise.DetectableTag_PT
     phi_distance = ak.from_iter(phi_in) - eventWise.DetectableTag_Phi
     content[jet_name + "_DistanceRapidity"] = np.abs(rapidity_distance)
@@ -689,6 +709,8 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
          (Default value = False)
 
     """
+    print((eventWise, dijet_mass, end_time, duration,
+        overwrite, silent))
     if isinstance(eventWise, str):
         eventWise = Components.EventWise.from_file(eventWise)
     if dijet_mass is None:
@@ -705,7 +727,7 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
     save_interval = 50
     if end_time is None:
         end_time = duration + time.time()
-    if "DetectableTag_Idx" not in eventWise.columns:
+    if "DetectableTag_Roots" not in eventWise.columns:
         TrueTag.add_detectable_fourvector(eventWise, silent=silent)
     if not silent:
         print("Initial loop for tagging")
@@ -791,7 +813,7 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
             # again but filtered
             try:
                 values = values[mask]
-            except ValueError:
+            except (ValueError, IndexError):
                 if len(values):
                     assert not hasattr(values[0], '__iter__'), \
                         f"mask {mask} should match shape of values {values}"
