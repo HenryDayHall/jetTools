@@ -363,17 +363,17 @@ def test_tabulate_scores():
         path2 = os.path.join(dir_name, file_name2)
         all_cols, variable_cols, score_cols, table = \
             CompareClusters.tabulate_scores([path1, path2])
-        assert len(all_cols) == len(table[0])
+        assert len(all_cols) == len(table.columns.values)
         assert len(all_cols) == len(variable_cols) + len(score_cols) + 3
         assert len(table) == 2
-        dog_row = next(i for i, name in enumerate(table[:, all_cols.index("jet_name")])
+        dog_row = next(i for i, name in enumerate(table["jet_name"])
                        if name == "DogJet")
-        cat_row = next(i for i, name in enumerate(table[:, all_cols.index("jet_name")])
+        cat_row = next(i for i, name in enumerate(table["jet_name"])
                        if name == "CatJet")
-        use_cols = [all_cols.index("QualityWidth"), all_cols.index("DeltaR"), all_cols.index("AveBGMassRatio")]
-        assert np.all(TypeTools.soft_equality(table[dog_row, use_cols],
+        use_cols = ["QualityWidth", "DeltaR", "AveBGMassRatio"]
+        assert np.all(TypeTools.soft_equality(table[use_cols].values[dog_row],
                                               [4, .5, "Undefined"]))
-        assert np.all(TypeTools.soft_equality(table[cat_row, use_cols],
+        assert np.all(TypeTools.soft_equality(table[use_cols].values[cat_row],
                                               [np.inf, "Undefined", "Undefined"]))
 
 
