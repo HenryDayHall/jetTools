@@ -1,7 +1,7 @@
 # required python packages, installed by pip3
 # could probably relax the version requirements
 # works under python 3.11
-awkward >= 2.1
+awkward == 2.1.1
 # it's rather awkward
 uproot >= 4.0.6
 pyarrow >= 3.0.0
