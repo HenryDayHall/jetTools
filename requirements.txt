@@ -3,19 +3,19 @@
 # works under python 3.11
 awkward == 2.1.1
 # it's rather awkward
-uproot >= 4.0.6
+uproot >= 4.0.6, <= 5.0.5
 pyarrow >= 3.0.0
 fsspec  # for to_parquet
 numpy >= 1.16.1
 matplotlib >= 3.1.2
-ipdb >= 0.12.3
+ipdb
 scipy >= 1.3.3
 scikit-learn >= 1.0
 networkx >= 2.4
 pydot >= 1.4.1
 tabulate >= 0.8.6
-torch >= 1.3.1
-scikit-hep >= 0.5.1
+#torch >= 1.3.1
+#scikit-hep >= 0.5.1
 bokeh >= 1.4.0
 pygit2 >= 1.2.1
 pandas

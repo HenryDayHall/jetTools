@@ -27,7 +27,7 @@ def get_jet_mass(jets, jet_idxs):
 
 
 def get_distances(jets):
-    distances2 = jets._distances2[jets._2d_avaliable_indices]
+    distances2 = jets._distances2[jets._2d_available_indices]
     distances = np.sqrt(distances2[np.tril_indices_from(distances2, -1)])
     return np.mean(distances), np.min(distances)
 
@@ -35,7 +35,7 @@ def get_distances(jets):
 def get_jet_masses(jets, tag_rapidities, tag_phis, tag_pairs):
     masses = []
     distances = []
-    while len(jets._avaliable_idxs) > 4:
+    while len(jets._available_idxs) > 4:
         idx1, idx2 = jets.chose_pair()
         jets.step(idx1, idx2)
         distances.append(get_distances(jets))
