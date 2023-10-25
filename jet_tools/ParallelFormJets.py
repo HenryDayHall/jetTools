@@ -1207,6 +1207,11 @@ scan_SGWJ1 = {'Sigma': [0.01, .1, 1.],
               'NRounds': [5, 15, 30]}
 
 
+fix_CALEv2_1 = {'SeedGenerator': 'PtCenter',
+                'WeightExponent': 0.}
+scan_CALEv2_1 = {'Sigma': [0.1, 0.5, 1., 1.5, 2., 2.5, 3.],
+                 'Cutoff': [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]}
+
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
     if isinstance(eventWise_paths, Components.EventWise):
