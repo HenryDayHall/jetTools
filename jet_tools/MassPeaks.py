@@ -852,6 +852,60 @@ def correct_pairs(eventWise, jet_names, hard_event_pids,
     return results
 
 
+def get_data_for_correct_pairs(eventWise, jet_names, hard_event_pids,
+                               additional_decay_pid=None, jet_pt_cut=None,
+                               signal_background='both'):
+    if isinstance(eventWise, Components.EventWise):
+        # get global inputs
+        _, descendants_mass = descendants_masses(
+            eventWise, hard_event_pids, additional_decay_pid=additional_decay_pid)
+        # jet the actual jet masses
+        masses = correct_pairs(eventWise, jet_names, hard_event_pids,
+                               jet_pt_cut, signal_background)
+        return descendants_mass, masses
+    elif isinstance(eventWise, str):
+        import os
+        if Components.EventWise.pottential_file(eventWise):
+            Components.EventWise.from_file(eventWise)
+            return get_data_for_correct_pairs(eventWise, jet_names, hard_event_pids,
+                                              additional_decay_pid, jet_pt_cut,
+                                              signal_background)
+        elif os.path.isdir(eventWise):
+            files = [os.path.join(eventWise, name) for name in os.listdir(eventWise)
+                     if Components.EventWise.pottential_file(name)]
+            return get_data_for_correct_pairs(files, jet_names, hard_event_pids,
+                                              additional_decay_pid, jet_pt_cut,
+                                              signal_background)
+        else:
+            raise ValueError("eventWise should be a path to an eventWise or directory")
+    elif hasattr(eventWise, '__iter__'):
+        descendants_masses = {}
+        masses = []
+        # assume it is a list of eventWises
+        for item in eventWise:
+            print(item)
+            desc_mass, mass = get_data_for_correct_pairs(item, jet_names, hard_event_pids,
+                                                         additional_decay_pid, jet_pt_cut,
+                                                         signal_background)
+            for key in desc_mass:
+                if key not in descendants_masses:
+                    descendants_masses[key] = desc_mass[key]
+                else:
+                    descendants_masses[key] = \
+                        ak.concatenate([descendants_masses[key], desc_mass[key]])
+            for key in mass:
+                if key not in masses:
+                    masses[key] = mass[key]
+                else:
+                    masses[key] = ak.concatenate([masses[key], mass[key]])
+        return descendants_masses, masses
+    else:
+        raise TypeError(f"eventWise type {type(eventWise)} not understood")
+
+
+
+
+
 def plt_correct_pairs(eventWise, jet_names, hard_event_pids,
                       hard_event_peak_masses=None,
                       jet_pt_cut=None, show=True,
@@ -864,7 +918,7 @@ def plt_correct_pairs(eventWise, jet_names, hard_event_pids,
     Parameters
     ----------
     eventWise : EventWise
-        dataset containing the jets
+        dataset containing the jets, or list of filenames
     jet_name : str
         prefix of the jet's variables in the eventWise
     
@@ -875,12 +929,9 @@ def plt_correct_pairs(eventWise, jet_names, hard_event_pids,
         ax_function = plot_correct_scatter_axis
     else:
         ax_function = plot_correct_means_axis
-    # get global inputs
-    _, descendants_mass = descendants_masses(
-        eventWise, hard_event_pids, additional_decay_pid=additional_decay_pid)
-    # jet the actual jet masses
-    masses = correct_pairs(eventWise, jet_names, hard_event_pids,
-                           jet_pt_cut, signal_background)
+    masses, descendants_mass = get_data_for_correct_pairs(eventWise, jet_names, hard_event_pids,
+                                                          additional_decay_pid, jet_pt_cut,
+                                                          signal_background)
     # work out the maximum counts for each pid in the data
     max_seperate = {pid: max(len(m) for m in descendants_mass[pid])
                     for pid in hard_event_pids}
