@@ -866,7 +866,7 @@ def get_data_for_correct_pairs(eventWise, jet_names, hard_event_pids,
     elif isinstance(eventWise, str):
         import os
         if Components.EventWise.pottential_file(eventWise):
-            Components.EventWise.from_file(eventWise)
+            eventWise = Components.EventWise.from_file(eventWise)
             return get_data_for_correct_pairs(eventWise, jet_names, hard_event_pids,
                                               additional_decay_pid, jet_pt_cut,
                                               signal_background)
@@ -879,8 +879,8 @@ def get_data_for_correct_pairs(eventWise, jet_names, hard_event_pids,
         else:
             raise ValueError("eventWise should be a path to an eventWise or directory")
     elif hasattr(eventWise, '__iter__'):
-        descendants_masses = {}
-        masses = []
+        descendants_mass = {}
+        masses = {}
         # assume it is a list of eventWises
         for item in eventWise:
             print(item)
@@ -888,17 +888,19 @@ def get_data_for_correct_pairs(eventWise, jet_names, hard_event_pids,
                                                          additional_decay_pid, jet_pt_cut,
                                                          signal_background)
             for key in desc_mass:
-                if key not in descendants_masses:
-                    descendants_masses[key] = desc_mass[key]
+                if key not in descendants_mass:
+                    descendants_mass[key] = desc_mass[key]
                 else:
-                    descendants_masses[key] = \
-                        ak.concatenate([descendants_masses[key], desc_mass[key]])
+                    descendants_mass[key] = \
+                        ak.concatenate([descendants_mass[key], desc_mass[key]])
             for key in mass:
                 if key not in masses:
                     masses[key] = mass[key]
                 else:
-                    masses[key] = ak.concatenate([masses[key], mass[key]])
-        return descendants_masses, masses
+                    for jet_key in mass[key]:
+                        existing = masses[key][jet_key]
+                        masses[key][jet_key] = ak.concatenate([existing, mass[key][jet_key]])
+        return descendants_mass, masses
     else:
         raise TypeError(f"eventWise type {type(eventWise)} not understood")
 
@@ -929,7 +931,7 @@ def plt_correct_pairs(eventWise, jet_names, hard_event_pids,
         ax_function = plot_correct_scatter_axis
     else:
         ax_function = plot_correct_means_axis
-    masses, descendants_mass = get_data_for_correct_pairs(eventWise, jet_names, hard_event_pids,
+    descendants_mass, masses = get_data_for_correct_pairs(eventWise, jet_names, hard_event_pids,
                                                           additional_decay_pid, jet_pt_cut,
                                                           signal_background)
     # work out the maximum counts for each pid in the data

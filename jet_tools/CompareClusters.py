@@ -14,15 +14,6 @@ from .spectraljet import Components, FormJets, Constants, TypeTools
 from jet_tools import TrueTag, InputTools, JetQuality, PlottingTools, RemovePileup
 import pandas as pd
 
-SCORE_COLS = ["QualityWidth", "QualityFraction",
-              "AveSignalMassRatio", "AveBGMassRatio",
-              "AveDistancePT", "AveDistancePhi", "AveDistanceRapidity",
-              "AvePercentFound",
-              "AveDistanceBG", "AveDistanceSignal", "AveSeperateJets",
-              "SeperateAveSignalMassRatio", "SeperateAveBGMassRatio",
-              "SeperateAveDistancePT", "SeperateAveDistancePhi",
-              "SeperateAveDistanceRapidity",
-              "SeperateAveDistanceBG", "SeperateAveDistanceSignal"]
 
 def get_best(eventWise, jet_class):
     """
@@ -660,7 +651,7 @@ def remove_scores(eventWise):
     """
     suffixes_to_remove = ["DistancePT", "DistancePhi", "DistanceRapidity",
                           "PercentFound", "BGMassRatio", "SignalMassRatio"]
-    suffixes_to_remove += SCORE_COLS
+    suffixes_to_remove += Constants.SCORE_COLS
     if isinstance(eventWise, str):
         eventWise = Components.EventWise.from_file(eventWise)
     remove_cols = [name for name in
@@ -783,7 +774,7 @@ def append_scores(eventWise, dijet_mass=None, end_time=None, duration=np.inf,
             new_hyperparameters[name + "_QualityWidth"] = best_width
             new_hyperparameters[name + "_QualityFraction"] = best_fraction
         # check if it has already been scored asside from quality scores
-        found = [name + '_' + col in eventWise.columns for col in SCORE_COLS
+        found = [name + '_' + col in eventWise.columns for col in Constants.SCORE_COLS
                  if "Quality" not in col]
         if not np.all(found) or overwrite:
             if not silent:
@@ -879,7 +870,7 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
     if variable_cols is None:
         variable_cols = sorted(FormJets.get_jet_input_params())
     if score_cols is None:
-        score_cols = SCORE_COLS
+        score_cols = Constants.SCORE_COLS
     # also record jet class, eventWise.svae_name and jet_name
     all_cols = ["jet_name", "jet_class", "eventWise_name"] + variable_cols + score_cols
     table = []
@@ -893,7 +884,7 @@ def tabulate_scores(eventWise_paths, variable_cols=None, score_cols=None):
         # there may be "score only" jets too;
         jet_names += [name.split('_', 1)[0]
                       for name in eventWise.hyperparameter_columns
-                      if "Jet_" in name and name.endswith(SCORE_COLS[0])]
+                      if "Jet_" in name and name.endswith(Constants.SCORE_COLS[0])]
         for name in sorted(set(jet_names)):
             row = [name, name.split("Jet", 1)[0], eventWise_name]
             for part in variable_cols + score_cols:
@@ -1691,7 +1682,6 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
     mult_col = "AveSeperateJets"
     # if we are taking the best slice remove all other table rows
     if best_slice:
-        import ipdb; ipdb.set_trace()
         bg_values = table[bg_col].values
         sg_values = table[sg_col].values
         combined = np.sqrt(0.53 * np.square(bg_values) + np.square(sg_values))
