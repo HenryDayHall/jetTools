@@ -1213,6 +1213,9 @@ fix_CALEv2_1 = {'SeedGenerator': 'PtCenter',
 fix_CALEv2_2 = {'SeedGenerator': 'PtCenter',
                 'WeightExponent': 1.}
 
+fix_CALEv2_3 = {'SeedGenerator': 'PtCenter',
+                'SeedIncrement': 3}
+
 scan_CALEv2_1 = {'Sigma': [0.1, 0.5, 1., 1.5, 2., 2.5, 3.],
                  'Cutoff': [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]}
 
@@ -1221,6 +1224,10 @@ scan_CALEv2_2 = {'Sigma': [0.5, 1., 1.5, 2., 2.5, 3.],
 
 scan_CALEv2_3 = {'Sigma': [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.],
                  'Cutoff': [0.1, 0.15, 0.2, 0.25, 0.3]}
+
+scan_CALEv2_4 = {'Sigma': [0.3, 0.4, 0.5],
+                 'Cutoff': [0.1, 0.15, 0.2],
+                 'WeightExponent': [0., 0.25, 0.5, 0.75, 1.]}
 
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
