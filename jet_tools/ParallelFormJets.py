@@ -1229,6 +1229,14 @@ scan_CALEv2_4 = {'Sigma': [0.3, 0.4, 0.5],
                  'Cutoff': [0.1, 0.15, 0.2],
                  'WeightExponent': [0., 0.25, 0.5, 0.75, 1.]}
 
+scan_CALEv2_5 = {'Sigma': [0.3, 0.4, 0.5],
+                 'Cutoff': [0.1, 0.15, 0.2],
+                 'WeightExponent': [1.25, 1.5, 1.75, 2.]}
+
+scan_CALEv2_6 = {'Sigma': [0.2, 0.3, 0.4, 0.5],
+                 'Cutoff': [0.02, 0.04, 0.06, 0.08, 0.1],
+                 'WeightExponent': [0., 1.]}
+
 def tabulate_fragments(eventWise_paths):
     """ Makes the assumption that jets with the same name are the same jet"""
     if isinstance(eventWise_paths, Components.EventWise):
