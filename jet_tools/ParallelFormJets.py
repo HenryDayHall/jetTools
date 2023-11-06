@@ -1216,6 +1216,10 @@ fix_CALEv2_2 = {'SeedGenerator': 'PtCenter',
 fix_CALEv2_3 = {'SeedGenerator': 'PtCenter',
                 'SeedIncrement': 3}
 
+fix_CALEv2_4 = {'SeedGenerator': 'PtCenter',
+                'SeedIncrement': 3,
+                'ToAffinity': 'inv'}
+
 scan_CALEv2_1 = {'Sigma': [0.1, 0.5, 1., 1.5, 2., 2.5, 3.],
                  'Cutoff': [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]}
 
