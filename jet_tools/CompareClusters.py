@@ -1682,12 +1682,15 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
     mult_col = "AveSeperateJets"
     # if we are taking the best slice remove all other table rows
     if best_slice:
+        print(f"Value of best_slice={best_slice}")
         bg_values = table[bg_col].values
         sg_values = table[sg_col].values
         combined = np.sqrt(0.53 * np.square(bg_values) + np.square(sg_values))
         if isinstance(best_slice, bool):
+            print("Using the best slice as per the combined score")
             best_idx = np.nanargmin(combined.tolist())
         elif isinstance(best_slice, dict):
+            print("Using a set of hyperparameters as a best slice")
             # then it is the values of the best slice
             mask = filter_matching(all_cols, table, approx=best_slice)
             possible = mask.index[mask].tolist()
@@ -1698,6 +1701,7 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
                         distances += abs(table.loc[i, v] - best_slice[v])
             best_idx = possible[np.argmin(distances)]
         elif isinstance(best_slice, int):
+            print(f"Using index {best_slice} as the best slice")
             best_idx = best_slice
         else:
             raise NotImplementedError

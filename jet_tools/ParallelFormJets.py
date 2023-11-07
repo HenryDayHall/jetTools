@@ -1214,7 +1214,8 @@ fix_CALEv2_2 = {'SeedGenerator': 'PtCenter',
                 'WeightExponent': 1.}
 
 fix_CALEv2_3 = {'SeedGenerator': 'PtCenter',
-                'SeedIncrement': 3}
+                'SeedIncrement': 3,
+                'ToAffinity': 'exp'}
 
 fix_CALEv2_4 = {'SeedGenerator': 'PtCenter',
                 'SeedIncrement': 3,
@@ -1239,6 +1240,10 @@ scan_CALEv2_5 = {'Sigma': [0.3, 0.4, 0.5],
 
 scan_CALEv2_6 = {'Sigma': [0.2, 0.3, 0.4, 0.5],
                  'Cutoff': [0.02, 0.04, 0.06, 0.08, 0.1],
+                 'WeightExponent': [0., 1.]}
+
+scan_CALEv2_7 = {'Sigma': [0.2, 0.3, 0.4, 0.5],
+                 'Cutoff': [0.0005, 0.001, 0.005, 0.01, 0.015],
                  'WeightExponent': [0., 1.]}
 
 def tabulate_fragments(eventWise_paths):
