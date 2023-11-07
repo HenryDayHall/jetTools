@@ -33,6 +33,8 @@ def get_best(eventWise, jet_class):
         name of the best_scoring jet
 
     """
+    # AveSignalMassRatio is less than one, higher is better
+    # AveBGMassRatio is less than one, lower is better
     scored_names = [name.split('_', 1)[0] for name in eventWise.hyperparameter_columns
                     if jet_class in name and name.endswith("AveSignalMassRatio")]
     score = np.fromiter((getattr(eventWise, name+"_AveSignalMassRatio")
@@ -624,13 +626,17 @@ def get_detectable_comparisons(eventWise, jet_name, jet_idxs, append=False):
     content[jet_name + "_DistancePT"] = np.abs(pt_distance)
     content[jet_name + "_DistancePhi"] = np.abs(phi_distance)
     tag_mass_in = np.sqrt(ak.from_iter(tag_mass2_in))
+    # Less than one, higher is better
     content[jet_name + "_SignalMassRatio"] = \
         tag_mass_in/eventWise.DetectableTag_Mass
     bg_mass_in = np.sqrt(ak.from_iter(bg_mass2_in))
+    # Less than one, lower is better
     content[jet_name + "_BGMassRatio"] = bg_mass_in/eventWise.DetectableBG_Mass
     content[jet_name + "_PercentFound"] = ak.from_iter(percent_found)
     signal_distance = np.abs(tag_mass_in - eventWise.DetectableTag_Mass)
+    # Positive, lower is better
     content[jet_name + "_DistanceSignal"] = signal_distance
+    # Positive, lower is better
     content[jet_name + "_DistanceBG"] = bg_mass_in
     content[jet_name + "_SeperateJets"] = ak.from_iter(seperate_jets)
     content[jet_name + "_SeperateMask"] = ak.from_iter(mask)
@@ -1034,8 +1040,10 @@ def quality_filter_table(all_cols, variable_cols, score_cols, table):
         and each column is a hyperparameter
 
     """
+    # AveDistanceSignal is positive, smaller is better
     signal_gap = table[:, all_cols.index("AveDistanceSignal")]
     table = table[signal_gap < 33.]
+    # AveDistanceBG is positive, smaller is better
     background_gap = table[:, all_cols.index("AveDistanceBG")]
     table = table[background_gap < 33.]
     return all_cols, variable_cols, score_cols, table
@@ -1677,6 +1685,7 @@ def project_2d(show_params, best_slice, all_cols, variable_cols, score_cols,
         values = table[s]
         distinct_values.append(np.array(TypeTools.generic_sort(values.unique())))
         
+    # SepertateAveDistanceBG/Signal is positive, smaller is better
     bg_col = "SeperateAveDistanceBG"
     sg_col = "SeperateAveDistanceSignal"
     mult_col = "AveSeperateJets"

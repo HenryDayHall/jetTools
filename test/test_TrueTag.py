@@ -93,6 +93,7 @@ def test_add_tags_particles():
     # event 0
     params['Jet_Label'] = [ak.from_iter([])]
     params['Jet_Parent'] = [ak.from_iter([])]
+    params['Jet_Child1'] = [ak.from_iter([])]
     params['Jet_Phi'] = [ak.from_iter([])]
     params['Jet_Rapidity'] = [ak.from_iter([])]
     params['Jet_Energy'] = [ak.from_iter([])]
@@ -106,6 +107,7 @@ def test_add_tags_particles():
     # event 1
     params['Jet_Label'] += [ak.from_iter([[0, 1, 2], [3, 4, 5]])]
     params['Jet_Parent'] += [ak.from_iter([[1, -1, 1], [1, -1, 1]])]
+    params['Jet_Child1'] += [ak.from_iter([[-1, 0, -1], [-1, 0, -1]])]
     params['Jet_Phi'] += [ak.from_iter([[0., 1., 1.], [1., np.pi, 1.]])]
     params['Jet_Rapidity'] += [ak.from_iter([[0., 1., 1.], [1., 2., 1.]])]
     params['Jet_Energy'] += [ak.from_iter([[1., 1., 1.], [1., 1., 1.]])]
