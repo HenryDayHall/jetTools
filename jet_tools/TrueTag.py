@@ -346,11 +346,7 @@ def add_tags(eventWise, jet_name, max_angle, batch_length=100, min_tracks=None, 
             num_tracks = []
             valid_jets = []
         else:
-            # note this actually counts num pesudojets,
-            # but for more than 2 that is sufficient
-            num_tracks = \
-                Components.apply_array_func(len, getattr(eventWise,
-                                                         jet_name+"_PT"))
+            num_tracks = ak.sum(getattr(eventWise, jet_name+"_Child1") != -1, axis=1)
             valid_jets = np.where(num_tracks > min_tracks-0.1)[0]
         jets_tags = [[] for _ in jet_pt]
         if len(tags) > 0 and len(valid_jets) > 0:
