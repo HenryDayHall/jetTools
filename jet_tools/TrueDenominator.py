@@ -34,7 +34,6 @@ def sort_overlap(visibles, roots, eventWise):
     assert len(all_visibles) == len(ak.flatten(new_visibles))
     return new_visibles
     
-
               
 def make_weights(visibles, eventWise):
     idx_order = eventWise.JetInputs_SourceIdx.tolist()

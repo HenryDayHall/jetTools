@@ -1,4 +1,26 @@
-from . import TrueDenominator, FormJets
+from . import TrueDenominator
+from .spectraljet import FormJets
+import numpy as np
+
+def append_PerfectBeforeAfter(eventWise):
+    eventWise.selected_event = None
+    n_events = len(eventWise.JetInputs_SourceIdx)
+    perfect_clusters = []
+    before = []
+    after = []
+    for event_n in range(n_events):
+        if event_n % 100 == 0:
+            print(f"{event_n/n_events:.1%}", end='\r')
+        eventWise.selected_event = event_n
+        perfect, bfr, aft = GetStages(eventWise)
+        perfect_clusters.append(perfect)
+        before.append(bfr[0])
+        after.append(aft[0])
+    eventWise.append(JetInputs_Solution=perfect_clusters,
+                     JetInputs_BeforeSolution=before,
+                     JetInputs_AfterSolution=after)
+    return perfect_clusters, before, after
+
 
 def GetStages(eventWise, n_steps_back=1, n_steps_forward=None):
     """
@@ -39,30 +61,71 @@ def GetStages(eventWise, n_steps_back=1, n_steps_forward=None):
     if n_steps_forward is None:
         n_steps_forward = n_steps_back
 
-    assert ew.selected_event is not None
+    assert eventWise.selected_event is not None
 
-    if not hasattr(ew, "Solution"):
-        event_n = ew.selected_event
-        ew.selected_event = None
-        TrueDenominator.append_solution_and_weights(ew)
-        ew.selected_event = event_n
+    if not hasattr(eventWise, "Solution"):
+        event_n = eventWise.selected_event
+        eventWise.selected_event = None
+        TrueDenominator.append_solution_and_weights(eventWise)
+        eventWise.selected_event = event_n
 
-    source_idx = ew.JetInputs_SourceIdx
-    solutions = ew.Solution
-    perfect_clusters = [np.where(np.in1d(sol_jet, source_idx))[0]
+    source_idx = eventWise.JetInputs_SourceIdx
+    solutions = eventWise.Solution
+    perfect_clusters = [np.where(np.isin(source_idx, sol_jet))[0]
                         for sol_jet in solutions]
-
-
+    steps_before = get_prior_steps(eventWise, perfect_clusters, n_steps_back)
+    steps_after = get_next_steps(eventWise, perfect_clusters, n_steps_forward)
     return perfect_clusters, steps_before, steps_after
 
+
 def get_default_clustering():
+    """
+    Get default clustering class and parameters.
+    Used to determine steps before and after
+
+    Returns
+    -------
+    cluster_class : class
+        Clustering class derived from FormJets.Clustering
+    params : dict
+        Parameters for the clustering
+    """
     cluster_class = FormJets.GeneralisedKT
     params = {"DeltaR": 1000., "ExpofPTInput": -1, 
               "ExpofPTFormatInput": "genkt", "PhyDistance": "angular"}
     return cluster_class, params
 
 
-def get_prior_steps(ew, perfect_clusters):
+def get_prior_steps(eventWise, perfect_clusters, n_steps_back):
+    """
+    Get lists representing the steps before the specified clusters.
+
+
+    If the clustering process has a stopping parameter, then different clusters
+    can be seen as points in a linear progression from many small jets to
+    a few large jets. The perfect clusters exist somewhere along that path.
+    This function returns the steps before the specified clusters
+    would be formed, by reclustering each cluster with 
+    Cambridge-Aachen and splitting.
+
+    Parameters
+    ----------
+    eventWise : EventWise
+        data object, should have an event selected.
+    perfect_clusters : list of ints
+        Each list represents a jet in the event.
+        The numbers are the indices in the JetInput lists.
+    n_steps_back : int
+        number of steps before the perfect clustering to include
+
+    Returns
+    -------
+    steps_before : list of list of ints
+        Outer list represents each step, starting from earliest,
+        progressing towards the prefect clusters.
+        Inner lists are structured as in perfect_clusters
+
+    """
     n_clusters = len(perfect_clusters)
     distances = []
     in_which_cluster = []
@@ -70,18 +133,18 @@ def get_prior_steps(ew, perfect_clusters):
     cluster_class, params = get_default_clustering()
     jets = []
     for cluster_n, indices in enumerate(perfect_clusters):
-        energies = ew.JetInputs_Energy[indices]
-        pxs = ew.JetInputs_Px[indices]
-        pys = ew.JetInputs_Py[indices]
-        pzs = ew.JetInputs_Pz[indices]
-        pts = ew.JetInputs_PT[indices]
-        raps = ew.JetInputs_Rapidity[indices]
-        phis = ew.JetInputs_Phi[indices]
+        energies = eventWise.JetInputs_Energy[indices]
+        pxs = eventWise.JetInputs_Px[indices]
+        pys = eventWise.JetInputs_Py[indices]
+        pzs = eventWise.JetInputs_Pz[indices]
+        pts = eventWise.JetInputs_PT[indices]
+        raps = eventWise.JetInputs_Rapidity[indices]
+        phis = eventWise.JetInputs_Phi[indices]
         jet = cluster_class.from_kinematics(
                 energies, pxs, pys, pzs,
                 pts, raps, phis,
-                dict_jet_params = params)
-        jet.run()
+                dict_jet_params=params,
+                run=True)
         jets.append(jet)
         to_use = (jet.Rank != -1) * (jet.Label != -1)
         pseudojet_label += list(jet.Label[to_use])
@@ -90,23 +153,182 @@ def get_prior_steps(ew, perfect_clusters):
     distance_order = np.argsort(distances)[::-1]
     prior_steps = []
     n_splits_in_cluster = np.zeros(n_clusters)
-    last_jets = perfect_clusters
+    last_clusters = perfect_clusters
     for split_index in distance_order[:n_steps_back]:
-        splitting_jet = jets[in_which_cluster[split_index]]
+        cluster_that_splits = in_which_cluster[split_index]
+        splitting_jet = jets[cluster_that_splits]
         labels = splitting_jet.Label
         pseudojet_that_splits = pseudojet_label[split_index]
         idx = np.where(labels == pseudojet_that_splits)[0][0]
-        child1 = jets.Child1[idx]
-        child2 = jets.Child2[idx]
+        child1 = splitting_jet.Child1[idx]
+        child2 = splitting_jet.Child2[idx]
         if child1 == -1:
-            prior_steps.append(last_jets)
+            prior_steps.append(last_clusters)
             continue
-        part1 = jet.get_decendants(last_only, start_idx=child1)
+        part1 = splitting_jet.get_decendants(last_only=True, start_idx=child1)
+        part1 = perfect_clusters[cluster_that_splits][part1]
+        part2 = splitting_jet.get_decendants(last_only=True, start_idx=child2)
+        part2 = perfect_clusters[cluster_that_splits][part2]
+        test_idx = part1[0]
+        next_clusters = [part for part in last_clusters
+                         if test_idx not in part]
+        next_clusters.append(part1)
+        next_clusters.append(part2)
+        prior_steps.append(next_clusters)
+        last_clusters = next_clusters
+    return prior_steps
 
 
+def get_next_steps(eventWise, perfect_clusters, n_steps_forward):
+    """
+    Get lists representing the clusters formed after the specified confuguration.
 
-        
+    If the clustering process has a stopping parameter, then different clusters
+    can be seen as points in a linear progression from many small jets to
+    a few large jets. The perfect clusters exist somewhere along that path.
+    This function returns the steps following perfect clusters.
 
-    pass
-    
+    Parameters
+    ----------
+    eventWise : EventWise
+        data object, should have an event selected.
+    perfect_clusters : list of ints
+        Each list represents a jet in the event.
+        The numbers are the indices in the JetInput lists.
+    n_steps_forward : int
+        number of steps after the perfect clustering to include
+        default is equal to n_steps_back
+
+    Returns
+    -------
+    steps_after : list of list of ints
+        Outer list represents each step, starting from point
+        following the perfect clusters, progressing towards
+        more overclustering.
+        Inner lists are structured as in perfect_clusters
+    """
+    cluster_class, params = get_default_clustering()
+    n_clusters = len(perfect_clusters)
+    energies = np.zeros(n_clusters)
+    pxs = np.zeros(n_clusters)
+    pys = np.zeros(n_clusters)
+    pzs = np.zeros(n_clusters)
+    for cluster_n, indices in enumerate(perfect_clusters):
+        energies[cluster_n] = np.sum(eventWise.JetInputs_Energy[indices])
+        pxs[cluster_n] = np.sum(eventWise.JetInputs_Px[indices])
+        pys[cluster_n] = np.sum(eventWise.JetInputs_Py[indices])
+        pzs[cluster_n] = np.sum(eventWise.JetInputs_Pz[indices])
+    jet = cluster_class.from_kinematics(energies, pxs, pys, pzs,
+                                        dict_jet_params=params,
+                                        run=False)
+    jet.setup_internal()
+    jet_labels = jet.Label
+    group_labels = [l for l in jet_labels[jet_labels != -1]]
+    last_clusters = [list(c) for c in perfect_clusters]
+    steps_after = []
+    for step_n in range(n_steps_forward):
+        idx1, idx2 = jet.chose_pair()
+        jet.step(idx1, idx2)
+        cluster_idx1 = group_labels.index(idx1)
+        cluster_idx2 = group_labels.index(idx2)
+        next_clusters = [c for i, c in enumerate(last_clusters)
+                         if i != cluster_idx1 and i != cluster_idx2]
+        next_clusters.append(last_clusters[cluster_idx1] + last_clusters[cluster_idx2])
+        group_labels = [l for i, l in enumerate(group_labels)
+                        if i != cluster_idx1 and i != cluster_idx2]
+        group_labels.append(np.max(group_labels) + 1)
+        steps_after.append(next_clusters)
+        last_clusters = next_clusters
+    return steps_after
+
+def ncut_metric(indices, eventWise):
+    """
+    Calculate the normalised cut metric for a set of clusters.
+
+    Parameters
+    ----------
+    indices : iterable of iterable of ints
+        Each iterable of ints represents a cluster.
+        The numbers are the indices in the JetInput lists.
+    eventWise : EventWise
+        data object, should have an event selected.
+
+    Returns
+    -------
+    ncut : float
+        the ncut metric for the clusters
+    """
+    n_clusters = len(indices)
+    ncut = 0.
+    for cluster_n, cluster in enumerate(indices):
+        cluster = np.array(cluster)
+        not_cluster = np.array([i for i in range(n_events)
+                                if i not in cluster])
+        in_cluster = eventWise.JetInputs_SourceIdx[cluster]
+        out_cluster = eventWise.JetInputs_SourceIdx[not_cluster]
+        n_in = len(in_cluster)
+        n_out = len(out_cluster)
+        ncut += n_in/n_events * (len(in_cluster) - len(np.unique(in_cluster)))
+        ncut += n_out/n_events * (len(out_cluster) - len(np.unique(out_cluster)))
+    return ncut
+
+def apply_metric(eventWise, metric):
+    """
+    Apply a metric to the clusters before, after and at the solution.
+
+    Parameters
+    ----------
+    eventWise : EventWise
+        data object
+    metric : function
+        function that of the form;
+        metric(indices : iterable of iterable of ints,
+               eventWise : EventWise) -> iterable of floats
+
+    Returns
+    -------
+    metric_solution : list of floats
+        the metric applied on the solution step
+    metric_before : list of floats
+        the metric applied to the step before the solution
+    metric_after : list of floats
+        the metric applied to the step after the solution
+    """
+    eventWise.selected_event = None
+    n_events = len(eventWise.JetInputs_SourceIdx)
+    metric_solution = []
+    metric_before = []
+    metric_after = []
+    for event_n in range(n_events):
+        if event_n % 100 == 0:
+            print(f"{event_n/n_events:.1%}", end='\r')
+        eventWise.selected_event = event_n
+        solution = metric(eventWise.JetInputs_Solution, eventWise)
+        before = metric(eventWise.JetInputs_BeforeSolution, eventWise)
+        after = metric(eventWise.JetInputs_AfterSolution, eventWise)
+        metric_solution.append(solution)
+        metric_before.append(before)
+        metric_after.append(after)
+    return metric_solution, metric_before, metric_after
+
+
+def fall_rise(metric_solution, metric_before, metric_after):
+    fall = metric_before - metric_solution
+    average_fall = np.mean(fall)
+    std_fall = np.std(fall)
+    rise = metric_after - metric_solution
+    average_rise = np.mean(rise)
+    std_rise = np.std(rise)
+    return average_fall, std_fall, average_rise, std_rise
+
+
+def append_metric_hypers(eventWise, metric_name, metric):
+    metric_solution, metric_before, metric_after = apply_metric(eventWise, metric)
+    average_fall, std_fall, average_rise, std_rise = fall_rise(metric_solution, metric_before, metric_after)
+    hypers = {'AverageFall_'+metric_name: average_fall,
+              'StdFall_'+metric_name: std_fall,
+              'AverageRise_'+metric_name: average_rise,
+              'StdRise_'+metric_name: std_rise}
+    eventWise.append_hyperparameters(**hypers)
+
 
