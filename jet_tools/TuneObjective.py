@@ -1,6 +1,7 @@
 from . import TrueDenominator
-from .spectraljet import FormJets
+from .spectraljet import FormJets, CALEFunctions
 import numpy as np
+import awkward as ak
 
 def append_PerfectBeforeAfter(eventWise):
     eventWise.selected_event = None
@@ -73,6 +74,7 @@ def GetStages(eventWise, n_steps_back=1, n_steps_forward=None):
     solutions = eventWise.Solution
     perfect_clusters = [np.where(np.isin(source_idx, sol_jet))[0]
                         for sol_jet in solutions]
+    perfect_clusters = [c for c in perfect_clusters if len(c)]
     steps_before = get_prior_steps(eventWise, perfect_clusters, n_steps_back)
     steps_after = get_next_steps(eventWise, perfect_clusters, n_steps_forward)
     return perfect_clusters, steps_before, steps_after
@@ -227,6 +229,9 @@ def get_next_steps(eventWise, perfect_clusters, n_steps_forward):
     last_clusters = [list(c) for c in perfect_clusters]
     steps_after = []
     for step_n in range(n_steps_forward):
+        if len(group_labels) < 2:
+            steps_after += [last_clusters]*(n_steps_forward-step_n)
+            break
         idx1, idx2 = jet.chose_pair()
         jet.step(idx1, idx2)
         cluster_idx1 = group_labels.index(idx1)
@@ -234,14 +239,30 @@ def get_next_steps(eventWise, perfect_clusters, n_steps_forward):
         next_clusters = [c for i, c in enumerate(last_clusters)
                          if i != cluster_idx1 and i != cluster_idx2]
         next_clusters.append(last_clusters[cluster_idx1] + last_clusters[cluster_idx2])
+        next_group_label = np.max(group_labels) + 1
         group_labels = [l for i, l in enumerate(group_labels)
                         if i != cluster_idx1 and i != cluster_idx2]
-        group_labels.append(np.max(group_labels) + 1)
+        group_labels.append(next_group_label)
         steps_after.append(next_clusters)
         last_clusters = next_clusters
     return steps_after
 
-def ncut_metric(indices, eventWise):
+
+def pt_weight(pts, distances2, exponent):
+    pts = ak.to_numpy(pts)
+    pt_col = pts.reshape(-1, 1)
+    weight = pts * np.sum(pt_col * distances2**0.5, axis=0)**exponent
+    return weight
+
+
+def exp_affinity(distances2, exponent, sigma):
+    affinity = np.exp(-distances2**(0.5*exponent) / (2*sigma**2))
+    return affinity
+
+
+def ncut_metric(indices, eventWise, get_distance2=FormJets.ca_distances2,
+                get_affinity=exp_affinity, affinity_params={'sigma':1., 'exponent':1.},
+                get_weight=pt_weight, weight_params={'exponent':0.}):
     """
     Calculate the normalised cut metric for a set of clusters.
 
@@ -258,19 +279,22 @@ def ncut_metric(indices, eventWise):
     ncut : float
         the ncut metric for the clusters
     """
-    n_clusters = len(indices)
+    rapidities = eventWise.JetInputs_Rapidity
+    phis = eventWise.JetInputs_Phi
+    pts = eventWise.JetInputs_PT
+    distance2 = get_distance2(rapidities, phis)
+    affinities = get_affinity(distance2, **affinity_params)
+    weights = get_weight(pts, distance2, **weight_params)
     ncut = 0.
-    for cluster_n, cluster in enumerate(indices):
-        cluster = np.array(cluster)
-        not_cluster = np.array([i for i in range(n_events)
-                                if i not in cluster])
-        in_cluster = eventWise.JetInputs_SourceIdx[cluster]
-        out_cluster = eventWise.JetInputs_SourceIdx[not_cluster]
-        n_in = len(in_cluster)
-        n_out = len(out_cluster)
-        ncut += n_in/n_events * (len(in_cluster) - len(np.unique(in_cluster)))
-        ncut += n_out/n_events * (len(out_cluster) - len(np.unique(out_cluster)))
+    n_points = len(pts)
+    all_points = range(n_points)
+    for cluster in indices:
+        connection = np.sum(affinities[p_in, p_out] for p_in in cluster
+                            for p_out in all_points if p_out not in cluster)
+        weight = np.sum(weights[cluster])
+        ncut += connection/weight
     return ncut
+
 
 def apply_metric(eventWise, metric):
     """
@@ -296,9 +320,9 @@ def apply_metric(eventWise, metric):
     """
     eventWise.selected_event = None
     n_events = len(eventWise.JetInputs_SourceIdx)
-    metric_solution = []
-    metric_before = []
-    metric_after = []
+    metric_solution = np.empty(n_events)
+    metric_before = np.empty(n_events)
+    metric_after = np.empty(n_events)
     for event_n in range(n_events):
         if event_n % 100 == 0:
             print(f"{event_n/n_events:.1%}", end='\r')
@@ -306,9 +330,9 @@ def apply_metric(eventWise, metric):
         solution = metric(eventWise.JetInputs_Solution, eventWise)
         before = metric(eventWise.JetInputs_BeforeSolution, eventWise)
         after = metric(eventWise.JetInputs_AfterSolution, eventWise)
-        metric_solution.append(solution)
-        metric_before.append(before)
-        metric_after.append(after)
+        metric_solution[event_n] = solution
+        metric_before[event_n] = before
+        metric_after[event_n] = after
     return metric_solution, metric_before, metric_after
 
 
@@ -323,6 +347,8 @@ def fall_rise(metric_solution, metric_before, metric_after):
 
 
 def append_metric_hypers(eventWise, metric_name, metric):
+    if "JetInputs_Solution" not in ew.columns:
+        append_PerfectBeforeAfter(ew)
     metric_solution, metric_before, metric_after = apply_metric(eventWise, metric)
     average_fall, std_fall, average_rise, std_rise = fall_rise(metric_solution, metric_before, metric_after)
     hypers = {'AverageFall_'+metric_name: average_fall,
