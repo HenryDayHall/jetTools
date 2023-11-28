@@ -1858,10 +1858,10 @@ def merge_jets_by_params(all_cols, variable_cols, score_cols, table):
     for name in variable_cols:
         values = table[name].values
         distinct_values.append(np.array(TypeTools.generic_sort(set(values))))
-    import itertools
     for i in range(old_table_length):
         if recorded_row[i]:
             continue
+        #import ipdb; ipdb.set_trace()
         close_filter[:] = True
         variable_values = []
         for name in variable_cols:
@@ -2082,6 +2082,7 @@ def plot_scan_triangles(eventWise, jet_name_base, jet_PS_mask=None,
             # generate and fill data
             show_here = show_names[var_index1], show_names[var_index2]
             print_best = (var_index1 == 1) * (var_index2 == 0)
+            #import ipdb; ipdb.set_trace()
             (image_sg, image_bg, image_mult, combined,
              show_here, show_mappings) =\
                      project_2d(show_here, best_slice,

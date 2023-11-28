@@ -2,7 +2,7 @@
 import awkward as ak
 import os
 import numpy as np
-from .spectraljet import Components, FormJets
+from .spectraljet import Components, FormJets, CALEFormJets
 from jet_tools import FormJetInputs, CompareClusters, ParallelFormJets, AddPileup
 
 
@@ -122,20 +122,24 @@ def make_full(ew, full_name):
     return full
 
 
-default_pileup = "../megaIgnore/firsthalf_10000_pileup_events.parquet"
-#names = ["CAp4Jet", "CAp8Jet", "NewCSpectralJet"]
-names = ["CAp4Jet", "CAp8Jet", "OldIRSpectralJet"]
+default_pileup = "../data/short_pileup_pt0_updated.parquet"
+#names = ["AntiKTp4Jet", "AntiKTp8Jet", "CALEv2"]
+names = ["AntiKTp4Jet", "AntiKTp8Jet"] #, "CALEv2"]
+#names = ["CAp4Jet", "CAp8Jet", "OldIRSpectralJet"]
 #names = ["OldIRSpectralJet"]
 #classes = [FormJets.GeneralisedKT, FormJets.GeneralisedKT, FormJets.Spectral]
-classes = [FormJets.GeneralisedKT, FormJets.GeneralisedKT, FormJets.Spectral]
+#classes = [FormJets.GeneralisedKT, FormJets.GeneralisedKT, CALEFormJets.CALEv2]
+classes = [FormJets.GeneralisedKT, FormJets.GeneralisedKT] #, CALEFormJets.CALEv2]
 #classes = [FormJets.Spectral]
 
 AKTp4params = {"DeltaR":.4, "ExpofPTInput":-1, "ExpofPTFormatInput": 'genkt'}
 CAp4params = {"DeltaR":.4, "ExpofPTInput":0, "ExpofPTFormatInput": None}
 AKTp8params = {"DeltaR":.8, "ExpofPTInput":-1, "ExpofPTFormatInput": 'genkt'}
 CAp8params = {"DeltaR":.8, "ExpofPTInput":0, "ExpofPTFormatInput": None}
+CALEparams = {}
 #params = [CAp4params, CAp8params, ParallelFormJets.new6Spectral]
-params = [CAp4params, CAp8params, ParallelFormJets.oldSpectralarxivIRSafe]
+#params = [AKTp4params, AKTp8params, CALEparams]
+params = [AKTp4params, AKTp8params] #, CALEparams]
 #params = [ParallelFormJets.oldSpectralarxivIRSafe]
 
 
