@@ -1,5 +1,5 @@
 from . import TrueDenominator
-from .spectraljet import FormJets, CALEFunctions
+from .spectraljet import FormJets, CALEFunctions, Components
 import numpy as np
 import awkward as ak
 
@@ -248,6 +248,15 @@ def get_next_steps(eventWise, perfect_clusters, n_steps_forward):
     return steps_after
 
 
+def generalised_distance2(rapidity, phi, exponent):
+    rapidity_column = np.expand_dims(rapidity, 1)
+    rapidity_distances = np.abs(rapidity - rapidity_column)
+    phi_column = np.expand_dims(phi, 1)
+    phi_distances = Components.angular_distance(phi, phi_column)
+    distances2 = (phi_distances**exponent + rapidity_distances**exponent)**(2./exponent)
+    return distances2
+
+
 def pt_weight(pts, distances2, exponent):
     pts = ak.to_numpy(pts)
     pt_col = pts.reshape(-1, 1)
@@ -260,7 +269,13 @@ def exp_affinity(distances2, exponent, sigma):
     return affinity
 
 
-def ncut_metric(indices, eventWise, get_distance2=FormJets.ca_distances2,
+def inverse_affinity(distances2, exponent):
+    affinity = distances2**(-0.5*exponent)
+    return affinity
+
+
+def ncut_metric(indices, eventWise,
+                get_distance2=generalised_distance2, distance_params={'exponent':2.},
                 get_affinity=exp_affinity, affinity_params={'sigma':1., 'exponent':1.},
                 get_weight=pt_weight, weight_params={'exponent':0.}):
     """
@@ -282,7 +297,7 @@ def ncut_metric(indices, eventWise, get_distance2=FormJets.ca_distances2,
     rapidities = eventWise.JetInputs_Rapidity
     phis = eventWise.JetInputs_Phi
     pts = eventWise.JetInputs_PT
-    distance2 = get_distance2(rapidities, phis)
+    distance2 = get_distance2(rapidities, phis, **distance_params)
     affinities = get_affinity(distance2, **affinity_params)
     weights = get_weight(pts, distance2, **weight_params)
     ncut = 0.
@@ -346,15 +361,46 @@ def fall_rise(metric_solution, metric_before, metric_after):
     return average_fall, std_fall, average_rise, std_rise
 
 
-def append_metric_hypers(eventWise, metric_name, metric):
-    if "JetInputs_Solution" not in ew.columns:
-        append_PerfectBeforeAfter(ew)
+def get_metric_hypers(eventWise, metric_name, distance_params, affinity_params, weight_params):
+    if "JetInputs_Solution" not in eventWise.columns:
+        append_PerfectBeforeAfter(eventWise)
+    def metric(indices, eventWise):
+        return ncut_metric(indices, eventWise,
+                           distance_params=distance_params,
+                           affinity_params=affinity_params,
+                           weight_params=weight_params)
     metric_solution, metric_before, metric_after = apply_metric(eventWise, metric)
     average_fall, std_fall, average_rise, std_rise = fall_rise(metric_solution, metric_before, metric_after)
-    hypers = {'AverageFall_'+metric_name: average_fall,
-              'StdFall_'+metric_name: std_fall,
-              'AverageRise_'+metric_name: average_rise,
-              'StdRise_'+metric_name: std_rise}
-    eventWise.append_hyperparameters(**hypers)
+    hypers = {metric_name+'_AverageFall': average_fall,
+              metric_name+'_StdFall': std_fall,
+              metric_name+'_AverageRise': average_rise,
+              metric_name+'_StdRise': std_rise}
+    for part, param_dict in {'Affinity':affinity_params, 'Distance': distance_params,
+                             'Weight':weight_params}.items():
+        for key, value in param_dict.items():
+            hypers[f"{metric_name}_{part}{key.captialize()}"] = value
+    return hypers
+
+def scan(eventWise):
+    all_hypers = {}
+    i = 0
+
+    for distance_exponent in [0.1, 0.5, 1., 1.5, 2., 10.]:
+        for sigma in [0.001, 0.01, 0.1, 0.5, 1., 1.5, 2.]:
+            for affinity_exponent in [0.1, 0.5, 1., 1.5, 2., 10.]:
+                for weight_exponent in [0., 0.5, 1., 1.5, 2.]:
+                    name = f"NCut{i}"
+                    i += 1
+                    print(name)
+                    hypers = get_metric_hypers(eventWise, name,
+                                               distance_params={'exponent': distance_exponent},
+                                               affinity_params={'sigma':sigma, 'exponent': affinity_exponent},
+                                               weight_params={'exponent':weight_exponent})
+                    all_hypers = {**hypers, **all_hypers}
+                    break
+                break
+            break
+        break
 
 
+    eventWise.append_hyperparameters(**all_hypers)
