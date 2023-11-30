@@ -404,3 +404,127 @@ def scan(eventWise):
 
 
     eventWise.append_hyperparameters(**all_hypers)
+
+
+def plot_objectives(ew, objective_prefix="NCut"):
+    prefixes, score_metrics, params = extract_data(ew, objective_prefix)
+    param_scales = ScaleLabeling()
+    for i, name in enumerate(prefixes):
+        param_here = {name: params[name][i] for name in params}
+        param_scales.add_point(score_metrics["AverageRise"][i],
+                               score_metrics["AverageFall"][i],
+                               param_here)
+    ax = plt.subplot()
+    param_scales.draw(ax)
+    
+
+
+
+def extract_data(ew, objective_prefix):
+    score_metrics = {"AverageRise": [],
+                     "AverageFall": [],
+                     "StdRise": [],
+                     "StdFall": []}
+
+    objective_cols = [c for c in ew.columns if c.startswith(objective_prefix)]
+    objective_prefixes = sorted({c.split('_')[0] for c in objective_cols})
+    objective_suffixes = {c.split('_')[1] for c in objective_cols}
+    params = {s:[] for s in objective_suffixes if s not in score_metrics}
+    for prefix in objective_prefix:
+        for metric in score_metrics:
+            value = getattr(ew, f"{prefix}_{metric}", None)
+            score_metrics[metric].append(value)
+        for param in params:
+            value = getattr(ew, f"{prefix}_{param}", None)
+            params[param].append(value)
+    return objective_prefix, score_metrics, params
+
+
+
+class ScaleLabeling:
+    SCALE_TO_SCATTER = 0.5
+    SCALE_THICKNESS = 1.
+    CONNECTION_THICKNESS = 0.4
+
+    def __init__(self):
+        self.ordered_scales = []
+        self.points_xs = []
+        self.points_ys = []
+        self.points_scale_values = {}
+
+    def add_point(self, point_x, point_y, scale_values={}):
+        n_prior_points = len(self.points_xs)
+        self.points_xs.append(point_x)
+        self.points_ys.append(point_y)
+        for name in self.points_scale_values:
+            value = scale_values.get(name, None)
+            self.points_scale_values[name].append(value)
+        for name in scale_values:
+            if name not in self.points_scale_values:
+                self.points_scale_values[name] = n_prior_points*[None]
+                self.points_scale_values.append(scale_values[name])
+
+    @property
+    def scale_heights(self):
+        min_point_y = np.min(self.points_ys)
+        max_point_y = np.max(self.points_ys)
+        max_scale_y = (max_point_y - min_point_y)*self.SCALE_TO_SCATTER + max_point_y
+        heights = np.linspace(max_point_y, max_scale_y, len(self.ordered_scales)+1)[1:]
+        return heights
+
+    @property
+    def scale_colours(self):
+        from matplotlib import cm
+        n_scales = len(self.ordered_scales)
+        colours = cm.ranbow_r(np.linspace(0, 1, n_scales))
+        return colours
+
+    @property
+    def rescaled_point_values(self):
+        x_min = np.min(self.points_xs)
+        x_max = np.max(self.points_xs)
+        x_range = x_max - x_min
+        rescaled = {}
+        for name in self.ordered_scales:
+            values = np.array(self.points_scale_values[name])
+            value_range = np.max(values) - np.min(values)
+            rescaled[name] = x_min + values * x_range/value_range
+        return rescaled
+
+    def draw(self, ax):
+        self.ordered_scales = sorted(self.ordered_scales)
+        heights = self.scale_heights
+        colours = self.scale_colours
+
+        # start by drawing the bars
+        x_min = np.min(self.points_xs)
+        x_max = np.max(self.points_xs)
+        for i, name in enumerate(self.ordered_scales):
+            height = heights[i]
+            colour = colours[i]
+            ax.plot([x_min, x_max], [height, height],
+                    lw=self.SCALE_THICKNESS, c=colour,
+                    label=name)
+            ax.text(x_min-0.1, height,
+                    np.min(self.points_scale_values[name]),
+                    c=colour)
+            ax.text(x_max+0.1, height,
+                    np.max(self.points_scale_values[name]),
+                    c=colour)
+        # then connect the points
+        rescaled_values = self.rescaled_point_values
+        for i, (x, y) in enumerate(zip(self.points_xs, self.points_ys)):
+            for s, name in enumerate(self.ordered_scales):
+                height = heights[s]
+                colour = colours[s]
+                value = rescaled_values[name][i]
+                if value is not None:
+                    ax.plot([x, value], [y, height],
+                            lw=self.CONNECTION_THICKNESS,
+                            c=colour)
+
+
+        
+
+        
+
