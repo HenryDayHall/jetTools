@@ -178,6 +178,8 @@ def get_prior_steps(eventWise, perfect_clusters, n_steps_back):
         next_clusters.append(part2)
         prior_steps.append(next_clusters)
         last_clusters = next_clusters
+    for _ in range(len(prior_steps), n_steps_back):
+        prior_steps.append(last_clusters)
     return prior_steps
 
 
@@ -353,11 +355,11 @@ def apply_metric(eventWise, metric):
 
 def fall_rise(metric_solution, metric_before, metric_after):
     fall = metric_before - metric_solution
-    average_fall = np.mean(fall)
-    std_fall = np.std(fall)
+    average_fall = np.nanmean(fall)
+    std_fall = np.nanstd(fall)
     rise = metric_after - metric_solution
-    average_rise = np.mean(rise)
-    std_rise = np.std(rise)
+    average_rise = np.nanmean(rise)
+    std_rise = np.nanstd(rise)
     return average_fall, std_fall, average_rise, std_rise
 
 
@@ -378,8 +380,9 @@ def get_metric_hypers(eventWise, metric_name, distance_params, affinity_params, 
     for part, param_dict in {'Affinity':affinity_params, 'Distance': distance_params,
                              'Weight':weight_params}.items():
         for key, value in param_dict.items():
-            hypers[f"{metric_name}_{part}{key.captialize()}"] = value
+            hypers[f"{metric_name}_{part}{key.capitalize()}"] = value
     return hypers
+
 
 def scan(eventWise):
     all_hypers = {}
@@ -391,16 +394,14 @@ def scan(eventWise):
                 for weight_exponent in [0., 0.5, 1., 1.5, 2.]:
                     name = f"NCut{i}"
                     i += 1
+                    if name + "_AverageRise" in eventWise.hyperparameter_columns:
+                        continue
                     print(name)
                     hypers = get_metric_hypers(eventWise, name,
                                                distance_params={'exponent': distance_exponent},
                                                affinity_params={'sigma':sigma, 'exponent': affinity_exponent},
                                                weight_params={'exponent':weight_exponent})
                     all_hypers = {**hypers, **all_hypers}
-                    break
-                break
-            break
-        break
-
-
-    eventWise.append_hyperparameters(**all_hypers)
+                eventWise.append_hyperparameters(**all_hypers)
+                print("Written")
+                all_hypers = {}
