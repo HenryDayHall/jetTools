@@ -1,6 +1,7 @@
 from . import TrueDenominator
 from .spectraljet import FormJets, CALEFunctions, Components
 import numpy as np
+from matplotlib import pyplot as plt
 import awkward as ak
 
 def append_PerfectBeforeAfter(eventWise):
@@ -239,7 +240,7 @@ def get_next_steps(eventWise, perfect_clusters, n_steps_forward):
         next_clusters = [c for i, c in enumerate(last_clusters)
                          if i != cluster_idx1 and i != cluster_idx2]
         next_clusters.append(last_clusters[cluster_idx1] + last_clusters[cluster_idx2])
-        next_group_label = np.max(group_labels) + 1
+        next_group_label = np.nanmax(group_labels) + 1
         group_labels = [l for i, l in enumerate(group_labels)
                         if i != cluster_idx1 and i != cluster_idx2]
         group_labels.append(next_group_label)
@@ -353,10 +354,10 @@ def apply_metric(eventWise, metric):
 
 def fall_rise(metric_solution, metric_before, metric_after):
     fall = metric_before - metric_solution
-    average_fall = np.mean(fall)
+    average_fall = np.nanmean(fall)
     std_fall = np.std(fall)
     rise = metric_after - metric_solution
-    average_rise = np.mean(rise)
+    average_rise = np.nanmean(rise)
     std_rise = np.std(rise)
     return average_fall, std_fall, average_rise, std_rise
 
@@ -426,11 +427,11 @@ def extract_data(ew, objective_prefix):
                      "StdRise": [],
                      "StdFall": []}
 
-    objective_cols = [c for c in ew.columns if c.startswith(objective_prefix)]
+    objective_cols = [c for c in ew.hyperparameter_columns if c.startswith(objective_prefix)]
     objective_prefixes = sorted({c.split('_')[0] for c in objective_cols})
     objective_suffixes = {c.split('_')[1] for c in objective_cols}
     params = {s:[] for s in objective_suffixes if s not in score_metrics}
-    for prefix in objective_prefix:
+    for prefix in objective_prefixes:
         for metric in score_metrics:
             value = getattr(ew, f"{prefix}_{metric}", None)
             score_metrics[metric].append(value)
@@ -461,13 +462,14 @@ class ScaleLabeling:
             self.points_scale_values[name].append(value)
         for name in scale_values:
             if name not in self.points_scale_values:
+                self.ordered_scales.append(name)
                 self.points_scale_values[name] = n_prior_points*[None]
-                self.points_scale_values.append(scale_values[name])
+            self.points_scale_values[name].append(scale_values[name])
 
     @property
     def scale_heights(self):
-        min_point_y = np.min(self.points_ys)
-        max_point_y = np.max(self.points_ys)
+        min_point_y = np.nanmin(self.points_ys)
+        max_point_y = np.nanmax(self.points_ys)
         max_scale_y = (max_point_y - min_point_y)*self.SCALE_TO_SCATTER + max_point_y
         heights = np.linspace(max_point_y, max_scale_y, len(self.ordered_scales)+1)[1:]
         return heights
@@ -476,19 +478,22 @@ class ScaleLabeling:
     def scale_colours(self):
         from matplotlib import cm
         n_scales = len(self.ordered_scales)
-        colours = cm.ranbow_r(np.linspace(0, 1, n_scales))
+        colours = cm.rainbow_r(np.linspace(0, 1, n_scales))
         return colours
 
     @property
     def rescaled_point_values(self):
-        x_min = np.min(self.points_xs)
-        x_max = np.max(self.points_xs)
+        x_min = np.nanmin(self.points_xs)
+        x_max = np.nanmax(self.points_xs)
         x_range = x_max - x_min
         rescaled = {}
         for name in self.ordered_scales:
             values = np.array(self.points_scale_values[name])
-            value_range = np.max(values) - np.min(values)
-            rescaled[name] = x_min + values * x_range/value_range
+            values_min = np.nanmin(values)
+            value_range = np.nanmax(values) - values_min
+            if value_range == 0:
+                value_range = 1
+            rescaled[name] = x_min + (values - values_min) * x_range/value_range
         return rescaled
 
     def draw(self, ax):
@@ -497,8 +502,8 @@ class ScaleLabeling:
         colours = self.scale_colours
 
         # start by drawing the bars
-        x_min = np.min(self.points_xs)
-        x_max = np.max(self.points_xs)
+        x_min = np.nanmin(self.points_xs)
+        x_max = np.nanmax(self.points_xs)
         for i, name in enumerate(self.ordered_scales):
             height = heights[i]
             colour = colours[i]
@@ -506,10 +511,10 @@ class ScaleLabeling:
                     lw=self.SCALE_THICKNESS, c=colour,
                     label=name)
             ax.text(x_min-0.1, height,
-                    np.min(self.points_scale_values[name]),
+                    np.nanmin(self.points_scale_values[name]),
                     c=colour)
             ax.text(x_max+0.1, height,
-                    np.max(self.points_scale_values[name]),
+                    np.nanmax(self.points_scale_values[name]),
                     c=colour)
         # then connect the points
         rescaled_values = self.rescaled_point_values
@@ -527,4 +532,18 @@ class ScaleLabeling:
         
 
         
-
+def inflection_plot(path):
+    ew = Components.EventWise.from_file(path)
+    prefix, metrics, params = extract_data(ew, "NCut")
+    plt.ion()
+    ratio = np.array(metrics['AverageFall'])/np.array(metrics['AverageRise'])
+    sum_std = np.array(metrics['StdFall']) + np.array(metrics['StdRise'])
+    sum_std[np.isnan(sum_std)] = 0.
+    fig, ax_arr = plt.subplots(1, 4)
+    ax_arr[0].set_ylabel("(before_optimum - optimum)/(after_optimum - optimum)")
+    for i, name in enumerate(params):
+        ax = ax_arr[i]
+        ax.set_xlabel(name)
+        points = ax.scatter(params[name], ratio, c=sum_std)
+    plt.colorbar(points)
+    fig.suptitle("Objective inflection")
