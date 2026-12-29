@@ -3,7 +3,7 @@
 # works under python 3.11
 awkward == 2.1.1
 # it's rather awkward
-uproot >= 4.0.6, <= 5.0.5
+uproot <= 5.7.5, >= 5.7.5
 pyarrow >= 3.0.0
 fsspec  # for to_parquet
 numpy >= 1.16.1
