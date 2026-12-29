@@ -8,7 +8,7 @@ setup(
     url='https://github.com/HenryDayHall/jetTools',
     long_description=open('README.md').read(),
     install_requires=[
-        "uproot == 3.10.12",
+        "uproot == 5.7.5",
         "awkward == 0.13.0",
         "numpy >= 1.16.1",
         "matplotlib >= 3.1.2",
